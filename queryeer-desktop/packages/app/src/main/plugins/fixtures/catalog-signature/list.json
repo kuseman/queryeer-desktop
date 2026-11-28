@@ -1,0 +1,378 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-28T20:35:48.506Z",
+  "plugins": [
+    {
+      "id": "com.queryeer.elasticsearch",
+      "name": "Elasticsearch",
+      "description": "Elasticsearch connections for Queryeer Desktop, and the payloadbuilder elasticsearch catalog over them",
+      "repository": "https://github.com/kuseman/queryeer-desktop-plugins",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "prerelease": false,
+          "publishedAt": "2026-11-24T09:22:31Z",
+          "url": "https://github.com/kuseman/queryeer-desktop-plugins/releases/download/elasticsearch/v0.1.0/com.queryeer.elasticsearch-0.1.0.zip",
+          "sha256": "1c1755fdf002153b9c526a2c4b211b9a204db4c14ed81f8a079047dce2a6cf90",
+          "size": 6473379,
+          "releaseNotesUrl": "https://github.com/kuseman/queryeer-desktop-plugins/releases/tag/elasticsearch/v0.1.0",
+          "manifest": {
+            "schemaVersion": 1,
+            "id": "com.queryeer.elasticsearch",
+            "name": "Elasticsearch",
+            "version": "0.1.0",
+            "description": "Elasticsearch connections for Queryeer Desktop, and the payloadbuilder elasticsearch catalog over them",
+            "dependencies": [
+              {
+                "id": "queryengine.payloadbuilder",
+                "version": ">=0.23.0 <1.0.0",
+                "optional": true
+              }
+            ],
+            "backend": {
+              "entrypointClass": "com.queryeer.plugin.elasticsearch.ElasticsearchBackendPlugin",
+              "minJavaVersion": "25"
+            },
+            "frontend": {
+              "entryModule": "./frontend/index.js",
+              "moduleFormat": "esm",
+              "apiVersion": ">=0.23.0 <1.0.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "com.queryeer.jdbc.mysql",
+      "name": "MySQL and MariaDB",
+      "description": "MySQL and MariaDB dialect for Queryeer Desktop's JDBC query engine",
+      "repository": "https://github.com/kuseman/queryeer-desktop-plugins",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "prerelease": false,
+          "publishedAt": "2026-11-19T18:44:11Z",
+          "url": "https://github.com/kuseman/queryeer-desktop-plugins/releases/download/mysql/v0.1.0/com.queryeer.jdbc.mysql-0.1.0.zip",
+          "sha256": "7d681cbc96c07802c14d605c8b60755c2e42f47da60d88d5c50899a4d4327fd0",
+          "size": 17412,
+          "releaseNotesUrl": "https://github.com/kuseman/queryeer-desktop-plugins/releases/tag/mysql/v0.1.0",
+          "manifest": {
+            "schemaVersion": 1,
+            "id": "com.queryeer.jdbc.mysql",
+            "name": "MySQL and MariaDB",
+            "version": "0.1.0",
+            "description": "MySQL and MariaDB dialect for Queryeer Desktop's JDBC query engine",
+            "dependencies": [
+              {
+                "id": "queryengine.jdbc",
+                "version": ">=0.20.0 <1.0.0"
+              }
+            ],
+            "providesCapabilities": [
+              "queryengine.jdbc.dialect.mysql"
+            ],
+            "requiredCapabilities": [
+              "queryengine.jdbc.connection"
+            ],
+            "backend": {
+              "entrypointClass": "com.queryeer.plugin.jdbc.mysql.MySqlBackendPlugin",
+              "minJavaVersion": "25"
+            },
+            "frontend": {
+              "entryModule": "./frontend/index.js",
+              "moduleFormat": "esm",
+              "apiVersion": ">=0.20.0 <1.0.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "com.queryeer.jdbc.postgres",
+      "name": "PostgreSQL",
+      "description": "PostgreSQL dialect for Queryeer Desktop's JDBC query engine, with estimated and actual query plans",
+      "repository": "https://github.com/kuseman/queryeer-desktop-plugins",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "prerelease": false,
+          "publishedAt": "2026-11-25T07:18:53Z",
+          "url": "https://github.com/kuseman/queryeer-desktop-plugins/releases/download/postgres/v0.1.0/com.queryeer.jdbc.postgres-0.1.0.zip",
+          "sha256": "7ae455cf6535b74959039c85926fb3a2c1f7a630042c8decc3f8b42cd81810bb",
+          "size": 2454496,
+          "releaseNotesUrl": "https://github.com/kuseman/queryeer-desktop-plugins/releases/tag/postgres/v0.1.0",
+          "manifest": {
+            "schemaVersion": 1,
+            "id": "com.queryeer.jdbc.postgres",
+            "name": "PostgreSQL",
+            "version": "0.1.0",
+            "description": "PostgreSQL dialect for Queryeer Desktop's JDBC query engine, with estimated and actual query plans",
+            "dependencies": [
+              {
+                "id": "queryengine.jdbc",
+                "version": ">=0.24.0 <1.0.0"
+              },
+              "queryengine.sql.parser"
+            ],
+            "providesCapabilities": [
+              "queryengine.jdbc.dialect.postgres"
+            ],
+            "requiredCapabilities": [
+              "queryengine.jdbc.connection"
+            ],
+            "backend": {
+              "entrypointClass": "com.queryeer.plugin.jdbc.postgres.PostgresBackendPlugin",
+              "minJavaVersion": "25"
+            },
+            "frontend": {
+              "entryModule": "./frontend/index.js",
+              "moduleFormat": "esm",
+              "apiVersion": ">=0.24.0 <1.0.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "com.queryeer.jdbc.sqlite",
+      "name": "SQLite",
+      "description": "SQLite dialect for Queryeer Desktop's JDBC query engine",
+      "repository": "https://github.com/kuseman/queryeer-desktop-plugins",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "prerelease": false,
+          "publishedAt": "2026-11-24T12:40:59Z",
+          "url": "https://github.com/kuseman/queryeer-desktop-plugins/releases/download/sqlite/v0.1.0/com.queryeer.jdbc.sqlite-0.1.0.zip",
+          "sha256": "80a79432ae079a41f6a8bf4c62a1364f30b092cdd6ba5542087504bc7e74a083",
+          "size": 15498,
+          "releaseNotesUrl": "https://github.com/kuseman/queryeer-desktop-plugins/releases/tag/sqlite/v0.1.0",
+          "manifest": {
+            "schemaVersion": 1,
+            "id": "com.queryeer.jdbc.sqlite",
+            "name": "SQLite",
+            "version": "0.1.0",
+            "description": "SQLite dialect for Queryeer Desktop's JDBC query engine",
+            "dependencies": [
+              {
+                "id": "queryengine.jdbc",
+                "version": ">=0.24.0 <1.0.0"
+              }
+            ],
+            "providesCapabilities": [
+              "queryengine.jdbc.dialect.sqlite"
+            ],
+            "requiredCapabilities": [
+              "queryengine.jdbc.connection"
+            ],
+            "backend": {
+              "entrypointClass": "com.queryeer.plugin.jdbc.sqlite.SqliteBackendPlugin",
+              "minJavaVersion": "25"
+            },
+            "frontend": {
+              "entryModule": "./frontend/index.js",
+              "moduleFormat": "esm",
+              "apiVersion": ">=0.24.0 <1.0.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "com.queryeer.jdbc.sqlserver",
+      "name": "SQL Server",
+      "description": "SQL Server dialect for Queryeer Desktop's JDBC query engine, with estimated and actual query plans and Windows authentication",
+      "repository": "https://github.com/kuseman/queryeer-desktop-plugins",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "prerelease": false,
+          "publishedAt": "2026-11-27T13:00:45Z",
+          "url": "https://github.com/kuseman/queryeer-desktop-plugins/releases/download/sqlserver/v0.1.0/com.queryeer.jdbc.sqlserver-0.1.0.zip",
+          "sha256": "27fc8163e0aa3d455ef561ec783c07e0ad33f93ab42722465ad8ddf2f1f28c9b",
+          "size": 59613,
+          "releaseNotesUrl": "https://github.com/kuseman/queryeer-desktop-plugins/releases/tag/sqlserver/v0.1.0",
+          "manifest": {
+            "schemaVersion": 1,
+            "id": "com.queryeer.jdbc.sqlserver",
+            "name": "SQL Server",
+            "version": "0.1.0",
+            "description": "SQL Server dialect for Queryeer Desktop's JDBC query engine, with estimated and actual query plans and Windows authentication",
+            "dependencies": [
+              {
+                "id": "queryengine.jdbc",
+                "version": ">=0.24.0 <1.0.0"
+              }
+            ],
+            "providesCapabilities": [
+              "queryengine.jdbc.dialect.sqlserver"
+            ],
+            "requiredCapabilities": [
+              "queryengine.jdbc.connection"
+            ],
+            "backend": {
+              "entrypointClass": "com.queryeer.plugin.jdbc.sqlserver.SqlServerBackendPlugin",
+              "minJavaVersion": "25"
+            },
+            "frontend": {
+              "entryModule": "./frontend/index.js",
+              "moduleFormat": "esm",
+              "apiVersion": ">=0.24.0 <1.0.0"
+            },
+            "runtime": {
+              "shared": {
+                "parentFirstPackagePrefixes": [
+                  "com.microsoft.sqlserver.jdbc."
+                ],
+                "nativeLibraries": [
+                  {
+                    "os": "windows",
+                    "arch": "any",
+                    "searchPaths": [
+                      "libNative"
+                    ],
+                    "filePatterns": [
+                      "mssql-jdbc_auth*.dll",
+                      "sqljdbc_auth.dll"
+                    ],
+                    "required": false
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "com.queryeer.kafka",
+      "name": "Kafka",
+      "description": "Kafka connections for Queryeer Desktop, and the payloadbuilder kafka catalog over them",
+      "repository": "https://github.com/kuseman/queryeer-desktop-plugins",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "prerelease": false,
+          "publishedAt": "2026-11-23T13:58:44Z",
+          "url": "https://github.com/kuseman/queryeer-desktop-plugins/releases/download/kafka/v0.1.0/com.queryeer.kafka-0.1.0.zip",
+          "sha256": "fae0829c8d4691b748feddf44cf77b02b632a57639d1f54ba0647efe0a5ca417",
+          "size": 25791804,
+          "releaseNotesUrl": "https://github.com/kuseman/queryeer-desktop-plugins/releases/tag/kafka/v0.1.0",
+          "manifest": {
+            "schemaVersion": 1,
+            "id": "com.queryeer.kafka",
+            "name": "Kafka",
+            "version": "0.1.0",
+            "description": "Kafka connections for Queryeer Desktop, and the payloadbuilder kafka catalog over them",
+            "dependencies": [
+              {
+                "id": "queryengine.payloadbuilder",
+                "version": ">=0.23.0 <1.0.0",
+                "optional": true
+              }
+            ],
+            "backend": {
+              "entrypointClass": "com.queryeer.plugin.kafka.KafkaBackendPlugin",
+              "minJavaVersion": "25"
+            },
+            "frontend": {
+              "entryModule": "./frontend/index.js",
+              "moduleFormat": "esm",
+              "apiVersion": ">=0.23.0 <1.0.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "com.queryeer.mongodb",
+      "name": "MongoDB",
+      "description": "Native MongoDB query engine for Queryeer Desktop",
+      "repository": "https://github.com/kuseman/queryeer-desktop-plugins",
+      "versions": [
+        {
+          "version": "0.3.0",
+          "prerelease": false,
+          "publishedAt": "2026-11-23T14:02:00Z",
+          "url": "https://github.com/kuseman/queryeer-desktop-plugins/releases/download/mongodb/v0.3.0/com.queryeer.mongodb-0.3.0.zip",
+          "sha256": "86d6f1155b32b49a0d05487bdabcae11e0a7fc47798611488b0bd1cbf5358947",
+          "size": 3289321,
+          "releaseNotesUrl": "https://github.com/kuseman/queryeer-desktop-plugins/releases/tag/mongodb/v0.3.0",
+          "manifest": {
+            "schemaVersion": 1,
+            "id": "com.queryeer.mongodb",
+            "name": "MongoDB",
+            "version": "0.3.0",
+            "description": "Native MongoDB query engine for Queryeer Desktop",
+            "dependencies": [
+              {
+                "id": "queryengine.payloadbuilder",
+                "version": ">=0.23.0 <1.0.0",
+                "optional": true
+              }
+            ],
+            "backend": {
+              "entrypointClass": "com.queryeer.plugin.mongodb.MongoBackendPlugin",
+              "minJavaVersion": "25"
+            },
+            "frontend": {
+              "entryModule": "./frontend/index.js",
+              "moduleFormat": "esm",
+              "apiVersion": ">=0.23.0 <1.0.0"
+            }
+          }
+        },
+        {
+          "version": "0.2.0",
+          "prerelease": false,
+          "publishedAt": "2026-11-19T18:41:58Z",
+          "url": "https://github.com/kuseman/queryeer-desktop-plugins/releases/download/mongodb/v0.2.0/com.queryeer.mongodb-0.2.0.zip",
+          "sha256": "5e7a1628ed433ccdc538f57efe08a89e05f3b9def32c1e9cfced84e56ca88909",
+          "size": 2538811,
+          "releaseNotesUrl": "https://github.com/kuseman/queryeer-desktop-plugins/releases/tag/mongodb/v0.2.0",
+          "manifest": {
+            "schemaVersion": 1,
+            "id": "com.queryeer.mongodb",
+            "name": "MongoDB",
+            "version": "0.2.0",
+            "description": "Native MongoDB query engine for Queryeer Desktop",
+            "backend": {
+              "entrypointClass": "com.queryeer.plugin.mongodb.MongoBackendPlugin",
+              "minJavaVersion": "25"
+            },
+            "frontend": {
+              "entryModule": "./frontend/index.js",
+              "moduleFormat": "esm",
+              "apiVersion": ">=0.20.0 <1.0.0"
+            }
+          }
+        },
+        {
+          "version": "0.1.0",
+          "prerelease": false,
+          "publishedAt": "2026-11-16T07:22:36Z",
+          "url": "https://github.com/kuseman/queryeer-desktop-plugins/releases/download/mongodb/v0.1.0/com.queryeer.mongodb-0.1.0.zip",
+          "sha256": "7b5cee47bde2094dfef4623896c5650427a524c4f475bf56a373831f3f4c46de",
+          "size": 2540026,
+          "releaseNotesUrl": "https://github.com/kuseman/queryeer-desktop-plugins/releases/tag/mongodb/v0.1.0",
+          "manifest": {
+            "schemaVersion": 1,
+            "id": "com.queryeer.mongodb",
+            "name": "MongoDB",
+            "version": "0.1.0",
+            "description": "Native MongoDB query engine for Queryeer Desktop",
+            "backend": {
+              "entrypointClass": "com.queryeer.plugin.mongodb.MongoBackendPlugin",
+              "minJavaVersion": "25"
+            },
+            "frontend": {
+              "entryModule": "./frontend/index.js",
+              "moduleFormat": "esm",
+              "apiVersion": "^0.19.0"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
