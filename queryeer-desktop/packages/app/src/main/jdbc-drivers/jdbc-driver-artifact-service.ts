@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
 import JSZip from "jszip";
+import { MAX_MANIFEST_BYTES, readZipEntry } from "../plugins/safe-zip.js";
 import type {
   JdbcDriverArtifactStatus,
   JdbcDriverCompanionArtifact,
@@ -1940,7 +1941,8 @@ async function assertJarContainsDriver(jar: Buffer, driverClassName: string): Pr
 async function readJarVersion(archive: JSZip, fileName: string, artifactId: string): Promise<string | undefined> {
   const manifest = archive.file(/(^|\/)META-INF\/MANIFEST\.MF$/i)[0];
   if (manifest) {
-    const text = (await manifest.async("string")).replace(/\r?\n /g, "");
+    // A MANIFEST.MF is a few KiB; a larger one is not decompressed in full
+    const text = (await readZipEntry(manifest, MAX_MANIFEST_BYTES)).toString("utf8").replace(/\r?\n /g, "");
     const version = text.match(/^(?:Implementation-Version|Bundle-Version):\s*(.+?)\s*$/im)?.[1];
     if (version) return version;
   }

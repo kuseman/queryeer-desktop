@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, join, normalize, sep } from "node:path";
+import { basename, dirname, extname, join, normalize } from "node:path";
 import JSZip from "jszip";
 import type {
   ManagedPluginInstallResult,
@@ -18,6 +18,7 @@ import {
   parseBundledPluginsLock,
   planBundledPlugin
 } from "./bundled-plugins.js";
+import { checkZipEntries, extractZip, loadZip, readZipFile, readZipManifest } from "./safe-zip.js";
 
 type PluginManifestV1 = {
   schemaVersion?: number;
@@ -157,18 +158,26 @@ export class PluginInventoryService {
     }
 
     let archive: JSZip;
+    let archiveBytes: Buffer;
     try {
-      archive = await JSZip.loadAsync(readFileSync(zipFilePath));
-    } catch {
+      ({ archive, bytes: archiveBytes } = await readZipFile(zipFilePath));
+      // All of it, before anything is read from it or written
+      checkZipEntries(archive);
+    } catch (error) {
       return {
         accepted: false,
         restartRequired: false,
-        reason: `Failed to read plugin archive '${zipFilePath}'`
+        reason: `Failed to read plugin archive '${zipFilePath}': ${errorMessage(error)}`
       };
     }
 
-    const manifestFile = archive.file(MANIFEST_FILE);
-    if (!manifestFile) {
+    let manifestText: string | undefined;
+    try {
+      manifestText = await readZipManifest(archive, MANIFEST_FILE);
+    } catch (error) {
+      return { accepted: false, restartRequired: false, reason: errorMessage(error) };
+    }
+    if (manifestText === undefined) {
       return {
         accepted: false,
         restartRequired: false,
@@ -178,7 +187,7 @@ export class PluginInventoryService {
 
     let parsedManifest: PluginManifestV1;
     try {
-      parsedManifest = JSON.parse(await manifestFile.async("string")) as PluginManifestV1;
+      parsedManifest = JSON.parse(manifestText) as PluginManifestV1;
     } catch {
       return {
         accepted: false,
@@ -195,7 +204,7 @@ export class PluginInventoryService {
     }
 
     const pluginId = parsedManifest.id;
-    const archiveHash = sha256(readFileSync(zipFilePath));
+    const archiveHash = sha256(archiveBytes);
     await this.refresh();
     const existingLockEntry = this.lockDocument.plugins.find((plugin) => plugin.id === pluginId);
     const installDir = pluginInstallDir(this.options.pluginsDir, pluginId);
@@ -205,7 +214,7 @@ export class PluginInventoryService {
 
     try {
       mkdirSync(stagingDir, { recursive: true });
-      await extractArchiveToDirectory(archive, stagingDir);
+      await extractZip(archive, stagingDir);
       const stagedManifestPath = join(stagingDir, MANIFEST_FILE);
       if (!existsSync(stagedManifestPath)) {
         throw new Error("Extracted archive is missing plugin.json");
@@ -452,8 +461,8 @@ export class PluginInventoryService {
         return { ...base, result: "failed", reason: `${entry.file} doesn't match its sha256 in ${BUNDLED_PLUGINS_LOCK_FILE}` };
       }
       // Checked before installing, so a wrong ZIP never replaces anything
-      const manifestFile = (await JSZip.loadAsync(bytes)).file(MANIFEST_FILE);
-      const manifest = manifestFile ? (JSON.parse(await manifestFile.async("string")) as PluginManifestV1) : undefined;
+      const manifestText = await readZipManifest(await loadZip(bytes), MANIFEST_FILE);
+      const manifest = manifestText !== undefined ? (JSON.parse(manifestText) as PluginManifestV1) : undefined;
       if (manifest?.id !== entry.id || manifest.version !== entry.version) {
         return {
           ...base,
@@ -725,12 +734,12 @@ export class PluginInventoryService {
   }
 
   private async loadZipPlugin(zipPath: string): Promise<DiscoveredManagedPlugin | null> {
-    const archive = await JSZip.loadAsync(readFileSync(zipPath));
-    const manifest = archive.file(MANIFEST_FILE);
-    if (!manifest) {
+    const { archive } = await readZipFile(zipPath);
+    const manifest = await readZipManifest(archive, MANIFEST_FILE);
+    if (manifest === undefined) {
       return null;
     }
-    const parsed = JSON.parse(await manifest.async("string")) as PluginManifestV1;
+    const parsed = JSON.parse(manifest) as PluginManifestV1;
     return toDiscoveredPlugin(parsed, zipPath, "zip");
   }
 }
@@ -827,26 +836,6 @@ function isSamePath(left: string, right: string): boolean {
 
 function toPluginFolderName(pluginId: string): string {
   return pluginId.replace(/[\\/:*?"<>|]/g, "_");
-}
-
-async function extractArchiveToDirectory(archive: JSZip, destinationDir: string): Promise<void> {
-  const entries = Object.values(archive.files).sort((left, right) => left.name.localeCompare(right.name));
-  const normalizedDestination = normalize(destinationDir);
-  for (const entry of entries) {
-    if (entry.dir) {
-      mkdirSync(join(destinationDir, entry.name), { recursive: true });
-      continue;
-    }
-
-    const outputPath = join(destinationDir, normalize(entry.name));
-    const normalizedOutputPath = normalize(outputPath);
-    if (normalizedOutputPath !== normalizedDestination && !normalizedOutputPath.startsWith(normalizedDestination + sep)) {
-      throw new Error(`Archive entry escapes destination directory: ${entry.name}`);
-    }
-
-    mkdirSync(dirname(normalizedOutputPath), { recursive: true });
-    writeFileSync(normalizedOutputPath, await entry.async("nodebuffer"));
-  }
 }
 
 function sha256(content: Buffer): string {

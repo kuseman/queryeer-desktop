@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -229,6 +229,36 @@ describe("PluginInventoryService", () => {
         }
       })
     ]);
+  });
+
+  it("refuses a ZIP with an entry outside the plugin, or a symbolic link, and keeps the installed version", async () => {
+    const manifest = (version: string) =>
+      JSON.stringify({ schemaVersion: 1, id: "external.one", name: "External One", version, frontend: { entryModule: "frontend/module.mjs" } });
+    const good = join(root, "good.zip");
+    await writeZipPlugin(good, { "plugin.json": manifest("1.0.0"), "frontend/module.mjs": "export {}\n" });
+    const service = createService();
+    await service.initialize();
+    expect(await service.installFromZip(good)).toMatchObject({ accepted: true });
+
+    const escaping = join(root, "escaping.zip");
+    await writeZipPlugin(escaping, { "plugin.json": manifest("2.0.0"), "frontend/module.mjs": "export {}\n", "../../outside.txt": "pwned" });
+    const refused = await service.installFromZip(escaping);
+    expect(refused).toMatchObject({ accepted: false });
+    // Refused on the first stored name that leaves the plugin: JSZip stores the folders '../' and '../../' too
+    expect(refused.reason).toMatch(/The archive entry '\.\.\/.*' can't be extracted: it has a '\.\.' segment/);
+    expect(existsSync(join(root, "outside.txt"))).toBe(false);
+    expect(existsSync(join(pluginsDir, "outside.txt"))).toBe(false);
+
+    const linking = new JSZip();
+    linking.file("plugin.json", manifest("2.0.0"));
+    linking.file("frontend/module.mjs", "/etc/passwd", { unixPermissions: 0o120777 });
+    const linkingPath = join(root, "linking.zip");
+    writeFileSync(linkingPath, await linking.generateAsync({ type: "nodebuffer", platform: "UNIX" }));
+    expect((await service.installFromZip(linkingPath)).reason).toContain("is a symbolic link");
+
+    // Nothing was staged, and 1.0.0 is still what is installed
+    expect(existsSync(join(pluginsDir, ".staging")) ? readdirSync(join(pluginsDir, ".staging")) : []).toEqual([]);
+    expect((await service.getInventory()).plugins).toEqual([expect.objectContaining({ id: "external.one", version: "1.0.0" })]);
   });
 
   it("uninstalls installed plugin by plugin id and keeps a missing lockfile entry", async () => {

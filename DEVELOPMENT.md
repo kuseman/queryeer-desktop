@@ -140,6 +140,14 @@ Queryeer always loads builtin plugins first and then per-user external plugins f
 
 Use `--safe-mode` to start with external plugin activation disabled. Safe mode still starts builtin plugins so the application can recover from a broken external plugin without losing core functionality.
 
+**Installing a plugin ZIP** (`src/main/plugins/safe-zip.ts`) checks all of it before anything is written, then extracts it into `plugins/.staging/` and swaps it in. A ZIP is refused when:
+
+- it is larger than 512 MiB, has more than 10,000 entries, or unpacks to more than 256 MiB in one file or 1 GiB in all. The entries are counted in the central directory before JSZip parses it, which would otherwise make an object for each of millions of records; sizes are counted while decompressing, since a ZIP can state them falsely;
+- an entry's name, as stored and as JSZip reads it, isn't a relative path with `/` separators: `..` or `.` segments, an absolute path or drive letter, or a name Windows can't create or would read as another (reserved device names, `<>:"|?*\`, a trailing dot or space, a short name such as `PROGRA~1`). A plugin extracts the same on every platform;
+- an entry is a symbolic link or another special file, two entries are the same path ignoring case and Unicode normalization, or a file has other entries inside it.
+
+A ZIP plugin's frontend is extracted with the same checks into `plugins/.frontend-cache/`, in the user's own folder rather than the shared temp folder.
+
 **Bundled plugins** (since 0.24) are verified plugins that ship with a release, in `resources/plugins/bundled/`: their ZIPs and `bundled-plugins.lock.json` (`{ "schemaVersion": 1, "plugins": [{ "id", "version", "file", "sha256", "url" }] }`). They are not built-ins. On the first start of a new app version, before the backend starts, Queryeer installs each one into the managed `plugins/` directory like a ZIP the user installed, so a newer version from the catalog can replace it later:
 
 - a plugin that isn't installed is installed, and an older one is upgraded; enabled or disabled stays as it was;

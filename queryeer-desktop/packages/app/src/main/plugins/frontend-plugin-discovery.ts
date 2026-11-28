@@ -1,9 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
-import JSZip from "jszip";
 import type { ExternalFrontendPluginManifest } from "@queryeer/api/plugin/ExternalFrontendPluginManifest.js";
+import { extractZip, readZipFile } from "./safe-zip.js";
 
 type PluginManifestV1 = {
   schemaVersion?: number;
@@ -19,7 +17,8 @@ type PluginManifestV1 = {
 
 const MANIFEST_FILE = "plugin.json";
 const ZIP_EXTENSION = ".zip";
-const EXTRACTION_ROOT = resolve(tmpdir(), "queryeer-desktop-frontend-plugins");
+/** Where a ZIP plugin's frontend is extracted, inside the plugins folder; not a plugin, since it has no plugin.json. */
+const EXTRACTION_FOLDER = ".frontend-cache";
 
 export async function discoverExternalFrontendPlugins(root: string): Promise<ExternalFrontendPluginManifest[]> {
   if (!root || !existsSync(root)) {
@@ -40,7 +39,7 @@ export async function discoverExternalFrontendPlugins(root: string): Promise<Ext
       if (stats.isDirectory()) {
         manifest = loadFromFolder(entry);
       } else if (stats.isFile() && entry.toLowerCase().endsWith(ZIP_EXTENSION)) {
-        manifest = await loadFromZip(entry);
+        manifest = await loadFromZip(entry, root);
       }
 
       if (!manifest) {
@@ -113,14 +112,17 @@ function loadFromFolder(folderPath: string): ExternalFrontendPluginManifest | nu
   };
 }
 
-async function loadFromZip(zipPath: string): Promise<ExternalFrontendPluginManifest | null> {
+async function loadFromZip(zipPath: string, root: string): Promise<ExternalFrontendPluginManifest | null> {
+  // In the user's own plugins folder, not the shared temp folder, where another local user could plant files first
   const extractionDir = resolve(
-    EXTRACTION_ROOT,
+    root,
+    EXTRACTION_FOLDER,
     `${sanitizePathSegment(basename(zipPath))}-${String(statSync(zipPath).mtimeMs)}`
   );
 
-  const archive = await JSZip.loadAsync(readFileSync(zipPath));
-  await extractZipArchive(archive, extractionDir);
+  // Extracted again on each discovery into the same folder, so its files are replaced
+  const { archive } = await readZipFile(zipPath);
+  await extractZip(archive, extractionDir, { overwrite: true });
 
   const manifestPath = join(extractionDir, MANIFEST_FILE);
   if (!existsSync(manifestPath)) {
@@ -155,33 +157,6 @@ async function loadFromZip(zipPath: string): Promise<ExternalFrontendPluginManif
 
 function apiVersionOf(parsed: PluginManifestV1): { apiVersion?: string } {
   return typeof parsed.frontend?.apiVersion === "string" ? { apiVersion: parsed.frontend.apiVersion } : {};
-}
-
-async function extractZipArchive(archive: JSZip, targetRoot: string): Promise<void> {
-  await mkdir(targetRoot, { recursive: true });
-
-  const entries = Object.keys(archive.files).sort((a, b) => a.localeCompare(b));
-  for (const entryName of entries) {
-    const zipEntry = archive.files[entryName];
-    const destination = resolve(targetRoot, entryName);
-    if (!isWithinRoot(destination, targetRoot)) {
-      continue;
-    }
-
-    if (zipEntry.dir) {
-      await mkdir(destination, { recursive: true });
-      continue;
-    }
-
-    const parent = resolve(destination, "..");
-    if (!isWithinRoot(parent, targetRoot)) {
-      continue;
-    }
-
-    await mkdir(parent, { recursive: true });
-    const content = await zipEntry.async("nodebuffer");
-    await writeFile(destination, content);
-  }
 }
 
 function isValidManifest(parsed: PluginManifestV1): parsed is PluginManifestV1 & Required<Pick<PluginManifestV1, "schemaVersion" | "id" | "name" | "version" | "frontend">> {
