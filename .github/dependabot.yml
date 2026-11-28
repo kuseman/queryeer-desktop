@@ -1,0 +1,16 @@
+# The workflows and .github/actions pin each action to a commit SHA (#234); Dependabot proposes the newer releases, so
+# the pins don't go stale. Review an update like any code change: an action runs with the job's token and secrets.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ci
