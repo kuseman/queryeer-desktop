@@ -64,6 +64,25 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
+      # The lock of the plugins the installers bundle, for the next release's review of what changed. Without it (an
+      # expired artifact) the installers are still released; the next release's review then has no baseline.
+      - name: Download bundled plugins lock
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+          name: bundled-plugins
+          path: ${{ runner.temp }}/bundled-plugins
+
+      - name: Add bundled plugins lock
+        run: |
+          if [ -f "$RUNNER_TEMP/bundled-plugins/bundled-plugins.lock.json" ]; then
+            cp "$RUNNER_TEMP/bundled-plugins/bundled-plugins.lock.json" release-artifacts/
+          else
+            echo "::warning::The source run has no bundled-plugins artifact: the release has no bundled-plugins.lock.json"
+          fi
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:

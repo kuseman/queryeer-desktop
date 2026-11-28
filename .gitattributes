@@ -14,3 +14,6 @@
 *.jpg binary
 *.svg binary
 *.ico binary
+
+# Signed bytes: a changed byte breaks the signature
+queryeer-desktop/packages/app/src/main/plugins/fixtures/catalog-signature/* binary

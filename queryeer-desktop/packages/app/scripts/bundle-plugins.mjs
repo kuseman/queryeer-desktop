@@ -13,14 +13,26 @@
  * version ranges of required dependencies (a bundled plugin's version, otherwise the release version, as core's plugins
  * carry it), checked only when QUERYEER_RELEASE_VERSION is set; backend.minJavaVersion against the Java the release
  * ships. requiredCapabilities are not checked.
+ *
+ * The catalog is trusted only when its signature (list.json.sig) verifies with a key in catalog-signature.ts.
+ * QUERYEER_UNSIGNED_PLUGIN_CATALOG=true reads an unsigned one, e.g. a local test catalog; a release refuses it.
+ * QUERYEER_PREVIOUS_BUNDLED_PLUGINS_LOCK (a URL or a file) is the previous release's lock: the job summary marks what
+ * changed since, for the release's review.
  */
 import { createHash } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { verifyCatalogSignature } from "../src/main/plugins/catalog-signature.ts";
 import { compareVersions, parseVersion, satisfies } from "../src/main/plugins/semver.ts";
 
 export const BUNDLED_PLUGINS_LOCK_FILE = "bundled-plugins.lock.json";
+
+/** The most a download may be: the catalog, its signature, and a ZIP whose catalog entry has no size. */
+export const CATALOG_MAX_BYTES = 16 * 1024 * 1024;
+export const SIGNATURE_MAX_BYTES = 4 * 1024;
+export const ZIP_MAX_BYTES = 512 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -177,27 +189,176 @@ export function selectBundledVersions(catalog, ids, target, leaveOut) {
   return selected.filter((choice) => choice !== null);
 }
 
-/** The bytes at an http(s) URL, a file: URL or a path; retries a failed download twice. */
-export async function readSource(source) {
-  if (!/^https?:\/\//i.test(source)) {
-    return readFileSync(source.startsWith("file:") ? fileURLToPath(source) : source);
+/** An error that trying again won't fix. */
+function finalError(text) {
+  return Object.assign(new Error(text), { final: true });
+}
+
+/**
+ * The bytes at an https URL, a file: URL or a path, at most `maxBytes`; retries a failed download twice. http is
+ * refused: a download that could be changed in transit is never read.
+ */
+export async function readSource(source, { maxBytes = Number.POSITIVE_INFINITY, timeoutMs = DOWNLOAD_TIMEOUT_MS } = {}) {
+  const tooLarge = `it is larger than ${maxBytes} bytes`;
+  if (/^http:\/\//i.test(source)) {
+    throw new Error(`Can't download ${source}: only https URLs are read`);
+  }
+  if (!/^https:\/\//i.test(source)) {
+    const path = /^file:/i.test(source) ? fileURLToPath(source) : source;
+    if (statSync(path).size > maxBytes) {
+      throw new Error(`Can't read ${source}: ${tooLarge}`);
+    }
+    return readFileSync(path);
   }
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const response = await fetch(source);
+      const response = await fetch(source, { signal: AbortSignal.timeout(timeoutMs) });
+      if (response.url && !response.url.startsWith("https:")) {
+        await response.body?.cancel();
+        throw finalError(`it redirects to ${response.url}, which isn't https`);
+      }
       if (!response.ok) {
+        await response.body?.cancel();
         throw new Error(`${response.status} ${response.statusText}`);
       }
-      return Buffer.from(await response.arrayBuffer());
+      if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
+        await response.body?.cancel();
+        throw finalError(tooLarge);
+      }
+      const chunks = [];
+      let length = 0;
+      for await (const chunk of response.body ?? []) {
+        length += chunk.length;
+        if (length > maxBytes) {
+          throw finalError(tooLarge);
+        }
+        chunks.push(chunk);
+      }
+      return Buffer.concat(chunks);
     } catch (error) {
       lastError = error;
+      if (error?.final) {
+        break;
+      }
       if (attempt < 3) {
         await new Promise((done) => setTimeout(done, attempt * 2000));
       }
     }
   }
   throw new Error(`Can't download ${source}: ${message(lastError)}`);
+}
+
+/** Where the catalog's signature is: list.json.sig next to it. */
+export function signatureSource(catalogSource) {
+  if (/^(https|file):/i.test(catalogSource)) {
+    const url = new URL(catalogSource);
+    url.pathname += ".sig";
+    return url.href;
+  }
+  return `${catalogSource}.sig`;
+}
+
+/**
+ * The parsed catalog, after its signature verifies, and the id of the key that signed it. With `unsigned` the signature
+ * isn't read and `keyId` is null: for a local test catalog only.
+ *
+ * The catalog and its signature are separate files, so right after a publish a cache may serve the new catalog with
+ * the old signature: a signature that doesn't verify is read again, with the catalog, before it fails.
+ */
+export async function readSignedCatalog(source, { read = readSource, unsigned = false, trustedKeys, attempts = 3, retryDelayMs = 30_000 } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    const bytes = await read(source, { maxBytes: CATALOG_MAX_BYTES, timeoutMs: 60_000 });
+    if (unsigned) {
+      return { catalog: JSON.parse(bytes.toString("utf8")), keyId: null };
+    }
+    let signature;
+    try {
+      signature = await read(signatureSource(source), { maxBytes: SIGNATURE_MAX_BYTES, timeoutMs: 60_000 });
+    } catch (error) {
+      throw new Error(`The plugin catalog isn't signed: ${message(error)}`);
+    }
+    try {
+      const keyId = verifyCatalogSignature(bytes, signature.toString("utf8"), trustedKeys);
+      return { catalog: JSON.parse(bytes.toString("utf8")), keyId };
+    } catch (error) {
+      if (attempt >= attempts) {
+        throw error;
+      }
+      console.warn(`The plugin catalog's signature doesn't verify (${message(error)}); reading both again in ${retryDelayMs / 1000} seconds`);
+      await new Promise((done) => setTimeout(done, retryDelayMs));
+    }
+  }
+}
+
+/**
+ * How each bundled plugin changed since the previous release's lock, for the release's review. Each row's `kind` is
+ * "new", "unchanged", "updated", "downgraded", "changed" (a different ZIP under the same version, which a release never
+ * publishes) or "unknown" (`previous` null); `change` says it for people.
+ */
+export function bundledPluginChanges(previous, plugins) {
+  const before = new Map((previous ?? []).map((plugin) => [plugin.id, plugin]));
+  const order = (left, right) => {
+    try {
+      return compareVersions(parseVersion(left), parseVersion(right));
+    } catch {
+      return 0;
+    }
+  };
+  const rows = plugins.map((plugin) => {
+    const earlier = before.get(plugin.id);
+    let kind = "unknown";
+    let change = "unknown";
+    if (previous) {
+      if (!earlier) {
+        [kind, change] = ["new", "new"];
+      } else if (earlier.version !== plugin.version && order(plugin.version, earlier.version) < 0) {
+        [kind, change] = ["downgraded", `**DOWNGRADED from ${earlier.version}**`];
+      } else if (earlier.version !== plugin.version) {
+        [kind, change] = ["updated", `updated from ${earlier.version}`];
+      } else if (earlier.sha256 !== plugin.sha256) {
+        [kind, change] = ["changed", "**CHANGED: a different ZIP under the same version**"];
+      } else {
+        [kind, change] = ["unchanged", "unchanged"];
+      }
+    }
+    return { id: plugin.id, version: plugin.version, kind, change };
+  });
+  const removed = (previous ?? []).filter((earlier) => !plugins.some((plugin) => plugin.id === earlier.id)).map((earlier) => earlier.id);
+  return { rows, removed };
+}
+
+/**
+ * What the release's review can't let through, as errors, and what it must point out, as warnings. A different ZIP
+ * under a released version fails a release: plugin ZIPs are immutable, so it means a release was replaced.
+ */
+export function reviewBundledPluginChanges({ rows }, previous, isRelease) {
+  const errors = [];
+  const warnings = [];
+  for (const row of rows) {
+    if (row.kind === "changed") {
+      (isRelease ? errors : warnings).push(`${row.id} ${row.version} is a different ZIP than the previous release bundled under the same version`);
+    } else if (row.kind === "downgraded") {
+      warnings.push(`${row.id} is downgraded to ${row.version} since the previous release`);
+    }
+  }
+  if (!previous.plugins) {
+    warnings.push(`The changes since the previous release are unknown: ${previous.reason}`);
+  }
+  return { errors, warnings };
+}
+
+/** The previous release's lock's plugins, or null with the reason. */
+export async function readPreviousLock(source, read = readSource) {
+  try {
+    const lock = JSON.parse((await read(source, { maxBytes: CATALOG_MAX_BYTES })).toString("utf8"));
+    if (lock?.schemaVersion !== 1 || !Array.isArray(lock.plugins)) {
+      return { plugins: null, reason: `${source} must have schemaVersion 1 and a plugins array` };
+    }
+    return { plugins: lock.plugins, reason: undefined };
+  } catch (error) {
+    return { plugins: null, reason: message(error) };
+  }
 }
 
 function sha256(bytes) {
@@ -208,8 +369,10 @@ function zipFileName(id, version) {
   return `${id}-${version}.zip`;
 }
 
-function writeLock(outDir, plugins) {
-  writeFileSync(join(outDir, BUNDLED_PLUGINS_LOCK_FILE), `${JSON.stringify({ schemaVersion: 1, plugins }, null, 2)}\n`);
+/** `catalog`: `{ keyId }` of the signed catalog the plugins were picked from; left out when it wasn't signed. */
+function writeLock(outDir, plugins, catalog) {
+  const lock = { schemaVersion: 1, ...(catalog?.keyId ? { catalog: { keyId: catalog.keyId } } : {}), plugins };
+  writeFileSync(join(outDir, BUNDLED_PLUGINS_LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`);
 }
 
 function emptyDirectory(directory) {
@@ -217,8 +380,11 @@ function emptyDirectory(directory) {
   mkdirSync(directory, { recursive: true });
 }
 
-/** Picks the versions, downloads and checks each ZIP, and writes them with the lock to `outDir`. Returns the lock's plugins. */
-export async function bundleFromCatalog({ catalog, ids, target, outDir, leaveOut, read = readSource, log = console.log }) {
+/**
+ * Picks the versions, downloads and checks each ZIP, and writes them with the lock to `outDir`. Returns the lock's
+ * plugins. `signedBy`: the key id that signed the catalog, recorded in the lock; null for an unsigned catalog.
+ */
+export async function bundleFromCatalog({ catalog, ids, target, outDir, leaveOut, signedBy = null, read = readSource, log = console.log }) {
   const selected = selectBundledVersions(catalog, ids, target, leaveOut);
   emptyDirectory(outDir);
   const plugins = [];
@@ -226,7 +392,7 @@ export async function bundleFromCatalog({ catalog, ids, target, outDir, leaveOut
     for (const skipped of choice.passedOver) {
       log(`  ${choice.id} ${skipped.version} is left out: ${skipped.reason}`);
     }
-    const bytes = await read(choice.url);
+    const bytes = await read(choice.url, { maxBytes: typeof choice.size === "number" ? choice.size : ZIP_MAX_BYTES });
     const actual = sha256(bytes);
     if (actual !== choice.sha256?.toLowerCase()) {
       throw new Error(`${choice.url} doesn't match the catalog's sha256 (${choice.sha256}, downloaded ${actual})`);
@@ -239,16 +405,22 @@ export async function bundleFromCatalog({ catalog, ids, target, outDir, leaveOut
     plugins.push({ id: choice.id, version: choice.version, file, sha256: actual, url: choice.url });
     log(`  ${choice.id} ${choice.version}`);
   }
-  writeLock(outDir, plugins);
+  writeLock(outDir, plugins, signedBy ? { keyId: signedBy } : null);
   return plugins;
 }
 
-/** Copies a bundle staged before to `outDir`, after checking that it holds exactly `ids` and each ZIP's sha256. */
-export function copyBundle({ sourceDir, ids, outDir, log = console.log }) {
+/**
+ * Copies a bundle staged before to `outDir`, after checking that it holds exactly `ids` and each ZIP's sha256. With
+ * `requireSigned` (a release) the bundle must have been picked from a signed catalog.
+ */
+export function copyBundle({ sourceDir, ids, outDir, requireSigned = false, log = console.log }) {
   const lockPath = join(sourceDir, BUNDLED_PLUGINS_LOCK_FILE);
   const lock = JSON.parse(readFileSync(lockPath, "utf8"));
   if (lock?.schemaVersion !== 1 || !Array.isArray(lock.plugins)) {
     throw new Error(`${lockPath} must have schemaVersion 1 and a plugins array`);
+  }
+  if (requireSigned && typeof lock.catalog?.keyId !== "string") {
+    throw new Error(`${lockPath} wasn't picked from a signed plugin catalog; a release bundles only from one`);
   }
   const lockIds = lock.plugins.map((plugin) => plugin.id).sort();
   const expected = [...ids].sort();
@@ -270,7 +442,7 @@ export function copyBundle({ sourceDir, ids, outDir, log = console.log }) {
     copyFileSync(join(sourceDir, plugin.file), join(outDir, plugin.file));
     log(`  ${plugin.id} ${plugin.version}`);
   }
-  writeLock(outDir, lock.plugins);
+  writeLock(outDir, lock.plugins, lock.catalog);
   return lock.plugins;
 }
 
@@ -292,6 +464,10 @@ async function main(args, env) {
   const releaseVersion = env.QUERYEER_RELEASE_VERSION?.trim() || undefined;
   const outDir = resolve(argument(args, "--out") ?? join(env.QUERYEER_RELEASE_RESOURCES_DIR ?? join(projectRoot, "dist", "release-resources"), "plugins", "bundled"));
 
+  const unsigned = env.QUERYEER_UNSIGNED_PLUGIN_CATALOG === "true";
+  if (unsigned && releaseVersion) {
+    throw new Error("QUERYEER_UNSIGNED_PLUGIN_CATALOG is for local packages; a release bundles only from a signed catalog");
+  }
   if (env.QUERYEER_SKIP_BUNDLED_PLUGINS === "true") {
     if (releaseVersion) {
       throw new Error("QUERYEER_SKIP_BUNDLED_PLUGINS is for local packages; a release always bundles its plugins");
@@ -305,7 +481,7 @@ async function main(args, env) {
   let plugins;
   if (from) {
     console.log(`Copying the bundled plugins from ${from}:`);
-    plugins = copyBundle({ sourceDir: resolve(from), ids, outDir });
+    plugins = copyBundle({ sourceDir: resolve(from), ids, outDir, requireSigned: Boolean(releaseVersion) });
   } else {
     const javaHome = argument(args, "--java-home") ?? env.QUERYEER_JLINK_OUTPUT ?? env.JAVA_HOME;
     if (!javaHome) {
@@ -318,17 +494,51 @@ async function main(args, env) {
     }
     console.log(`Bundling plugins from ${catalogSource} for Java ${target.javaFeatureVersion}${releaseVersion ? ` and Queryeer ${releaseVersion}` : ""}:`);
     let catalog;
+    let keyId;
     try {
-      catalog = JSON.parse((await readSource(catalogSource)).toString("utf8"));
+      ({ catalog, keyId } = await readSignedCatalog(catalogSource, { unsigned }));
     } catch (error) {
       throw new Error(`Can't read the plugin catalog ${catalogSource}: ${message(error)}`);
     }
+    console.log(keyId ? `The catalog is signed by ${keyId}` : "The catalog's signature isn't checked (QUERYEER_UNSIGNED_PLUGIN_CATALOG=true)");
     // A local package leaves out what it can't bundle, e.g. a plugin that isn't released yet; a release fails on it
     const leaveOut = releaseVersion ? undefined : (problem) => console.warn(`  Left out: ${problem}`);
-    plugins = await bundleFromCatalog({ catalog, ids, target, outDir, leaveOut });
+    plugins = await bundleFromCatalog({ catalog, ids, target, outDir, leaveOut, signedBy: keyId });
+
+    const previousLockSource = env.QUERYEER_PREVIOUS_BUNDLED_PLUGINS_LOCK?.trim() || undefined;
+    const previous = previousLockSource ? await readPreviousLock(previousLockSource) : { plugins: null, reason: "QUERYEER_PREVIOUS_BUNDLED_PLUGINS_LOCK isn't set" };
+    const changes = bundledPluginChanges(previous.plugins, plugins);
+    const { rows, removed } = changes;
+    for (const row of rows) {
+      console.log(`  ${row.id} ${row.version}: ${row.change}`);
+    }
+    for (const id of removed) {
+      console.log(`  ${id}: no longer bundled`);
+    }
+    const review = reviewBundledPluginChanges(changes, previous, Boolean(releaseVersion));
+    // In GitHub Actions they show as the run's annotations, not only in the summary
+    for (const warning of review.warnings) {
+      console.warn(env.GITHUB_ACTIONS ? `::warning::${warning}` : `warning: ${warning}`);
+    }
+    for (const error of review.errors) {
+      console.error(env.GITHUB_ACTIONS ? `::error::${error}` : `error: ${error}`);
+    }
     if (env.GITHUB_STEP_SUMMARY) {
-      const rows = plugins.map((plugin) => `| ${plugin.id} | ${plugin.version} |`).join("\n");
-      appendFileSync(env.GITHUB_STEP_SUMMARY, `### Bundled plugins\n\n| Plugin | Version |\n| --- | --- |\n${rows}\n`);
+      const lines = [
+        "### Bundled plugins",
+        "",
+        keyId ? `From the plugin catalog signed by \`${keyId}\`.` : "**From an unsigned plugin catalog.**",
+        previous.plugins ? `Changes since the previous release's lock (${previousLockSource}).` : `Changes unknown: no previous release's lock (${previous.reason}).`,
+        "",
+        "| Plugin | Version | Since the previous release |",
+        "| --- | --- | --- |",
+        ...rows.map((row) => `| ${row.id} | ${row.version} | ${row.change} |`),
+        ...removed.map((id) => `| ${id} | | no longer bundled |`)
+      ];
+      appendFileSync(env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n`);
+    }
+    if (review.errors.length > 0) {
+      throw new Error(`The bundled plugins can't be released:\n  ${review.errors.join("\n  ")}`);
     }
   }
   console.log(`Staged ${plugins.length} bundled plugins: ${outDir}`);

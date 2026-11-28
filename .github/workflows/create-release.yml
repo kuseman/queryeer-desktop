@@ -82,11 +82,16 @@ jobs:
 
       # Before anything is committed or tagged: the release fails on a bundled plugin that isn't in the plugin catalog
       # or has no version this release can run, after the tag exists. The release run picks the versions again.
+      # It also needs a signed catalog, and compares with the previous release's lock (a replaced ZIP fails it)
       - name: Check that the bundled plugins can be bundled
         shell: bash
         env:
           QUERYEER_RELEASE_VERSION: ${{ steps.versions.outputs.NEW_VERSION }}
-        run: node queryeer-desktop/packages/app/scripts/bundle-plugins.mjs --java-home "$JAVA_HOME" --out "$RUNNER_TEMP/bundled-plugins-check"
+        run: |
+          if PREVIOUS_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null); then
+            export QUERYEER_PREVIOUS_BUNDLED_PLUGINS_LOCK="https://github.com/${GITHUB_REPOSITORY}/releases/download/${PREVIOUS_TAG}/bundled-plugins.lock.json"
+          fi
+          node queryeer-desktop/packages/app/scripts/bundle-plugins.mjs --java-home "$JAVA_HOME" --out "$RUNNER_TEMP/bundled-plugins-check"
 
       - name: Install dependencies
         working-directory: queryeer-desktop
