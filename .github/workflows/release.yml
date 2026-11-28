@@ -23,6 +23,10 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+# Read-only by default; a job that needs more asks for it
+permissions:
+  contents: read
+
 jobs:
   backend-verify:
     name: Backend Verify
@@ -31,7 +35,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Refuse manual publish
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run != true
@@ -42,7 +46,7 @@ jobs:
 
       - name: Set up JDK 25 (dry run)
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run == true
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           java-version: "25.0.5+0.3.1"
           distribution: zulu
@@ -50,7 +54,7 @@ jobs:
 
       - name: Set up JDK 25 (publish)
         if: github.event_name == 'push'
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           java-version: "25.0.5+0.3.1"
           distribution: zulu
@@ -70,7 +74,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The tags, to find the previous release
           fetch-depth: 0
@@ -98,13 +102,13 @@ jobs:
           fi
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24.22.1"
 
       # The Java the release ships: the build jobs make its runtime with jlink from the same JDK
       - name: Set up JDK 25
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           java-version: "25.0.5+0.3.1"
           distribution: zulu
@@ -115,7 +119,7 @@ jobs:
         run: node queryeer-desktop/packages/app/scripts/bundle-plugins.mjs --java-home "$JAVA_HOME" --out "$RUNNER_TEMP/bundled-plugins"
 
       - name: Upload bundled plugins
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundled-plugins
           path: ${{ runner.temp }}/bundled-plugins
@@ -144,7 +148,7 @@ jobs:
             artifact-name: queryeer-linux
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -180,7 +184,7 @@ jobs:
           fi
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24.22.1"
           cache: npm
@@ -192,7 +196,7 @@ jobs:
           mode: cache
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           java-version: "25.0.5+0.3.1"
           distribution: zulu
@@ -224,7 +228,7 @@ jobs:
         run: npm run test
 
       - name: Download bundled plugins
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bundled-plugins
           path: ${{ runner.temp }}/bundled-plugins
@@ -249,7 +253,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "${apps[0]}"
 
       - name: Upload platform artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact-name }}
           path: |
@@ -271,7 +275,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check previous release runs
         id: previous-release-runs
@@ -290,7 +294,7 @@ jobs:
           exit 1
 
       - name: Set up JDK 25 (publish)
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           java-version: "25.0.5+0.3.1"
           distribution: zulu
@@ -401,10 +405,10 @@ jobs:
       id-token: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24.22.1"
           registry-url: "https://registry.npmjs.org"
@@ -523,7 +527,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -544,7 +548,7 @@ jobs:
 
       # The installers; the bundled plugins ship inside them
       - name: Download artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: queryeer-*
           path: release-artifacts
@@ -552,7 +556,7 @@ jobs:
 
       # Only the lock of the bundled plugins: the next release's review compares against it
       - name: Download bundled plugins lock
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bundled-plugins
           path: ${{ runner.temp }}/bundled-plugins
@@ -562,7 +566,7 @@ jobs:
 
       - name: Create GitHub release
         if: github.event_name == 'push'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ github.ref_name }}
           name: Queryeer ${{ env.QUERYEER_RELEASE_VERSION }}
