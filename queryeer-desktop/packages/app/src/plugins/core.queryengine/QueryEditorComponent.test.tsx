@@ -1171,6 +1171,57 @@ const filesRegistry = {
     expect(output?.getAttribute("data-selected-primary")).toBe("core.queryengine.output.text");
   });
 
+  describe("a query that completes with a warning", () => {
+    async function runQuery(events: Array<{ method: string; params: unknown }>) {
+      const file1 = makeFile({ fileId: "file-1", uri: "file:///q1.sql" });
+      await act(async () => {
+        root.render(<QueryEditorComponent file={file1} editorRegistryHost={mockEditorRegistryHost} outlineRegistry={mockOutlineRegistry} />);
+      });
+      await act(async () => {
+        for (const listener of mocks.executeRequestListeners) {
+          listener();
+        }
+        await Promise.resolve();
+      });
+      const listener = [...mocks.subscribeByExecutionId.values()][0]!;
+      const send = async (event: { method: string; params: unknown }) => {
+        await act(async () => {
+          listener(event as never);
+          await Promise.resolve();
+        });
+      };
+      for (const event of events) {
+        await send(event);
+      }
+      return { send, selected: () => rootElement.querySelector('[data-testid="mock-output"]')?.getAttribute("data-selected-primary") };
+    }
+
+    const warning = { method: "queryengine.chunkRows", params: { resultSetIndex: 0, rows: [], messages: [{ severity: "warning", message: "Collection 'product' doesn't exist" }] } };
+    const completed = { method: "queryengine.completed", params: {} };
+
+    it("shows the text output when it returned no rows", async () => {
+      const { selected } = await runQuery([warning, completed]);
+      expect(selected()).toBe("core.queryengine.output.text");
+    });
+
+    it("keeps the grid when it returned rows", async () => {
+      const { selected } = await runQuery([
+        { method: "queryengine.chunkStart", params: { resultSetIndex: 0, schema: { columns: [{ name: "a", type: "string" }] } } },
+        { method: "queryengine.chunkRows", params: { resultSetIndex: 0, rows: [[{ kind: "inline", value: "x" }]], messages: [{ severity: "warning", message: "Results capped" }] } },
+        completed
+      ]);
+      expect(selected()).toBe("core.queryengine.output.table");
+    });
+
+    it("keeps the grid for info messages", async () => {
+      const { selected } = await runQuery([
+        { method: "queryengine.chunkRows", params: { resultSetIndex: 0, rows: [], messages: [{ severity: "info", message: "0 rows affected" }] } },
+        completed
+      ]);
+      expect(selected()).toBe("core.queryengine.output.table");
+    });
+  });
+
   it("retries at most once after SECURITY_SESSION_CLOSED", async () => {
     const file1 = makeFile({ fileId: "file-1", uri: "file:///q1.sql" });
     mocks.executeMock.mockResolvedValueOnce("exec-1").mockResolvedValueOnce("exec-2");
