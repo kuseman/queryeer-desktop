@@ -42,7 +42,9 @@ final class PluginRuntimeContributionCollector
         return new PluginRuntimeContributions(List.copyOf(parentFirstPrefixes), List.copyOf(nativeLibraries));
     }
 
-    /** @param builtin whether it is a built-in plugin's manifest, not an installed plugin's or a developer folder's */
+    /**
+     * @param builtin whether it is a built-in plugin's manifest, not an installed plugin's or a developer folder's
+     */
     record ManifestSource(PluginManifest manifest, Path source, boolean builtin)
     {
         ManifestSource(PluginManifest manifest, Path source)

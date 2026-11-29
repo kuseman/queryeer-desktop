@@ -494,7 +494,7 @@ public final class JdbcSchemaStore
     {
         try
         {
-            synchronized (migrationLocks.computeIfAbsent(dbPath, path -> new Object()))
+            synchronized (migrationLocks.computeIfAbsent(dbPath, _ -> new Object()))
             {
                 migrate(connection);
             }

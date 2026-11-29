@@ -45,7 +45,7 @@ final class PayloadbuilderCatalogProviderRegistry implements com.queryeer.backen
     /** Creates the default registry with the catalogs payloadbuilder holds itself. Others (jdbc, from queryengine.payloadbuilder.jdbc) are added with {@link #registerContributor}. */
     static PayloadbuilderCatalogProviderRegistry defaults()
     {
-        return defaults(message ->
+        return defaults(_ ->
         {
         });
     }
