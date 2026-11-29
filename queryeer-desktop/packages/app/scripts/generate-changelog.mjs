@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
@@ -18,6 +18,15 @@ export function readReleaseNotes(version, dir = releaseNotesDir) {
 function git(args, fallback = "") {
   try {
     return execSync(`git ${args}`, { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return fallback;
+  }
+}
+
+/** git without a shell, for arguments a shell would change (cmd.exe treats ^ and % specially, and spaces split them) */
+function gitArgs(args, fallback = "") {
+  try {
+    return execFileSync("git", args, { cwd: repoRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return fallback;
   }
@@ -126,26 +135,70 @@ function generateForGithubRelease() {
 }
 
 function generateFullChangelog() {
-  const allTags = git("tag -l v* --sort=-version:refname").split(/\r?\n/).filter(Boolean);
+  const releases = listReleases();
   const lines = ["# Queryeer Changelog"];
-  if (allTags.length === 0) {
-    const categories = commitsSince("");
-    writeReleaseSection(lines, readPackageVersion(), categories);
-  } else {
-    for (let i = 0; i < allTags.length; i++) {
-      const tag = allTags[i];
-      const fromTag = i + 1 < allTags.length ? allTags[i + 1] : "";
-      const categories = commitsBetween(fromTag, tag);
-      writeReleaseSection(lines, tag, categories);
-    }
-    const headCommits = commitsSince(allTags[0]);
-    const hasHeadCommits = [...headCommits.values()].some((e) => e.length > 0);
-    if (hasHeadCommits) {
-      writeReleaseSection(lines, readPackageVersion(), headCommits);
-    }
+  // What isn't released yet comes first: the version being built, or "Unreleased"
+  const headCommits = commitsSince(releases[0]?.ref ?? "");
+  if (releases.length === 0 || [...headCommits.values()].some((e) => e.length > 0)) {
+    writeReleaseSection(lines, process.env.QUERYEER_RELEASE_VERSION?.trim() || "Unreleased", headCommits);
+  }
+  for (let i = 0; i < releases.length; i++) {
+    writeReleaseSection(lines, releases[i].name, commitsBetween(releases[i + 1]?.ref ?? "", releases[i].ref));
   }
   writeChangelog(lines);
   console.log(`Generated full changelog: ${outputPath}`);
+}
+
+/**
+ * The releases, newest first, as `{ name: "v0.24.0", ref }`: the v* tags, and the `release: v<version>` commits of
+ * releases whose tag a clone doesn't have (tags made by the release workflow arrive only with a fetch of tags).
+ */
+export function mergeReleases(tags, releaseCommits) {
+  const byName = new Map(tags.map((tag) => [tag.name, tag]));
+  for (const commit of releaseCommits) {
+    if (!byName.has(commit.name)) {
+      byName.set(commit.name, commit);
+    }
+  }
+  return [...byName.values()].sort((a, b) => compareVersions(b.name, a.name));
+}
+
+/** Compares v1.2.3 style names by their numbers; a prerelease (-beta.1) sorts before its release */
+export function compareVersions(a, b) {
+  const parse = (name) => {
+    const [core, pre] = name.replace(/^v/, "").split("-", 2);
+    return { numbers: core.split(".").map((part) => Number.parseInt(part, 10) || 0), pre };
+  };
+  const left = parse(a);
+  const right = parse(b);
+  for (let i = 0; i < Math.max(left.numbers.length, right.numbers.length); i++) {
+    const difference = (left.numbers[i] ?? 0) - (right.numbers[i] ?? 0);
+    if (difference !== 0) {
+      return difference;
+    }
+  }
+  if (left.pre === right.pre) {
+    return 0;
+  }
+  return left.pre === undefined ? 1 : right.pre === undefined ? -1 : left.pre.localeCompare(right.pre);
+}
+
+function listReleases() {
+  // %(*objectname) is an annotated tag's commit; empty for a lightweight tag, whose objectname is the commit
+  const tags = gitArgs(["for-each-ref", "refs/tags/v*", "--format=%(refname:short)%09%(*objectname)%09%(objectname)"])
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => {
+      const [name, peeled, object] = line.split("\t");
+      return { name, ref: peeled || object };
+    });
+  const releaseCommits = gitArgs(["log", "--format=%H%x09%s", "--grep=^release: v"])
+    .split(/\r?\n/)
+    .map((line) => line.split("\t"))
+    .map(([ref, subject]) => ({ ref, match: /^release: (v\d+\.\d+\.\d+\S*)$/.exec(subject ?? "") }))
+    .filter((entry) => entry.match)
+    .map((entry) => ({ name: entry.match[1], ref: entry.ref }));
+  return mergeReleases(tags, releaseCommits);
 }
 
 function readPackageVersion() {
@@ -156,19 +209,10 @@ function readPackageVersion() {
   return raw.trim();
 }
 
+/** The newest release before HEAD: its tag's or release commit's ref, or "" when there is none */
 function latestTagBeforeHead() {
-  const tags = git("tag -l v* --sort=-version:refname");
-  if (!tags) {
-    return "";
-  }
-  for (const tag of tags.split(/\r?\n/)) {
-    const taggedCommit = git(`rev-list -n 1 ${tag}`);
-    const headCommit = git("rev-parse HEAD");
-    if (taggedCommit && taggedCommit !== headCommit) {
-      return tag;
-    }
-  }
-  return "";
+  const headCommit = git("rev-parse HEAD");
+  return listReleases().find((release) => release.ref !== headCommit)?.ref ?? "";
 }
 
 function writeChangelog(lines) {
