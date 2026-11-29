@@ -184,7 +184,8 @@ function createContext(file: FileEntity): PluginContext {
       onQueryEvent: vi.fn(() => ({ dispose: vi.fn() })),
       registerEditorHeaderItem: vi.fn(() => ({ dispose: vi.fn() })),
       registerEditorStatusItem: vi.fn(() => ({ dispose: vi.fn() })),
-      execute: vi.fn()
+      execute: vi.fn(),
+      readLargeValue: vi.fn()
     },
     editorLanguages: {
       registerMimeType: vi.fn(() => ({ dispose: vi.fn() })),
@@ -357,5 +358,20 @@ describe("registerQueryExecutableEngine", () => {
 
     expect(unregister).toHaveBeenCalledOnce();
     expect(disposeCapability).toHaveBeenCalledOnce();
+  });
+
+  it("reads a large cell's full value by its ref, as the value preview does", async () => {
+    const result = { ref: "ref-1", logicalType: "json", byteLength: 20_000, content: "{\"a\":1}", contentType: "application/json" };
+    const readBackendLargeValue = vi.fn(async () => result);
+    const originalAppShell = window.appShell;
+    Object.defineProperty(window, "appShell", { configurable: true, value: { readBackendLargeValue } });
+    try {
+      const registry = createNativeQueryEngineRegistry(createContext(makeFile()).files);
+      await expect(registry.readLargeValue("ref-1")).resolves.toEqual(result);
+      expect(readBackendLargeValue).toHaveBeenCalledWith({ ref: "ref-1" });
+      await expect(registry.readLargeValue(" ")).rejects.toThrow("requires the cell's ref");
+    } finally {
+      Object.defineProperty(window, "appShell", { configurable: true, value: originalAppShell });
+    }
   });
 });

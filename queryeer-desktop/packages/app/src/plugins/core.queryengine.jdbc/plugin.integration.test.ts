@@ -262,7 +262,8 @@ function createContext(): PluginContext {
       onQueryEvent: mocks.onQueryEventMock,
       registerEditorHeaderItem: vi.fn(() => ({ dispose: vi.fn() })),
       registerEditorStatusItem: vi.fn(() => ({ dispose: vi.fn() })),
-      execute: vi.fn()
+      execute: vi.fn(),
+      readLargeValue: vi.fn()
     },
     editorLanguages: {
       registerMimeType: vi.fn(() => ({ dispose: vi.fn() })),

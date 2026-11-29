@@ -1,5 +1,5 @@
 import type { EngineInvokeParams } from "../backend/Types.js";
-import type { QueryExecuteOptions } from "../backend/Types.js";
+import type { QueryExecuteOptions, QueryLargeValueReadResult } from "../backend/Types.js";
 import type { Disposable } from "../editor/EditorApi.js";
 import type { QueryEditorHeaderItemContribution } from "./QueryEditorHeaderExtension.js";
 import type { QueryEditorStatusItemContribution } from "./QueryEditorStatusExtension.js";
@@ -71,4 +71,11 @@ export type NativeQueryEngineRegistry = {
    * (from any source) replaces one whose editor has not picked it up yet.
    */
   execute: (request: NativeQueryExecuteRequest) => void;
+  /**
+   * The full value of a cell larger than the backend's inline limit (16 KB by default): such a cell reaches the grid
+   * as a `QueryLargeValueCell`, with a `preview` and a `ref`, and this reads it by its `ref`, as the value preview
+   * does. A value is kept until its query file runs again, closes, or the backend restarts; after that this rejects,
+   * so read it when the user acts on the cell. Since 0.25.
+   */
+  readLargeValue: (ref: string) => Promise<QueryLargeValueReadResult>;
 };
