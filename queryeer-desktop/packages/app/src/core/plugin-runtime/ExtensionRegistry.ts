@@ -82,6 +82,23 @@ export function setOutlineRegistry(registry: OutlineRegistry): void {
   outlineRegistryInstance = registry;
 }
 
+type MatchingOutlineProvider = { matches: (mimeType: string) => boolean; provider: OutlineProvider };
+let matchingOutlineProvidersRef: MatchingOutlineProvider[] | null = null;
+
+/**
+ * Core only: a supplementary outline provider for every MIME type `matches` accepts, also for types registered
+ * after this call, e.g. the custom-pattern outline for every text type, a plugin's too.
+ */
+export function registerSupplementaryOutlineProviderWhere(
+  matches: (mimeType: string) => boolean,
+  provider: OutlineProvider
+): Disposable {
+  if (!matchingOutlineProvidersRef) {
+    throw new Error("OutlineRegistry not initialized");
+  }
+  return pushDisposable(matchingOutlineProvidersRef, { matches, provider });
+}
+
 export function getEditorRegistryHost(): EditorRegistryHost {
   if (!editorRegistryInstance) {
     throw new Error("EditorRegistryHost not initialized");
@@ -306,6 +323,7 @@ export class ExtensionRegistry {
   private readonly quickCommandProviders: QuickCommandProvider[] = [];
   private readonly outlineProviders = new Map<string, OutlineProviderRegistration>();
   private readonly supplementaryOutlineProviders = new Map<string, OutlineProviderRegistration[]>();
+  private readonly matchingOutlineProviders: MatchingOutlineProvider[] = [];
   private readonly editorRegistryHost = new EditorRegistryHostImpl();
   private readonly assistantRegistry = new AssistantRegistryImpl();
   private contextMenuProviders: ContextMenuProvider[] = [];
@@ -468,6 +486,12 @@ export class ExtensionRegistry {
   public createOutlineRegistry(): OutlineRegistry {
     const providers = this.outlineProviders;
     const supplementary = this.supplementaryOutlineProviders;
+    const matching = this.matchingOutlineProviders;
+    matchingOutlineProvidersRef = matching;
+    const supplementaryFor = (mimeType: string): OutlineProvider[] => [
+      ...(supplementary.get(mimeType) ?? []).map((registration) => registration.provider),
+      ...matching.filter((entry) => entry.matches(mimeType)).map((entry) => entry.provider)
+    ];
 
     const runProvider = async (
       provider: OutlineProvider,
@@ -493,7 +517,8 @@ export class ExtensionRegistry {
         return pushDisposable(list, registration);
       },
 
-      hasProvider: (mimeType: string) => providers.has(mimeType),
+      // A type with only supplementary providers has an outline too
+      hasProvider: (mimeType: string) => providers.has(mimeType) || supplementaryFor(mimeType).length > 0,
 
       getProvider: (mimeType: string) => providers.get(mimeType)?.provider,
 
@@ -517,11 +542,10 @@ export class ExtensionRegistry {
             })
           : [];
 
-        const supps = supplementary.get(mimeType) ?? [];
         const suppResults: OutlineSymbol[] = [];
-        for (const reg of supps) {
+        for (const provider of supplementaryFor(mimeType)) {
           try {
-            const result = await runProvider(reg.provider, content);
+            const result = await runProvider(provider, content);
             suppResults.push(...result);
           } catch {
             // Supplementary provider failures are silently ignored

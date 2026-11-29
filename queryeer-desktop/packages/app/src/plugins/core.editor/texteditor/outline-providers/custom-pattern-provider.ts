@@ -1,6 +1,7 @@
 import type { OutlineSymbol, SymbolKind } from "@queryeer/api/extensions/OutlineExtension";
 
-const DIRECTIVE_RE = /^(?:--|#|\/\/|\/\*)?\s*@outline-pattern:\s*\/([^/]+)\/([gimsuy]*)(?:\s+(\w+))?(?:\s+(.+))?$/;
+// The pattern runs to the first unescaped `/`, so it can match slashes as `\/` (e.g. `//##` comments: /\/\/##(.*)/)
+const DIRECTIVE_RE = /^(?:--|#|\/\/|\/\*)?\s*@outline-pattern:\s*\/((?:\\.|[^/\\])+)\/([gimsuy]*)(?:\s+(\w+))?(?:\s+(.+))?$/;
 
 const DEFAULT_SYMBOL_KIND: SymbolKind = "Namespace";
 
@@ -58,6 +59,12 @@ export function customPatternProvider(content: string): OutlineSymbol[] {
     let match: RegExpExecArray | null;
     directive.regex.lastIndex = 0;
     while ((match = directive.regex.exec(normalized)) !== null) {
+      if (match[0] === "") {
+        // A pattern that can match nothing (/x*/, /(.*)/ on an empty line) would find the same spot forever
+        // An empty match names nothing
+        directive.regex.lastIndex++;
+        continue;
+      }
       const lineNum = normalized.substring(0, match.index).split("\n").length;
       if (directiveLines.has(lineNum)) {
         continue;

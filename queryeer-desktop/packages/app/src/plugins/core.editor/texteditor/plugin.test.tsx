@@ -15,7 +15,8 @@ vi.mock("../../../core/plugin-runtime/ExtensionRegistry", () => ({
     getProvider: vi.fn(),
     getSymbols: vi.fn(async () => [])
   }),
-  getContextMenuProviders: () => []
+  getContextMenuProviders: () => [],
+  registerSupplementaryOutlineProviderWhere: vi.fn(() => ({ dispose: vi.fn() }))
 }));
 
 const commandRegisterMock = vi.hoisted(() => vi.fn());

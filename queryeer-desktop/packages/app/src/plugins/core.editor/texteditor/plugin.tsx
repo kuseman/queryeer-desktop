@@ -1,7 +1,7 @@
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
 import { getTextEditorRegistry } from "./TextEditorRegistry";
 import { getEditorRegistryHost } from "../../../core/plugin-runtime/ExtensionRegistry";
-import { getOutlineRegistry } from "../../../core/plugin-runtime/ExtensionRegistry";
+import { getOutlineRegistry, registerSupplementaryOutlineProviderWhere } from "../../../core/plugin-runtime/ExtensionRegistry";
 import { registerTextEditorCommands } from "./commands";
 import { registerTextEditorKeybindings } from "./keybindings";
 import { TextEditorComponent } from "./TextEditorComponent";
@@ -46,15 +46,11 @@ export const coreEditorTextPlugin: Plugin = {
     context.outline.registerOutlineProvider({ mimeType: "application/sql", provider: sqlOutlineProvider });
     context.outline.registerOutlineProvider({ mimeType: "application/plbsql", provider: sqlOutlineProvider });
 
-    const textMimeTypes = [
-      "application/json", "application/xml", "application/yaml",
-      "application/sql", "application/plbsql",
-      "text/plain", "text/html", "text/css", "text/javascript", "text/typescript",
-      "text/csv", "text/markdown"
-    ];
-    for (const mimeType of textMimeTypes) {
-      context.outline.registerSupplementaryOutlineProvider({ mimeType, provider: customPatternProvider });
-    }
+    // `@outline-pattern` sections for every text type, also those plugins register later (e.g. .mongo files)
+    registerSupplementaryOutlineProviderWhere(
+      (mimeType) => context.files.capabilities.getContentCategory(mimeType) === "text",
+      customPatternProvider
+    );
 
     registerTextEditorCommands(context, textRegistry);
     registerTextEditorKeybindings(context);
