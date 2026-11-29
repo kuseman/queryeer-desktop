@@ -18,7 +18,7 @@ import { discoverExternalFrontendPlugins, discoverFrontendPluginFolders } from "
 import { checkFrontendCompatibility } from "./plugins/frontend-compatibility.js";
 import { isReleaseBuild } from "./release-build.js";
 import { type BundledPluginOutcome, resolveBundledPluginsDir } from "./plugins/bundled-plugins.js";
-import { defaultPluginLoadHistoryPath, installedPluginLoads, recordPluginLoads } from "./plugins/plugin-load-history.js";
+import { defaultPluginLoadHistoryPath, installedPluginLoads, isFirstStartOfVersion, recordPluginLoads } from "./plugins/plugin-load-history.js";
 import type { ObservedPluginLoad } from "@queryeer/api/plugin/PluginInventory.js";
 import {
   DEV_PLUGINS_ENV,
@@ -530,11 +530,15 @@ app.whenReady().then(async () => {
   ipcMain.handle("plugins:uninstall", async (_event, params: { pluginId: string }) => {
     return pluginInventoryService!.uninstall(params.pluginId);
   });
+  // Nothing installed loads in safe mode, so it would look like everything broke. A development run shares the app
+  // data with the installed app but reports the last release's version, so switching between them would look like
+  // upgrades; it records only when trying a bundle (QUERYEER_BUNDLED_PLUGINS_DIR).
+  const recordsPluginLoads = () => !isPluginSafeMode() && (app.isPackaged || Boolean(process.env.QUERYEER_BUNDLED_PLUGINS_DIR));
+  ipcMain.handle("plugins:upgrade-report-pending", async () => {
+    return recordsPluginLoads() && isFirstStartOfVersion(defaultPluginLoadHistoryPath(settingsDirPath), app.getVersion());
+  });
   ipcMain.handle("plugins:record-loads", async (_event, observed: ObservedPluginLoad[]) => {
-    // Nothing installed loads in safe mode, so it would look like everything broke. A development run shares the app
-    // data with the installed app but reports the last release's version, so switching between them would look like
-    // upgrades; it records only when trying a bundle (QUERYEER_BUNDLED_PLUGINS_DIR).
-    if (isPluginSafeMode() || !Array.isArray(observed) || (!app.isPackaged && !process.env.QUERYEER_BUNDLED_PLUGINS_DIR)) {
+    if (!recordsPluginLoads() || !Array.isArray(observed)) {
       return null;
     }
     const inventory = await pluginInventoryService!.getInventory();

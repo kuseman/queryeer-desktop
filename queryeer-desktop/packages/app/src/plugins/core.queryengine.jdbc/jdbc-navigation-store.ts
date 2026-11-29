@@ -1,6 +1,7 @@
 import { BackendNotReadyError } from "@queryeer/api/backend/BackendNotReadyError";
 import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
+import { getJdbcDriverManagementService } from "./jdbc-driver-management-service";
 import type {
   JdbcConnectionTreeEntry,
   JdbcSchemaObject,
@@ -97,6 +98,8 @@ export class JdbcNavigationStore {
       }
       const message = e instanceof Error ? e.message : String(e);
       this.updateNode(nodeId, { isLoading: false, loadError: message });
+      // The connection may have failed for want of its driver
+      getJdbcDriverManagementService().offerInstall(node.dialectId);
     }
   }
 
@@ -146,6 +149,8 @@ export class JdbcNavigationStore {
       }
       const message = e instanceof Error ? e.message : String(e);
       this.updateNode(nodeId, { isLoading: false, loadError: message });
+      // The connection may have failed for want of its driver
+      getJdbcDriverManagementService().offerInstall(node.dialectId);
     }
   }
 

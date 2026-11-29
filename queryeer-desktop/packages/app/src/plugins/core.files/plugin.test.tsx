@@ -73,7 +73,10 @@ function createHarness(): Harness {
           }
           return undefined;
         }),
-        hasCapability: vi.fn(() => true),
+        // SQL and payloadbuilder files run in a query engine; JSON is only a text type
+        hasCapability: vi.fn((mimeType: string, capability: string) =>
+          capability !== "queryexecutable" || mimeType === "application/sql" || mimeType === "application/plbsql"
+        ),
         listMimeTypesByCapability: vi.fn((capability) => {
           if (capability !== "creatable") {
             return [];
@@ -452,18 +455,19 @@ describe("core.files plugin", () => {
     const options = toolbarMenu?.getItems() ?? [];
     expect(options.map((option) => option.value)).toEqual([
       "application/plbsql",
-      "application/sql",
-      "application/json"
+      "application/sql"
     ]);
-    expect(options.map((option) => option.label)).toEqual(["Payloadbuilder", "SQL Query", "JSON"]);
+    expect(options.map((option) => option.label)).toEqual(["Payloadbuilder", "SQL Query"]);
   });
 
-  it("adds a late creatable mime type when mime settings are absent", async () => {
+  it("adds a late type New offers by default when mime settings are absent", async () => {
     const harness = createHarness();
     settingsServiceMock.getValue.mockReturnValue(undefined);
     const listCreatable = harness.context.files.capabilities.listMimeTypesByCapability as ReturnType<typeof vi.fn>;
+    const listPreferred = harness.context.files.capabilities.listPreferredNewFileMimeTypes as ReturnType<typeof vi.fn>;
 
     coreFilesPlugin.activate(harness.context);
+    listPreferred.mockReturnValue(["application/sql", "application/plbsql", "application/vnd.queryeer.flow+plain"]);
     listCreatable.mockReturnValue([
       "application/sql",
       "application/plbsql",
@@ -486,17 +490,23 @@ describe("core.files plugin", () => {
     });
   });
 
-  it("appends a late unmentioned creatable mime type to configured New options", () => {
+  it("appends a late unmentioned query file type to configured New options, but not a plain text type", () => {
     const harness = createHarness();
     const listCreatable = harness.context.files.capabilities.listMimeTypesByCapability as ReturnType<typeof vi.fn>;
+    const hasCapability = harness.context.files.capabilities.hasCapability as ReturnType<typeof vi.fn>;
 
     coreFilesPlugin.activate(harness.context);
+    // A plugin's query engine registers .mongo files, and a plugin registers YAML as text
     listCreatable.mockReturnValue([
       "application/sql",
       "application/plbsql",
       "application/json",
-      "application/vnd.queryeer.flow+plain"
+      "application/vnd.example.mongo",
+      "application/yaml"
     ]);
+    hasCapability.mockImplementation((mimeType: string, capability: string) =>
+      capability !== "queryexecutable" || ["application/sql", "application/plbsql", "application/vnd.example.mongo"].includes(mimeType)
+    );
 
     const toolbarMenu = harness.toolbarActions.find(
       (item) => item.id === "core.files.toolbar.new.menu"
@@ -505,9 +515,63 @@ describe("core.files plugin", () => {
     expect(toolbarMenu.getItems().map((option) => option.value)).toEqual([
       "application/plbsql",
       "application/sql",
-      "application/json",
-      "application/vnd.queryeer.flow+plain"
+      "application/vnd.example.mongo"
     ]);
+  });
+
+  it("offers a plain text type once the user turns it on", () => {
+    const harness = createHarness();
+    settingsServiceMock.getValue.mockImplementation((settingId) =>
+      settingId === "core.files.mimeTypes"
+        ? [
+            { mimeType: "application/sql", enableForNew: true },
+            { mimeType: "application/json", enableForNew: true },
+            { mimeType: "application/plbsql", enableForNew: false }
+          ]
+        : undefined
+    );
+
+    coreFilesPlugin.activate(harness.context);
+
+    const toolbarMenu = harness.toolbarActions.find(
+      (item) => item.id === "core.files.toolbar.new.menu"
+    ) as { getItems: () => Array<{ value: string }> };
+    expect(toolbarMenu.getItems().map((option) => option.value)).toEqual(["application/sql", "application/json"]);
+  });
+
+  it("shows the settings editor the query file types first and checked, and plain text types unchecked", () => {
+    const harness = createHarness();
+    (harness.context.files.capabilities.listAllMimeTypes as ReturnType<typeof vi.fn>).mockReturnValue([
+      "application/json",
+      "application/plbsql",
+      "application/sql"
+    ]);
+
+    coreFilesPlugin.activate(harness.context);
+
+    const rendererCalls = (harness.context.settings.registerAdvancedRenderer as ReturnType<typeof vi.fn>).mock
+      .calls as Array<[{ id: string; render: (params: { value: unknown; setValue: (value: unknown) => void; readonly: boolean }) => JSX.Element }]>;
+    const mimeRenderer = rendererCalls.find((call) => call[0].id === "core.files.mimeTypes.renderer")![0];
+    const props = mimeRenderer.render({ value: [], setValue: () => {}, readonly: false }).props as {
+      options: Array<{ mimeType: string; defaultForNew: boolean }>;
+    };
+    expect(props.options.map((option) => [option.mimeType, option.defaultForNew])).toEqual([
+      ["application/sql", true],
+      ["application/plbsql", true],
+      ["application/json", false]
+    ]);
+  });
+
+  it("registers no settings default, so types registered after activation follow the rule", () => {
+    const harness = createHarness();
+
+    coreFilesPlugin.activate(harness.context);
+
+    const contributions = (harness.context.settings.registerSettings as ReturnType<typeof vi.fn>).mock.calls.map(
+      (call) => call[0] as { settings: Array<{ id: string; defaultValue: unknown }> }
+    );
+    const mimeTypes = contributions.flatMap((contribution) => contribution.settings).find((setting) => setting.id === "core.files.mimeTypes");
+    expect(mimeTypes?.defaultValue).toEqual([]);
   });
 
   it("keeps an explicitly disabled late creatable mime type out of New options", async () => {
@@ -537,7 +601,61 @@ describe("core.files plugin", () => {
     ]);
   });
 
-  it("uses all creatable mime types when setting is empty", async () => {
+  describe("the 0.25 cleanup of a saved list", () => {
+    async function runCleanup(saved: unknown) {
+      const harness = createHarness();
+      const tasks = new Map<string, () => void | Promise<void>>();
+      harness.context.settings.runOnce = vi.fn((id: string, run: () => void | Promise<void>) => {
+        tasks.set(id, run);
+      });
+      harness.context.settings.readModuleValues = vi.fn(async () => (saved === undefined ? {} : { "core.files.mimeTypes": saved }));
+      (harness.context.files.capabilities.listAllMimeTypes as ReturnType<typeof vi.fn>).mockReturnValue([
+        "application/sql",
+        "application/plbsql",
+        "application/json"
+      ]);
+      coreFilesPlugin.activate(harness.context);
+      expect([...tasks.keys()]).toEqual(["newOffersQueryFiles-0.25"]);
+      await tasks.get("newOffersQueryFiles-0.25")!();
+      return harness.context.settings.setValue as ReturnType<typeof vi.fn>;
+    }
+
+    it("turns off New for plain text types, and keeps colors, order and types no plugin registers now", async () => {
+      const setValue = await runCleanup([
+        { mimeType: "application/json", enableForNew: true, color: "#ff0000" },
+        { mimeType: "application/sql", enableForNew: true },
+        { mimeType: "application/vnd.example.disabled", enableForNew: true },
+        { mimeType: "application/plbsql", enableForNew: false }
+      ]);
+      expect(setValue).toHaveBeenCalledWith("core.files.mimeTypes", [
+        { mimeType: "application/json", enableForNew: false, color: "#ff0000" },
+        { mimeType: "application/sql", enableForNew: true },
+        { mimeType: "application/vnd.example.disabled", enableForNew: true },
+        { mimeType: "application/plbsql", enableForNew: false }
+      ]);
+    });
+
+    it("saves nothing when nothing is saved or nothing changes", async () => {
+      expect(await runCleanup(undefined)).not.toHaveBeenCalled();
+      expect(await runCleanup([{ mimeType: "application/json", enableForNew: false }])).not.toHaveBeenCalled();
+    });
+
+    it("runs again on the next start when the save fails", async () => {
+      const harness = createHarness();
+      let task: (() => void | Promise<void>) | undefined;
+      harness.context.settings.runOnce = vi.fn((_id: string, run: () => void | Promise<void>) => {
+        task = run;
+      });
+      harness.context.settings.readModuleValues = vi.fn(async () => ({
+        "core.files.mimeTypes": [{ mimeType: "application/json", enableForNew: true }]
+      }));
+      harness.context.settings.setValue = vi.fn(async () => ({ ok: false as const, message: "disk full" }));
+      coreFilesPlugin.activate(harness.context);
+      await expect(task!()).rejects.toThrow("disk full");
+    });
+  });
+
+  it("offers query file types, preferred first, when the setting is empty", async () => {
     const harness = createHarness();
     settingsServiceMock.getValue.mockImplementation((settingId) => {
       if (settingId === "core.files.mimeTypes") {
@@ -557,8 +675,7 @@ describe("core.files plugin", () => {
     const dynamicItems = (await newItem?.dynamicItems?.()) ?? [];
     expect(dynamicItems.map((item) => item.commandId)).toEqual([
       "core.files.new.fromMime.application/sql",
-      "core.files.new.fromMime.application/plbsql",
-      "core.files.new.fromMime.application/json"
+      "core.files.new.fromMime.application/plbsql"
     ]);
   });
 

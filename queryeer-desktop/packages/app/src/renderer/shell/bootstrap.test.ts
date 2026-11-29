@@ -149,6 +149,7 @@ describe("bootstrapShell diagnostics wiring", () => {
       installPluginFromZip: async () => ({ accepted: true, restartRequired: true }),
       uninstallPlugin: async () => ({ accepted: true, restartRequired: true }),
       recordPluginLoads: async () => null,
+      isPluginUpgradeReportPending: async () => false,
       listJdbcDrivers: async () => [],
       checkJdbcDrivers: async () => [],
       approveJdbcDriver: async () => { throw new Error("Not implemented in this test"); },

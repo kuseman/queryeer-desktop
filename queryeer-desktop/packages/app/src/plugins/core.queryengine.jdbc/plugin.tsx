@@ -49,7 +49,8 @@ import { toQueryOutputSessionId } from "../core.queryengine/query-session";
 import { JdbcDriversSettingsEditor } from "./JdbcDriversSettingsEditor";
 import {
   JDBC_DRIVERS_SETTING_ID,
-  JDBC_DRIVER_UPDATE_CHECK_SETTING_ID
+  JDBC_DRIVER_UPDATE_CHECK_SETTING_ID,
+  getJdbcDriverManagementService
 } from "./jdbc-driver-management-service";
 
 const JDBC_SESSION_ID_METADATA_KEY = "core.queryengine.jdbc.sessionId";
@@ -528,6 +529,14 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     });
 
     context.queryEngines.onQueryEvent("jdbc", (event, executeContext) => {
+      if (event.method === "queryengine.failed" && executeContext.fileId) {
+        // A query on a connection whose driver isn't installed: offer to install it
+        const connection = findEnabledJdbcConnection(context.files.getFile(executeContext.fileId)?.engineBinding?.connectionId);
+        if (connection) {
+          getJdbcDriverManagementService().offerInstall(connection.dialectId);
+        }
+        return;
+      }
       if (event.method !== "queryengine.completed") {
         return;
       }

@@ -22,6 +22,7 @@ import {
   validateFields,
   withFieldDefaults
 } from "./jdbc-connection-fields";
+import { JdbcDriverNotice } from "./JdbcDriverNotice";
 import "./jdbc-settings.css";
 
 type JdbcDialectOption = {
@@ -239,18 +240,22 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
 
         return (
           <div className="jdbc-settings-detail-grid" role="group" aria-label="Database connection details">
-            <div className="jdbc-settings-cell">
-              <span className="jdbc-settings-help">
-                JDBC driver JARs must be placed in{" "}
-                <a
-                  href="#"
-                  onClick={(e) => { e.preventDefault(); if (appDir) void window.appShell.openPath(pathToFileUri(appDir + "/libShared")); }}
-                >
-                  <code>libShared/</code>
-                </a>
-                {" "}under the app data directory.
-              </span>
-            </div>
+            <JdbcDriverNotice
+              dialectId={row.dialectId}
+              readonly={readonly}
+              manualHint={
+                <span className="jdbc-settings-help">
+                  JDBC driver JARs must be placed in{" "}
+                  <a
+                    href="#"
+                    onClick={(e) => { e.preventDefault(); if (appDir) void window.appShell.openPath(pathToFileUri(appDir + "/libShared")); }}
+                  >
+                    <code>libShared/</code>
+                  </a>
+                  {" "}under the app data directory.
+                </span>
+              }
+            />
 
             <div className="jdbc-settings-cell">
               <label className="jdbc-settings-label" htmlFor={`jdbc-title-${row.id}`}>

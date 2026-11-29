@@ -95,6 +95,11 @@ function upgradeReport(
   return { appVersion: options.appVersion, ...(previous ? { previousVersion: previous.appVersion } : {}), plugins };
 }
 
+/** Whether {@link recordPluginLoads} on this start may report: the first start of this version, or of any version. */
+export function isFirstStartOfVersion(historyPath: string, appVersion: string): boolean {
+  return readHistory(historyPath)?.appVersion !== appVersion;
+}
+
 function readHistory(path: string): PluginLoadHistory | null {
   if (!existsSync(path)) {
     return null;

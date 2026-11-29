@@ -7,6 +7,7 @@ import type {
 import {
   JDBC_DRIVER_CHECK_INTERVAL_MS,
   JdbcDriverManagementService,
+  dialectDriverState,
   type JdbcDriverManagementOptions
 } from "./jdbc-driver-management-service";
 
@@ -507,5 +508,117 @@ describe("JdbcDriverManagementService", () => {
     expect(setup.shell.discardJdbcDriverRetainedSet).toHaveBeenCalledWith(sqlite, "sqlite-disabled-1");
     expect(setup.shell.restartBackendForJdbcDrivers).not.toHaveBeenCalled();
     expect(setup.notifications.notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Retained database driver version removed" }));
+  });
+
+  describe("a missing driver", () => {
+    it("tells each dialect's driver state", () => {
+      expect(dialectDriverState(undefined)).toBe("unmanaged");
+      expect(dialectDriverState(status())).toBe("missing");
+      expect(dialectDriverState(status({ managementAvailable: false }))).toBe("unmanaged");
+      expect(dialectDriverState(status({ source: "managed", pendingOperation: "install", restartRequired: true }))).toBe("restartPending");
+      expect(dialectDriverState(status({ source: "manual", installedVersion: "3.45" }))).toBe("installed");
+      expect(dialectDriverState(status({ source: "managed", installedVersion: "3.45", pendingOperation: "update" }))).toBe("installed");
+      expect(dialectDriverState(status({ source: "managed", installedVersion: "3.45", pendingOperation: "remove" }))).toBe("installed");
+    });
+
+    it("tells a driver whose native library doesn't match from one that works", () => {
+      const withLibrary = (driver: object, library: object) => status({
+        source: "managed",
+        versionMismatch: true,
+        artifacts: [
+          { id: "sqlite-jdbc", displayName: "JDBC JAR", kind: "driver", applicable: true, source: "managed", installedVersion: "13.6.3", updateAvailable: true, restartRequired: false, managementAvailable: true, versionMismatch: true, ...driver },
+          { id: "auth-dll", displayName: "Auth DLL", kind: "nativeLibrary", applicable: true, source: "missing", updateAvailable: true, restartRequired: false, managementAvailable: true, versionMismatch: true, ...library }
+        ]
+      });
+      expect(dialectDriverState(withLibrary({}, {}))).toBe("incomplete");
+      expect(dialectDriverState(withLibrary({}, { pendingOperation: "install" }))).toBe("restartPending");
+      expect(dialectDriverState(withLibrary({ pendingOperation: "update" }, {}))).toBe("restartPending");
+    });
+
+    it("offers to install it once per dialect, and installs it from the notification", async () => {
+      const setup = options({ updateChecksEnabled: () => false });
+      await service.initialize(setup);
+
+      service.offerInstall("sqlite");
+      service.offerInstall("sqlite");
+      service.offerInstall("postgres");
+
+      expect(setup.notifications.notify).toHaveBeenCalledTimes(1);
+      const request = (setup.notifications.notify as ReturnType<typeof vi.fn>).mock.calls[0]![0] as {
+        title: string;
+        message: string;
+        actions: Array<{ label: string; run: () => Promise<void> }>;
+      };
+      expect(request.title).toBe("Database driver not installed");
+      expect(request.message).toContain("SQLite JDBC Driver");
+      expect(request.actions.map((action) => action.label)).toEqual(["Install driver"]);
+
+      await request.actions[0]!.run();
+      expect(setup.confirmOperation).toHaveBeenCalled();
+      expect(setup.shell.installJdbcDriver).toHaveBeenCalledWith(sqlite);
+    });
+
+    it("doesn't ask again in the session after the user cancels the install, and says nothing about the cancel", async () => {
+      const setup = options({ updateChecksEnabled: () => false, confirmOperation: vi.fn(async () => false) });
+      await service.initialize(setup);
+
+      service.offerInstall("sqlite");
+      const request = (setup.notifications.notify as ReturnType<typeof vi.fn>).mock.calls[0]![0] as {
+        actions: Array<{ run: () => Promise<void> }>;
+      };
+      await request.actions[0]!.run();
+      expect(setup.shell.installJdbcDriver).not.toHaveBeenCalled();
+
+      service.offerInstall("sqlite");
+      expect(setup.notifications.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it("says why an install failed", async () => {
+      const refused = status({ error: "Download failed: 503" });
+      const setup = options({
+        updateChecksEnabled: () => false,
+        shell: { ...options().shell, installJdbcDriver: vi.fn(async () => ({ accepted: false, reason: "Download failed: 503", status: refused })) }
+      });
+      await service.initialize(setup);
+
+      await service.installWithFeedback("sqlite");
+      expect(setup.notifications.notify).toHaveBeenCalledWith(expect.objectContaining({
+        title: "Database driver install failed",
+        message: "Download failed: 503",
+        severity: "error"
+      }));
+    });
+
+    it("offers the driver settings for a driver whose files don't match", async () => {
+      const mismatched = status({ source: "managed", installedVersion: "1.0", versionMismatch: true });
+      const setup = options({
+        updateChecksEnabled: () => false,
+        shell: { ...options().shell, listJdbcDrivers: vi.fn(async () => [mismatched]) }
+      });
+      await service.initialize(setup);
+
+      service.offerInstall("sqlite");
+      const request = (setup.notifications.notify as ReturnType<typeof vi.fn>).mock.calls[0]![0] as {
+        title: string;
+        actions: Array<{ label: string; run: () => Promise<void> }>;
+      };
+      expect(request.title).toBe("Database driver incomplete");
+      expect(request.actions.map((action) => action.label)).toEqual(["Open driver settings"]);
+      await request.actions[0]!.run();
+      expect(setup.openSettings).toHaveBeenCalled();
+    });
+
+    it("offers nothing when the driver is installed or placed by hand", async () => {
+      const manual = status({ source: "manual", installedVersion: "3.45" });
+      const setup = options({
+        updateChecksEnabled: () => false,
+        shell: { ...options().shell, listJdbcDrivers: vi.fn(async () => [manual]) }
+      });
+      await service.initialize(setup);
+
+      service.offerInstall("sqlite");
+      expect(setup.notifications.notify).not.toHaveBeenCalled();
+      expect(service.driverStateFor("sqlite")).toBe("installed");
+    });
   });
 });

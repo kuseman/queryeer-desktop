@@ -5,6 +5,8 @@ type MimeTypeOption = {
   label: string;
   icon: (props: MimeIconProps) => JSX.Element;
   canCreate: boolean;
+  /** Whether New offers the type when the user hasn't configured it */
+  defaultForNew: boolean;
 };
 
 type MimeTypeConfigItem = {
@@ -23,7 +25,7 @@ type MimeTypesSettingsEditorProps = {
 function normalizeValue(value: unknown, options: MimeTypeOption[]): MimeTypeConfigItem[] {
   const available = new Map(options.map((o) => [o.mimeType, o]));
   if (!Array.isArray(value)) {
-    return options.map((o) => ({ mimeType: o.mimeType, enableForNew: o.canCreate }));
+    return options.map((o) => ({ mimeType: o.mimeType, enableForNew: o.defaultForNew }));
   }
   const result: MimeTypeConfigItem[] = [];
   const seen = new Set<string>();
@@ -47,7 +49,7 @@ function normalizeValue(value: unknown, options: MimeTypeOption[]): MimeTypeConf
   }
   for (const option of options) {
     if (!seen.has(option.mimeType)) {
-      result.push({ mimeType: option.mimeType, enableForNew: option.canCreate });
+      result.push({ mimeType: option.mimeType, enableForNew: option.defaultForNew });
     }
   }
   return result;

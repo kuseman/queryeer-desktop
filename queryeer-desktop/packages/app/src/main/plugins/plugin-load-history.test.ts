@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ManagedPluginInventoryEntry } from "@queryeer/api/plugin/PluginInventory";
-import { installedPluginLoads, recordPluginLoads } from "./plugin-load-history.js";
+import { installedPluginLoads, isFirstStartOfVersion, recordPluginLoads } from "./plugin-load-history.js";
 
 function plugin(id: string, overrides: Partial<ManagedPluginInventoryEntry> = {}): ManagedPluginInventoryEntry {
   return {
@@ -145,5 +145,12 @@ describe("recordPluginLoads", () => {
     recordPluginLoads({ historyPath, appVersion: "0.24.0", loads: [loaded("a")], bundled: [] });
 
     expect(recordPluginLoads({ historyPath, appVersion: "0.25.0", loads: [loaded("a")], bundled: [{ id: "a", version: "1.0.0", result: "unchanged" }] })).toBeNull();
+  });
+
+  it("tells whether this start may report an upgrade", () => {
+    expect(isFirstStartOfVersion(historyPath, "0.24.0")).toBe(true);
+    recordPluginLoads({ historyPath, appVersion: "0.24.0", loads: [loaded("a")], bundled: [] });
+    expect(isFirstStartOfVersion(historyPath, "0.24.0")).toBe(false);
+    expect(isFirstStartOfVersion(historyPath, "0.25.0")).toBe(true);
   });
 });

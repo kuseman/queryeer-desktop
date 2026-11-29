@@ -40,7 +40,7 @@ import {
   JDBC_DRIVER_UPDATE_CHECK_SETTING_ID
 } from "../../plugins/core.queryengine.jdbc/jdbc-driver-management-service";
 import { describeJdbcDriverApproval } from "../../plugins/core.queryengine.jdbc/jdbc-driver-approval";
-import { watchPluginUpgrade } from "./plugin-upgrade-report";
+import { createPluginToastGate, watchPluginUpgrade } from "./plugin-upgrade-report";
 import type { NotificationRequest } from "@queryeer/api/extensions/NotificationExtension";
 
 export async function bootstrapShell() {
@@ -269,14 +269,18 @@ export async function bootstrapShell() {
     .map((plugin) => ({ pluginId: plugin.id, modulePath: plugin.modulePath, message: plugin.skipReason as string, skipped: true }));
   const externalManifests = externalFrontendPlugins.filter((plugin) => plugin.skipReason === undefined).map(toPluginManifestFile);
 
-  // This start's toasts about each plugin, so the post-upgrade report can close those it repeats
-  const pluginToasts = new Map<string, string[]>();
-  const notifyAboutPlugin = (pluginId: string, notification: NotificationRequest) => {
-    const record = getNotificationService()?.notify(notification);
-    if (record) {
-      pluginToasts.set(pluginId, [...(pluginToasts.get(pluginId) ?? []), record.id]);
-    }
-  };
+  // This start's toasts about each plugin wait for the post-upgrade report on a new version's first start, so the
+  // report doesn't repeat them
+  const recordsLoads = typeof window.appShell.recordPluginLoads === "function";
+  const upgradeReportPending = recordsLoads && typeof window.appShell.isPluginUpgradeReportPending === "function"
+    ? await window.appShell.isPluginUpgradeReportPending().catch(() => false)
+    : false;
+  const pluginToastGate = createPluginToastGate({
+    hold: upgradeReportPending,
+    notify: (notification) => getNotificationService()?.notify(notification),
+    dismissToast: (notificationId) => getNotificationService()?.dismissToast(notificationId)
+  });
+  const notifyAboutPlugin = (pluginId: string, notification: NotificationRequest) => pluginToastGate.notifyAboutPlugin(pluginId, notification);
   const discovery = await discoverPluginModules(externalManifests);
   for (const err of skipped) {
     notifyAboutPlugin(err.pluginId, {
@@ -309,20 +313,13 @@ export async function bootstrapShell() {
     }
   }
   // After the frontends loaded: on the first start of a new version, report the installed plugins it broke
-  if (window.appShell.recordPluginLoads) {
+  if (recordsLoads) {
     watchPluginUpgrade({
       getStatus: () => window.appShell.getBackendStatus(),
       onStatusChanged: (listener) => window.appShell.onBackendStatusChanged(listener),
       getDiagnostics: () => host.getDiagnostics(),
       recordPluginLoads: (observed) => window.appShell.recordPluginLoads(observed),
-      // The report says it again: its toast replaces these (they stay in the notification center)
-      onReport: (report) => {
-        for (const plugin of report.plugins) {
-          for (const toastId of pluginToasts.get(plugin.pluginId) ?? []) {
-            getNotificationService()?.dismissToast(toastId);
-          }
-        }
-      },
+      onRecorded: (report) => pluginToastGate.release(report),
       notify: (notification) => getNotificationService()?.notify(notification),
       openObservability: () => {
         host.executeCommand("core.observability.openPluginProblems").catch(() => undefined);

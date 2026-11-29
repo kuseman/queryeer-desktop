@@ -52,6 +52,7 @@ export class JdbcDriverManagementService {
   private checkPromise: Promise<readonly JdbcDriverStatus[]> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly notifiedUpdatesThisSession = new Set<string>();
+  private readonly installOffered = new Set<string>();
 
   private readonly handleOnline = (): void => {
     void this.checkIfStale();
@@ -81,6 +82,74 @@ export class JdbcDriverManagementService {
 
   public getStatuses(): readonly JdbcDriverStatus[] {
     return this.statuses;
+  }
+
+  /** Whether a dialect's connections have their driver; see {@link JdbcDialectDriverState} */
+  public driverStateFor(dialectId: string): JdbcDialectDriverState {
+    return dialectDriverState(this.statuses.find((status) => status.contribution.dialectId === dialectId));
+  }
+
+  /**
+   * After a connection failed for want of its driver: offers to install it, or to repair an incomplete one in the
+   * driver settings. Once per dialect in a session, also when the user cancels, so a user running several queries
+   * isn't asked each time. Nothing happens when the driver is there or core can't install it (a driver the user
+   * places in libShared/ by hand).
+   */
+  public offerInstall(dialectId: string): void {
+    const options = this.options;
+    const state = this.driverStateFor(dialectId);
+    if (!options || (state !== "missing" && state !== "incomplete") || this.installOffered.has(dialectId)) {
+      return;
+    }
+    const status = this.statuses.find((entry) => entry.contribution.dialectId === dialectId)!;
+    this.installOffered.add(dialectId);
+    const notification = state === "missing"
+      ? options.notifications.notify({
+        title: "Database driver not installed",
+        message: `${status.contribution.displayName} isn't installed, so Queryeer can't connect to this database.`,
+        severity: "warning",
+        actions: [{
+          id: "core.queryengine.jdbc.installDriver",
+          label: "Install driver",
+          run: async () => {
+            options.notifications.clear(notification.id);
+            await this.installWithFeedback(dialectId);
+          }
+        }]
+      })
+      : options.notifications.notify({
+        title: "Database driver incomplete",
+        message: `${status.contribution.displayName}'s files don't match, so it may not load. Update it in the driver settings.`,
+        severity: "warning",
+        actions: [{
+          id: "core.queryengine.jdbc.openDriverSettings",
+          label: "Open driver settings",
+          run: async () => {
+            options.notifications.clear(notification.id);
+            await options.openSettings();
+          }
+        }]
+      });
+  }
+
+  /** Installs a dialect's driver, and says why when it wasn't installed (a cancel says nothing) */
+  public async installWithFeedback(dialectId: string): Promise<void> {
+    const options = this.requireOptions();
+    let reason: string | undefined;
+    try {
+      const result = await this.install(dialectId);
+      reason = result.accepted ? undefined : result.reason ?? result.status.error ?? "The driver wasn't installed";
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error);
+    }
+    if (reason !== undefined && !/cancelled/i.test(reason)) {
+      options.notifications.notify({ title: "Database driver install failed", message: reason, severity: "error" });
+    }
+  }
+
+  /** The driver settings, where an incomplete driver is updated */
+  public openSettings(): Promise<void> {
+    return Promise.resolve(this.requireOptions().openSettings());
   }
 
   public async refresh(): Promise<readonly JdbcDriverStatus[]> {
@@ -219,6 +288,7 @@ export class JdbcDriverManagementService {
     this.statuses = [];
     this.checkPromise = null;
     this.notifiedUpdatesThisSession.clear();
+    this.installOffered.clear();
     this.emitChanged();
   }
 
@@ -396,6 +466,11 @@ export class JdbcDriverManagementService {
 
   private setStatuses(statuses: readonly JdbcDriverStatus[]): readonly JdbcDriverStatus[] {
     this.statuses = statuses;
+    // A driver that was installed and later removed is offered again
+    for (const dialectId of this.installOffered) {
+      const state = this.driverStateFor(dialectId);
+      if (state !== "missing" && state !== "incomplete") this.installOffered.delete(dialectId);
+    }
     this.emitChanged();
     return statuses;
   }
@@ -408,6 +483,35 @@ export class JdbcDriverManagementService {
     if (!this.options) throw new Error("Database driver management service is not initialized");
     return this.options;
   }
+}
+
+/**
+ * - `missing`: core can install the driver and it isn't installed
+ * - `restartPending`: installed, active after the backend restarts
+ * - `installed`: the driver is there
+ * - `incomplete`: installed, but its version-locked native library is missing or of another version, so it may not
+ *   load; an update in the driver settings repairs it
+ * - `unmanaged`: core doesn't manage this dialect's driver (no plugin registered one, or management is unavailable),
+ *   so it is placed in libShared/ by hand
+ *
+ * A driver whose removal is pending counts as installed: it works until the restart.
+ */
+export type JdbcDialectDriverState = "missing" | "restartPending" | "installed" | "incomplete" | "unmanaged";
+
+export function dialectDriverState(status: JdbcDriverStatus | undefined): JdbcDialectDriverState {
+  if (!status) return "unmanaged";
+  const artifacts = artifactsOf(status).filter((artifact) => artifact.applicable);
+  const driver = artifacts.find((artifact) => artifact.id === status.contribution.artifactId)
+    ?? artifacts.find((artifact) => artifact.kind === "driver");
+  if (!driver) return "unmanaged";
+  if (driver.pendingOperation === "install") return "restartPending";
+  if (driver.source === "missing") return driver.managementAvailable ? "missing" : "unmanaged";
+  const mismatch = status.versionMismatch === true || artifacts.some((artifact) => artifact.versionMismatch === true);
+  if (!mismatch) return "installed";
+  // An install or update staged to repair it applies on the restart
+  return artifacts.some((artifact) => artifact.pendingOperation === "install" || artifact.pendingOperation === "update")
+    ? "restartPending"
+    : "incomplete";
 }
 
 function artifactsOf(status: JdbcDriverStatus | undefined): JdbcDriverArtifactStatus[] {

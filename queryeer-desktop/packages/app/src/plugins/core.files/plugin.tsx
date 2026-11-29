@@ -43,6 +43,8 @@ type NewFileMimeTypeOption = {
   extension: string;
   label: string;
   icon: (props: { className?: string }) => JSX.Element;
+  /** Offered by New unless the user turned it off; see {@link isOfferedForNewByDefault} */
+  defaultForNew: boolean;
 };
 
 function toFileUri(filePath: string): string {
@@ -128,13 +130,35 @@ function toMimeLabel(mimeType: string): string {
   return `${major} ${minor}`;
 }
 
+/**
+ * New offers the files a query engine runs and the types a plugin asks New to offer
+ * (`registerPreferredNewFileMimeType`, flows for example). Other creatable types, such as JSON or Markdown, are
+ * offered only once the user turns them on in Settings → Files → Mimetype.
+ */
+function isOfferedForNewByDefault(context: Parameters<Plugin["activate"]>[0], mimeType: string): boolean {
+  return (
+    context.files.capabilities.hasCapability(mimeType, "queryexecutable") ||
+    (context.files.capabilities.listPreferredNewFileMimeTypes?.() ?? []).includes(mimeType)
+  );
+}
+
+/** The preferred types first, in their order, then the rest as registered */
+function preferredFirst(context: Parameters<Plugin["activate"]>[0], mimeTypes: string[]): string[] {
+  const preferred = (context.files.capabilities.listPreferredNewFileMimeTypes?.() ?? []).filter((mimeType) =>
+    mimeTypes.includes(mimeType)
+  );
+  const preferredSet = new Set(preferred);
+  return [...preferred, ...mimeTypes.filter((mimeType) => !preferredSet.has(mimeType))];
+}
+
 function listNewFileMimeTypeOptions(context: Parameters<Plugin["activate"]>[0]): NewFileMimeTypeOption[] {
-  const mimeTypes = context.files.capabilities.listMimeTypesByCapability("creatable");
+  const mimeTypes = preferredFirst(context, context.files.capabilities.listMimeTypesByCapability("creatable"));
   return mimeTypes.map((mimeType) => ({
     mimeType,
     extension: fileExtensionForMimeType(context, mimeType),
     label: context.files.capabilities.getLabel?.(mimeType) ?? toMimeLabel(mimeType),
-    icon: context.files.mimeIcons.getMimeIcon(mimeType) ?? DocumentIcon
+    icon: context.files.mimeIcons.getMimeIcon(mimeType) ?? DocumentIcon,
+    defaultForNew: isOfferedForNewByDefault(context, mimeType)
   }));
 }
 
@@ -145,11 +169,8 @@ function listConfiguredNewFileMimeTypeOptions(
   const optionByMimeType = new Map(options.map((option) => [option.mimeType, option]));
   const settings = getCoreSettingsService();
   const configured = settings?.getValue(MIME_TYPES_SETTING_ID);
-  if (!Array.isArray(configured)) {
-    return options;
-  }
-  if (configured.length === 0) {
-    return options;
+  if (!Array.isArray(configured) || configured.length === 0) {
+    return options.filter((option) => option.defaultForNew);
   }
   const sorted: NewFileMimeTypeOption[] = [];
   for (const entry of configured) {
@@ -167,9 +188,11 @@ function listConfiguredNewFileMimeTypeOptions(
       sorted.push(option);
     }
   }
-  return [...sorted, ...optionByMimeType.values()];
+  // A type the user never configured (one a plugin added later, for example) follows the default
+  return [...sorted, ...[...optionByMimeType.values()].filter((option) => option.defaultForNew)];
 }
 
+/** Every type for the settings editor: the ones New offers by default first, then other creatable ones, then the rest */
 function listAllMimeTypeOptions(
   context: Parameters<Plugin["activate"]>[0]
 ): Array<{
@@ -178,15 +201,23 @@ function listAllMimeTypeOptions(
   label: string;
   icon: (props: { className?: string }) => JSX.Element;
   canCreate: boolean;
+  defaultForNew: boolean;
 }> {
-  const mimeTypes = context.files.capabilities.listAllMimeTypes();
-  return mimeTypes.map((mimeType) => ({
-    mimeType,
-    extension: fileExtensionForMimeType(context, mimeType),
-    label: context.files.capabilities.getLabel?.(mimeType) ?? toMimeLabel(mimeType),
-    icon: context.files.mimeIcons.getMimeIcon(mimeType) ?? DocumentIcon,
-    canCreate: context.files.capabilities.hasCapability(mimeType, "creatable")
-  }));
+  const options = preferredFirst(context, context.files.capabilities.listAllMimeTypes()).map((mimeType) => {
+    const canCreate = context.files.capabilities.hasCapability(mimeType, "creatable");
+    return {
+      mimeType,
+      extension: fileExtensionForMimeType(context, mimeType),
+      label: context.files.capabilities.getLabel?.(mimeType) ?? toMimeLabel(mimeType),
+      icon: context.files.mimeIcons.getMimeIcon(mimeType) ?? DocumentIcon,
+      canCreate,
+      defaultForNew: canCreate && isOfferedForNewByDefault(context, mimeType)
+    };
+  });
+  const rank = (option: { canCreate: boolean; defaultForNew: boolean }) =>
+    option.defaultForNew ? 0 : option.canCreate ? 1 : 2;
+  // Array.prototype.sort is stable, so each group keeps the preferred-first order
+  return options.sort((a, b) => rank(a) - rank(b));
 }
 
 async function createNewFileFromMimeType(
@@ -247,24 +278,9 @@ export const coreFilesPlugin: Plugin = {
     description: "Owns the frontend file registry and file entity lifecycle"
   },
   activate: (context) => {
-    const allMimeTypes = context.files.capabilities.listAllMimeTypes();
-    const creatableMimeTypes = new Set(
-      context.files.capabilities.listMimeTypesByCapability("creatable")
-    );
-    const preferredNewMimeTypes = context.files.capabilities.listPreferredNewFileMimeTypes?.() ?? [];
-    const preferredSet = new Set(preferredNewMimeTypes);
-
-    const orderedAllMimeTypes = [
-      ...preferredNewMimeTypes.filter((m) => allMimeTypes.includes(m)),
-      ...allMimeTypes.filter((m) => !preferredSet.has(m) && creatableMimeTypes.has(m)),
-      ...allMimeTypes.filter((m) => !creatableMimeTypes.has(m))
-    ];
-
-    const defaultMimeTypes: MimeTypeConfigItem[] = orderedAllMimeTypes.map((mimeType) => ({
-      mimeType,
-      enableForNew: creatableMimeTypes.has(mimeType),
-      color: undefined
-    }));
+    // Nothing configured: New follows isOfferedForNewByDefault, which also covers the types query engines and
+    // plugins register after this plugin activates. A list taken now would miss them.
+    const defaultMimeTypes: MimeTypeConfigItem[] = [];
 
     context.files.mimeIcons.registerMimeIcon({
       moduleId: "core.files",
@@ -285,7 +301,8 @@ export const coreFilesPlugin: Plugin = {
               mimeType: option.mimeType,
               label: option.label,
               icon: option.icon,
-              canCreate: option.canCreate
+              canCreate: option.canCreate,
+              defaultForNew: option.defaultForNew
             }))}
           />
         );
@@ -365,6 +382,37 @@ export const coreFilesPlugin: Plugin = {
       settingsService.refreshSchemaFromRegistry();
       void settingsService.syncRegistryModules();
     }
+
+    // Until 0.25 New offered every creatable type, and the settings editor saved that whole list on any change, a tab
+    // color too. Such a list would keep JSON, Markdown and the like in New, so once they are turned off for New; the
+    // user turns one on again in Settings. Types not registered now (a disabled plugin's) are left as they are.
+    context.settings.runOnce("newOffersQueryFiles-0.25", async () => {
+      const saved = (await context.settings.readModuleValues("core.files"))[MIME_TYPES_SETTING_ID];
+      if (!Array.isArray(saved)) {
+        return;
+      }
+      const registered = new Set(context.files.capabilities.listAllMimeTypes());
+      let changed = false;
+      const next = saved.map((entry: unknown) => {
+        if (!entry || typeof entry !== "object") {
+          return entry;
+        }
+        const item = entry as MimeTypeConfigItem;
+        if (item.enableForNew !== true || !registered.has(item.mimeType) || isOfferedForNewByDefault(context, item.mimeType)) {
+          return entry;
+        }
+        changed = true;
+        return { ...item, enableForNew: false };
+      });
+      if (!changed) {
+        return;
+      }
+      const result = await context.settings.setValue(MIME_TYPES_SETTING_ID, next);
+      if (!result.ok) {
+        // Runs again on the next start
+        throw new Error(result.message);
+      }
+    });
 
     let lastMenuOptionsKey = listConfiguredNewFileMimeTypeOptions(context)
       .map((option) => option.mimeType)

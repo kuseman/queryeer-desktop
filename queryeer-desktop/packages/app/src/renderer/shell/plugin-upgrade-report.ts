@@ -52,8 +52,11 @@ export type PluginUpgradeWatchDeps = {
   onStatusChanged: (listener: (status: BackendGatewayStatus) => void) => () => void;
   getDiagnostics: () => PluginDiagnostics;
   recordPluginLoads: (observed: ObservedPluginLoad[]) => Promise<PluginUpgradeReport | null>;
-  /** Called with a report before it is shown, e.g. to close this start's toasts about the same plugins. */
-  onReport?: (report: PluginUpgradeReport) => void;
+  /**
+   * Called once the loads are recorded, before a report is shown: with the report, or null when there is none or
+   * recording failed. The window shows the per-plugin toasts it held back then, leaving out the plugins the report lists.
+   */
+  onRecorded?: (report: PluginUpgradeReport | null) => void;
   notify: (notification: NotificationRequest) => void;
   openObservability: () => void;
 };
@@ -74,12 +77,15 @@ export function watchPluginUpgrade(deps: PluginUpgradeWatchDeps): () => void {
     unsubscribe();
     deps.recordPluginLoads(observePluginLoads(deps.getDiagnostics(), runtimeStatus.pluginStatuses)).then(
       (report) => {
+        deps.onRecorded?.(report);
         if (report) {
-          deps.onReport?.(report);
           deps.notify(describeUpgradeReport(report, deps.openObservability));
         }
       },
-      (error: unknown) => console.warn("[plugins] Could not record which plugins loaded", error)
+      (error: unknown) => {
+        console.warn("[plugins] Could not record which plugins loaded", error);
+        deps.onRecorded?.(null);
+      }
     );
   };
   unsubscribe = deps.onStatusChanged(check);
@@ -90,5 +96,57 @@ export function watchPluginUpgrade(deps: PluginUpgradeWatchDeps): () => void {
   return () => {
     done = true;
     unsubscribe();
+  };
+}
+
+export type PluginToastGate = {
+  /** A toast about one plugin: shown now, or held back until {@link release} on a start that may report an upgrade */
+  notifyAboutPlugin: (pluginId: string, notification: NotificationRequest) => void;
+  /**
+   * Shows the held toasts. Those about a plugin the report lists go to the notification center without a toast: the
+   * report says it again. Later calls do nothing.
+   */
+  release: (report: PluginUpgradeReport | null) => void;
+};
+
+/**
+ * Keeps the upgrade report and this start's per-plugin toasts ("Plugin skipped: …") from saying the same thing twice.
+ * On the first start of a new version the toasts wait for the report, which comes once the backend has loaded its
+ * plugins; if it never does, they show after `timeoutMs`. On any other start they show at once.
+ */
+export function createPluginToastGate(deps: {
+  hold: boolean;
+  notify: (notification: NotificationRequest) => { id: string } | undefined;
+  dismissToast: (notificationId: string) => void;
+  timeoutMs?: number;
+  setTimer?: (callback: () => void, ms: number) => unknown;
+}): PluginToastGate {
+  let held: { pluginId: string; notification: NotificationRequest }[] | null = deps.hold ? [] : null;
+  const release = (report: PluginUpgradeReport | null) => {
+    if (held === null) {
+      return;
+    }
+    const listed = new Set(report?.plugins.map((plugin) => plugin.pluginId) ?? []);
+    const toShow = held;
+    held = null;
+    for (const { pluginId, notification } of toShow) {
+      const record = deps.notify(notification);
+      if (record && listed.has(pluginId)) {
+        deps.dismissToast(record.id);
+      }
+    }
+  };
+  if (held !== null) {
+    (deps.setTimer ?? setTimeout)(() => release(null), deps.timeoutMs ?? 30_000);
+  }
+  return {
+    notifyAboutPlugin: (pluginId, notification) => {
+      if (held !== null) {
+        held.push({ pluginId, notification });
+      } else {
+        deps.notify(notification);
+      }
+    },
+    release
   };
 }
