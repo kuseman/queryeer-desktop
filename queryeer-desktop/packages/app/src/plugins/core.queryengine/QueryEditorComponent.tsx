@@ -23,6 +23,7 @@ import type { EditorRegistryHost } from "@queryeer/api/editor/EditorCapability";
 import type { OutlineRegistry } from "@queryeer/api/extensions/OutlineExtension";
 import { QUERY_PLAN_OUTPUT_ID as PLAN_OUTPUT_ID } from "./query-plan/constants";
 import { RecurringExecutionController } from "./RecurringExecutionController";
+import { showsMessagesAfterCompletion } from "./completion-output";
 
 type Props = {
   file?: FileEntity;
@@ -801,6 +802,18 @@ export function QueryEditorComponent({ file, editorRegistryHost, outlineRegistry
                 requestAnimationFrame(() => {
                   editorRegistryHost?.getActiveEditor()?.focus?.focus();
                 });
+              }
+            } else {
+              const completedCtx = readOutputContextForFile(targetFileId);
+              if (showsMessagesAfterCompletion({
+                fetchedRowCount: completedCtx.fetchedRowCount,
+                messages: completedCtx.output,
+                targetPrimaryId,
+                excludedPrimaryIds: [TEXT_OUTPUT_PRIMARY_ID, FILE_OUTPUT_PRIMARY_ID],
+                // Clicking an output tab during the run clears the override set when it started
+                userPickedOutput: runtimeState.executionPrimaryOverride !== (panelOutputId ?? undefined)
+              })) {
+                setPanelSelectedPrimary(targetFileId, TEXT_OUTPUT_PRIMARY_ID);
               }
             }
             setExecutionPrimaryOverride(targetFileId, null);
