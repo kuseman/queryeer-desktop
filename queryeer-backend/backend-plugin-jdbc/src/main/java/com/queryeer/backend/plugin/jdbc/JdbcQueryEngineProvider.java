@@ -770,11 +770,8 @@ final class JdbcQueryEngineProvider implements QueryEngineProvider, FileSessionH
 
     /**
      * Converts a 1-based character position in SQL text to a 1-based line/column pair. Used to translate PostgreSQL's character-offset error positions into the line/column format the frontend expects
-     * for editor navigation.
-     */
-    /**
-     * Turns the error location a dialect extracted into a line/column in the whole executed text. Databases report it relative to the statement or batch they ran: a line (SQL Server) or a 1-based
-     * character position (PostgreSQL). When the text was split into statements, {@code statementOffset} is where the failing one starts in the text (null when unknown).
+     * for editor navigation. Turns the error location a dialect extracted into a line/column in the whole executed text. Databases report it relative to the statement or batch they ran: a line (SQL
+     * Server) or a 1-based character position (PostgreSQL). When the text was split into statements, {@code statementOffset} is where the failing one starts in the text (null when unknown).
      */
     static void resolveErrorLocation(Map<String, Object> details, String sqlText, Integer statementOffset)
     {

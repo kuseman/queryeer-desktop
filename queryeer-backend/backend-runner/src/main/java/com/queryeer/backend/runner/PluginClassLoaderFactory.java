@@ -62,6 +62,15 @@ final class PluginClassLoaderFactory
         }
     }
 
+    /** Publishes one plugin's exports; see {@link #publishExports(List)}. */
+    void publishExports(String pluginId, ClassLoader loader)
+    {
+        if (loader instanceof ParentAwarePluginClassLoader pluginLoader)
+        {
+            exports.register(pluginId, pluginLoader);
+        }
+    }
+
     /**
      * Sets which optional dependencies each plugin uses, from the activation plan: a plugin sees an optional dependency's exports only when it uses it. Called before activation, when no plugin class
      * has been loaded yet.
@@ -74,15 +83,6 @@ final class PluginClassLoaderFactory
             {
                 loader.useOptionalDependencies(activeOptionalDependencies.getOrDefault(loader.pluginId, Set.of()));
             }
-        }
-    }
-
-    /** Publishes one plugin's exports; see {@link #publishExports(List)}. */
-    void publishExports(String pluginId, ClassLoader loader)
-    {
-        if (loader instanceof ParentAwarePluginClassLoader pluginLoader)
-        {
-            exports.register(pluginId, pluginLoader);
         }
     }
 

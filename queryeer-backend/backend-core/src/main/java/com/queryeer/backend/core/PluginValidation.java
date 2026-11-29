@@ -108,8 +108,6 @@ public final class PluginValidation
 
         Map<String, List<String>> optionalNotes = new LinkedHashMap<>();
         Map<String, Set<String>> activeOptional = activeOptionalDependencies(descriptorById, skipReasons, optionalNotes);
-        List<BackendPlugin> sorted = optionalWithoutCycles(pluginById, descriptorById, skipReasons.keySet(), activeOptional, optionalNotes);
-        optionalNotes.forEach((id, notes) -> warnings.merge(id, String.join(". ", notes), (required, optional) -> required + ". " + optional));
 
         for (String id : descriptorById.keySet())
         {
@@ -117,11 +115,19 @@ public final class PluginValidation
                     : PluginRuntimeState.LOADED);
         }
 
+        // Drops the optional dependencies that would close a cycle, with a note each: before the notes become warnings
+        List<BackendPlugin> sorted = optionalWithoutCycles(pluginById, descriptorById, skipReasons.keySet(), activeOptional, optionalNotes);
+        optionalNotes.forEach((id, notes) -> warnings.merge(id, String.join(". ", notes), (required, optional) -> required + ". " + optional));
         warnings.keySet()
                 .removeAll(skipReasons.keySet());
-        Map<String, Set<String>> frozenOptional = new LinkedHashMap<>();
-        activeOptional.forEach((id, active) -> frozenOptional.put(id, Set.copyOf(active)));
-        return new PluginValidationPlan(sorted, skipReasons, preStates, warnings, Collections.unmodifiableMap(frozenOptional));
+        return new PluginValidationPlan(sorted, skipReasons, preStates, warnings, frozen(activeOptional));
+    }
+
+    private static Map<String, Set<String>> frozen(Map<String, Set<String>> activeOptional)
+    {
+        Map<String, Set<String>> frozen = new LinkedHashMap<>();
+        activeOptional.forEach((id, active) -> frozen.put(id, Set.copyOf(active)));
+        return Collections.unmodifiableMap(frozen);
     }
 
     /**
@@ -162,7 +168,7 @@ public final class PluginValidation
                                     || componentSize(component, component.get(id)) > 1))
                     {
                         active.remove(dependency);
-                        notes.computeIfAbsent(id, key -> new ArrayList<>())
+                        notes.computeIfAbsent(id, _ -> new ArrayList<>())
                                 .add("Optional dependency " + dependency + " not used: it would close a dependency cycle");
                         dropped = true;
                     }
@@ -307,7 +313,7 @@ public final class PluginValidation
                 if (note != null
                         && notes != null)
                 {
-                    notes.computeIfAbsent(descriptor.id(), id -> new ArrayList<>())
+                    notes.computeIfAbsent(descriptor.id(), _ -> new ArrayList<>())
                             .add(note);
                 }
             }

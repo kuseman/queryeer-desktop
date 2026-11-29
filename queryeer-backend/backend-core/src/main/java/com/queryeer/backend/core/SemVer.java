@@ -87,6 +87,7 @@ public final class SemVer
             return Integer.compare(prerelease.size(), other.prerelease.size());
         }
 
+        // CSOFF
         private static int compareIdentifier(String a, String b)
         {
             boolean aNumeric = a.chars()
@@ -110,6 +111,7 @@ public final class SemVer
             }
             return a.compareTo(b);
         }
+        // CSON
 
         @Override
         public String toString()

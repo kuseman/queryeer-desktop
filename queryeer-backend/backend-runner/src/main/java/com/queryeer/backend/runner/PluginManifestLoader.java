@@ -59,9 +59,9 @@ final class PluginManifestLoader
         var id = MapperUtils.MAPPER.readTree(input)
                 .get("id");
         return id != null
-                && id.isTextual()
-                && !id.asText()
-                        .isBlank() ? id.asText()
+                && id.isString()
+                && !id.asString()
+                        .isBlank() ? id.asString()
                                 : null;
     }
 

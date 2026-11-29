@@ -214,7 +214,9 @@ final class NativeLibraryPreloader
         return "x64";
     }
 
-    /** @param builtin whether a built-in plugin asks: only a built-in's {@code required} library stops startup when it doesn't load */
+    /**
+     * @param builtin whether a built-in plugin asks: only a built-in's {@code required} library stops startup when it doesn't load
+     */
     record Request(String pluginId, PluginManifest.NativeLibrary library, boolean builtin)
     {
         Request(String pluginId, PluginManifest.NativeLibrary library)

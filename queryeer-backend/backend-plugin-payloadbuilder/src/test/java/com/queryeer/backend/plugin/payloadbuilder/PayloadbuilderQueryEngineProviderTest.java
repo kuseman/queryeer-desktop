@@ -1101,7 +1101,6 @@ class PayloadbuilderQueryEngineProviderTest
         Assertions.assertTrue(value.contains("In 90% of 100 sampled documents"), value);
     }
 
-    @SuppressWarnings("unchecked")
     @Test
     void invokeSqlCompleteKeepsTheSystemTableColumnsWhenTheLookupFails()
     {

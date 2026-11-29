@@ -224,7 +224,7 @@ class PluginExportsTest
         PluginManifestBackedPlugin plugin = new PluginManifestBackedPlugin(manifest("test.lazy", List.of(), List.of()), () ->
         {
             created[0]++;
-            return (context, descriptor) ->
+            return (_, _) ->
             {
             };
         });

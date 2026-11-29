@@ -49,7 +49,7 @@ class PayloadbuilderCatalogProviderRegistryTest
     void aReplacedBuiltInsActionsGoWithIt()
     {
         Contributor builtin = new Contributor("weather", Set.of("weather.listStations"));
-        PayloadbuilderCatalogProviderRegistry registry = new PayloadbuilderCatalogProviderRegistry(List.of(builtin), message ->
+        PayloadbuilderCatalogProviderRegistry registry = new PayloadbuilderCatalogProviderRegistry(List.of(builtin), _ ->
         {
         });
 

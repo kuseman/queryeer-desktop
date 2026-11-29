@@ -10,7 +10,7 @@ import java.sql.SQLException;
 public interface JdbcStatementScope
 {
     /** Nothing to undo. */
-    JdbcStatementScope NONE = succeeded ->
+    JdbcStatementScope NONE = _ ->
     {
     };
 
