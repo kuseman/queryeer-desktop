@@ -112,6 +112,14 @@ export type SettingsRegistry = SettingsContributionRegistry & {
    * rather than a shared one. Arrays and plain objects are walked; other values are kept as they are. Since 0.23.
    */
   copySecrets: <T>(value: T) => Promise<T>;
+  /**
+   * Stores a secret the plugin already has, e.g. the password in a pasted connection string, and resolves to the
+   * `{ secretRef }` a password setting holds: put it where `PasswordFieldInput`'s `onChangeRef` would, and the field
+   * shows it as if typed. Asks the user to unlock the vault when it is locked, and rejects if they don't; a failure to
+   * store is already shown to the user. The reference is always a new one, and the secret it supersedes is kept, since
+   * another row may share it. An empty value is refused: leave the setting empty instead. Since 0.25.
+   */
+  storeSecret: (plaintext: string) => Promise<SecretRefValue>;
 };
 
 export type CollectionSettingsListItem = {
