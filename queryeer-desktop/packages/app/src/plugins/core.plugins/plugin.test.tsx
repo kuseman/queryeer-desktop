@@ -7,7 +7,8 @@ import {
   PLUGIN_MANAGER_EDITOR_ID,
   PLUGIN_MANAGER_MIME_TYPE,
   PLUGIN_MANAGER_URI,
-  PluginManagerEditor
+  PluginManagerEditor,
+  listItems
 } from "./plugin";
 
 void React;
@@ -88,7 +89,8 @@ describe("core.plugins plugin", () => {
         setPluginEnabled,
         installPluginFromZip,
         uninstallPlugin,
-        showDialogOpen: vi.fn(async () => ({ canceled: true, filePaths: [] }))
+        showDialogOpen: vi.fn(async () => ({ canceled: true, filePaths: [] })),
+        getBackendStatus: vi.fn(async () => null)
       }
     });
   });
@@ -174,6 +176,70 @@ describe("core.plugins plugin", () => {
     expect(setPluginEnabled).toHaveBeenCalledWith({ pluginId: "external.one", enabled: false });
   });
 
+  it("groups plugins by category, filters them, and shows the selected one's details", async () => {
+    const plugin = (id: string, name: string, extra: object) => ({
+      id,
+      name,
+      version: "1.0.0",
+      enabled: true,
+      sourcePath: `C:/plugins/${id}`,
+      sourceType: "folder" as const,
+      status: "available" as const,
+      hasFrontend: true,
+      hasBackend: false,
+      categories: [],
+      origin: "installed" as const,
+      ...extra
+    });
+    getPluginInventory.mockResolvedValue({
+      pluginsDir: "C:/plugins",
+      lockfilePath: "C:/settings/plugins-lock.json",
+      safeMode: false,
+      plugins: [
+        plugin("com.example.postgres", "PostgreSQL", { categories: ["jdbc-dialect"], origin: "bundled", description: "PostgreSQL dialect" }),
+        plugin("com.example.mongo", "MongoDB", { categories: ["queryengine", "payloadbuilder-catalog"] }),
+        plugin("com.example.gone", "Gone", { status: "missing", lastError: "Plugin source is no longer present" })
+      ]
+    });
+
+    await act(async () => {
+      root.render(<PluginManagerEditor />);
+      await Promise.resolve();
+    });
+
+    const groups = Array.from(rootElement.querySelectorAll(".plugin-manager-group h3")).map((heading) => heading.textContent);
+    expect(groups).toEqual(["Query engines", "JDBC dialects", "Other"]);
+    const rowText = (row: Element) => row.querySelector(".plugin-manager-row-name")?.textContent;
+    expect(Array.from(rootElement.querySelectorAll(".plugin-manager-row")).map(rowText)).toEqual(["MongoDB", "PostgreSQL", "Gone"]);
+    expect(rootElement.querySelector(".plugin-manager-row-origin")?.textContent).toBe("Bundled");
+
+    // The first plugin is selected: both of MongoDB's categories are shown
+    const details = () => rootElement.querySelector(".plugin-manager-details")?.textContent ?? "";
+    expect(details()).toContain("Query engine");
+    expect(details()).toContain("Payloadbuilder catalog");
+
+    const problems = Array.from(rootElement.querySelectorAll("button")).find((button) => button.textContent?.startsWith("Problems"));
+    expect(problems?.textContent).toBe("Problems 1");
+    await act(async () => {
+      problems?.click();
+    });
+    expect(Array.from(rootElement.querySelectorAll(".plugin-manager-row")).map(rowText)).toEqual(["Gone"]);
+    expect(details()).toContain("Plugin source is no longer present");
+
+    const all = Array.from(rootElement.querySelectorAll("button")).find((button) => button.textContent?.startsWith("All"));
+    await act(async () => {
+      all?.click();
+    });
+    const search = rootElement.querySelector<HTMLInputElement>(".plugin-manager-search")!;
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setValue.call(search, "dialect");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(Array.from(rootElement.querySelectorAll(".plugin-manager-row")).map(rowText)).toEqual(["PostgreSQL"]);
+    expect(details()).toContain("PostgreSQL dialect");
+  });
+
   it("installs from zip and supports uninstall", async () => {
     const showDialogOpen = vi.fn(async () => ({ canceled: false, filePaths: ["C:/downloads/external-one.zip"] }));
     Object.defineProperty(window, "appShell", {
@@ -183,7 +249,8 @@ describe("core.plugins plugin", () => {
         setPluginEnabled,
         installPluginFromZip,
         uninstallPlugin,
-        showDialogOpen
+        showDialogOpen,
+        getBackendStatus: vi.fn(async () => null)
       }
     });
 
@@ -214,5 +281,62 @@ describe("core.plugins plugin", () => {
     });
 
     expect(uninstallPlugin).toHaveBeenCalledWith({ pluginId: "external.one" });
+  });
+});
+
+describe("listItems", () => {
+  const installed = (extra: object = {}) => ({
+    id: "com.example.one",
+    name: "One",
+    version: "1.0.0",
+    enabled: true,
+    sourcePath: "C:/plugins/com.example.one",
+    sourceType: "folder" as const,
+    status: "available" as const,
+    hasFrontend: false,
+    hasBackend: true,
+    ...extra
+  });
+  const inventory = (plugins: object[], extra: object = {}) =>
+    ({ pluginsDir: "C:/plugins", lockfilePath: "C:/lock.json", safeMode: false, plugins, ...extra }) as never;
+  const known = { frontend: true, backend: true, safeMode: false };
+  const row = (health: "ok" | "error", reason?: string) =>
+    ({ id: "com.example.one", name: "One", dependencies: [], requiredCapabilities: [], providedCapabilities: [], contributions: [], health, backend: { state: health === "ok" ? "activated" : "failed", reason } }) as never;
+  const status = (items: ReturnType<typeof listItems>) => items.map(({ health, label, problem, note }) => ({ health, label, problem, note }));
+
+  it("is a problem only when the plugin failed, or when it should have loaded and didn't", () => {
+    expect(status(listItems(inventory([installed()]), [row("ok")], known))).toEqual([{ health: "ok", label: "Running", problem: undefined, note: undefined }]);
+    expect(status(listItems(inventory([installed()]), [row("error", "boom")], known))[0]).toMatchObject({ health: "error", problem: "boom" });
+    expect(status(listItems(inventory([installed()]), [], known))[0]).toMatchObject({ health: "warning", label: "Not loaded" });
+    expect(status(listItems(inventory([installed({ status: "missing", lastError: "gone" })]), [], known))[0]).toMatchObject({ health: "error", problem: "gone" });
+  });
+
+  it("doesn't call a backend plugin unloaded while the backend's state isn't known", () => {
+    expect(status(listItems(inventory([installed()]), [], { ...known, backend: false }))[0]).toMatchObject({ health: "inactive", label: "Checking" });
+  });
+
+  it("shows pending restarts, uninstalls, safe mode and disabled plugins as states, not problems", () => {
+    expect(status(listItems(inventory([installed({ restartRequired: true })]), [], known))[0]).toMatchObject({ health: "inactive", label: "Restart pending", note: "It loads on the next start." });
+    expect(status(listItems(inventory([installed({ restartRequired: true, enabled: false })]), [row("ok")], known))[0]).toMatchObject({
+      health: "inactive",
+      note: "Disabled; it stops on the next start."
+    });
+    expect(status(listItems(inventory([installed({ uninstallPending: true, enabled: false, restartRequired: true })]), [], known))[0]).toMatchObject({
+      note: "It is uninstalled on the next start."
+    });
+    expect(status(listItems(inventory([installed()]), [], { ...known, safeMode: true }))[0]).toMatchObject({ health: "inactive", label: "Skipped" });
+    expect(status(listItems(inventory([installed({ enabled: false })]), [], known))[0]).toMatchObject({ health: "inactive", label: "Disabled" });
+  });
+
+  it("lists a developer folder first and the installed plugin it replaces as replaced", () => {
+    const items = listItems(
+      inventory([installed()], { developmentPlugins: [{ id: "com.example.one", name: "One (dev)", version: "1.1.0", sourcePath: "C:/dev/one", hasFrontend: false, hasBackend: true }] }),
+      [row("ok")],
+      known
+    );
+    expect(items.map((item) => [item.origin, item.label])).toEqual([
+      ["development", "Running"],
+      ["installed", "Replaced"]
+    ]);
   });
 });

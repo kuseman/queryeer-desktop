@@ -2,13 +2,16 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, normalize } from "node:path";
 import JSZip from "jszip";
-import type {
-  ManagedPluginInstallResult,
-  ManagedPluginInventory,
-  ManagedPluginInventoryEntry,
-  ManagedPluginSetEnabledResult,
-  ManagedPluginSourceType,
-  ManagedPluginUninstallResult
+import {
+  type ManagedPluginInstallResult,
+  type ManagedPluginInventory,
+  type ManagedPluginInventoryEntry,
+  type ManagedPluginOrigin,
+  type ManagedPluginSetEnabledResult,
+  type ManagedPluginSourceType,
+  type ManagedPluginUninstallResult,
+  type PluginCategory,
+  parsePluginCategories
 } from "@queryeer/api/plugin/PluginInventory.js";
 import {
   BUNDLED_PLUGINS_LOCK_FILE,
@@ -25,6 +28,8 @@ type PluginManifestV1 = {
   id?: string;
   name?: string;
   version?: string;
+  description?: unknown;
+  categories?: unknown;
   frontend?: { entryModule?: string };
   backend?: { entrypointClass?: string; factoryClass?: string };
 };
@@ -62,12 +67,19 @@ type PluginLockEntry = {
   installPending?: {
     stagingDir: string;
   };
+  /**
+   * Where the installed files came from: installBundled records bundled, a ZIP the user installs records installed. Since
+   * 0.25; an entry without it was written by 0.24 (originOf). Another value, from a later version, is read as unknown.
+   */
+  origin?: "bundled" | "installed";
 };
 
 type DiscoveredManagedPlugin = {
   id: string;
   name: string;
   version: string;
+  description?: string;
+  categories: PluginCategory[];
   sourcePath: string;
   sourceType: ManagedPluginSourceType;
   hasFrontend: boolean;
@@ -273,6 +285,8 @@ export class PluginInventoryService {
         installedAt: this.now().toISOString()
       };
       lockEntry.restartRequired = true;
+      // installBundled marks its own installs as bundled afterwards
+      lockEntry.origin = "installed";
       // Installed again before the restart that would apply an uninstall: keep it, enabled
       if (lockEntry.uninstallPending) {
         delete lockEntry.uninstallPending;
@@ -327,6 +341,7 @@ export class PluginInventoryService {
       };
       lockEntry.restartRequired = true;
       lockEntry.installPending = { stagingDir };
+      lockEntry.origin = "installed";
       if (lockEntry.uninstallPending) {
         delete lockEntry.uninstallPending;
         lockEntry.enabled = true;
@@ -473,6 +488,11 @@ export class PluginInventoryService {
       const result = await this.installFromZip(zipPath);
       if (!result.accepted) {
         return { ...base, result: "failed", reason: result.reason ?? "The install was refused" };
+      }
+      const installed = this.lockDocument.plugins.find((plugin) => plugin.id === entry.id);
+      if (installed) {
+        installed.origin = "bundled";
+        this.writeLockDocument();
       }
       if (this.lockDocument.plugins.find((plugin) => plugin.id === entry.id)?.installPending) {
         return { ...base, result: "pending", reason: "Its files are in use; it is installed on the next start" };
@@ -627,6 +647,8 @@ export class PluginInventoryService {
           sourcePath: lockEntry.source.path,
           sourceType: lockEntry.source.type,
           status: "missing",
+          categories: [],
+          origin: this.originOf(lockEntry),
           hasFrontend: false,
           hasBackend: false,
           lastError: "Plugin source is no longer present",
@@ -642,6 +664,9 @@ export class PluginInventoryService {
           id: discoveredPlugin.id,
           name: discoveredPlugin.name,
           version: discoveredPlugin.version,
+          ...(discoveredPlugin.description !== undefined ? { description: discoveredPlugin.description } : {}),
+          categories: discoveredPlugin.categories,
+          origin: this.originOf(lockEntry),
           enabled: lockEntry.enabled,
           sourcePath: discoveredPlugin.sourcePath,
           sourceType: discoveredPlugin.sourceType,
@@ -664,6 +689,18 @@ export class PluginInventoryService {
     };
   }
 
+  /**
+   * What the lock records; for a plugin installed before 0.25 recorded it, bundled when its version is the bundled one
+   * applied and it was installed from that bundled ZIP.
+   */
+  private originOf(lockEntry: PluginLockEntry): ManagedPluginOrigin {
+    if (lockEntry.origin !== undefined) {
+      return lockEntry.origin;
+    }
+    const fromBundledZip = lockEntry.installSourcePath !== undefined && basename(lockEntry.installSourcePath) === `${lockEntry.id}-${lockEntry.version}.zip`;
+    return this.lockDocument.bundledApplied?.[lockEntry.id] === lockEntry.version && fromBundledZip ? "bundled" : "installed";
+  }
+
   private readLockDocument(): PluginLockDocument {
     if (!existsSync(this.options.lockfilePath)) {
       return { version: LOCKFILE_VERSION, plugins: [] };
@@ -676,7 +713,7 @@ export class PluginInventoryService {
       }
       return {
         version: LOCKFILE_VERSION,
-        plugins: parsed.plugins.filter(isLockEntry),
+        plugins: parsed.plugins.filter(isLockEntry).map(withKnownOrigin),
         ...(Array.isArray(parsed.uninstalledIds)
           ? { uninstalledIds: parsed.uninstalledIds.filter((id): id is string => typeof id === "string") }
           : {}),
@@ -752,6 +789,8 @@ function toDiscoveredPlugin(parsed: PluginManifestV1, sourcePath: string, source
     id: parsed.id,
     name: parsed.name,
     version: parsed.version,
+    ...(typeof parsed.description === "string" ? { description: parsed.description } : {}),
+    categories: parsePluginCategories(parsed.categories),
     sourcePath,
     sourceType,
     hasFrontend: parsed.frontend != null,
@@ -778,6 +817,15 @@ function errorMessage(error: unknown): string {
 
 function isStringRecord(value: unknown): value is Record<string, string> {
   return value !== null && typeof value === "object" && !Array.isArray(value) && Object.values(value).every((entry) => typeof entry === "string");
+}
+
+/** The entry without an origin this version doesn't know, rather than dropping the entry and its settings. */
+function withKnownOrigin(entry: PluginLockEntry): PluginLockEntry {
+  if (entry.origin === undefined || entry.origin === "bundled" || entry.origin === "installed") {
+    return entry;
+  }
+  const { origin: _unknown, ...rest } = entry;
+  return rest;
 }
 
 function isLockEntry(value: unknown): value is PluginLockEntry {

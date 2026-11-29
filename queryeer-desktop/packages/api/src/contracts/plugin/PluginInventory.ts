@@ -2,10 +2,36 @@ export type ManagedPluginSourceType = "folder" | "zip";
 
 export type ManagedPluginRuntimeStatus = "available" | "missing" | "invalid";
 
+/**
+ * What a plugin is, from `categories` in its plugin.json; the first is its primary category. Since 0.25. A reader shows
+ * a category it doesn't know, or a plugin without any, as Other.
+ */
+export type PluginCategory = "queryengine" | "jdbc-dialect" | "payloadbuilder-catalog" | "output" | "editor" | "tool" | "theme";
+
+export const PLUGIN_CATEGORIES: readonly PluginCategory[] = ["queryengine", "jdbc-dialect", "payloadbuilder-catalog", "output", "editor", "tool", "theme"];
+
+/** The known categories in a plugin.json's `categories`, in its order, without duplicates; others are left out. */
+export function parsePluginCategories(value: unknown): PluginCategory[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const known = value.filter((item): item is PluginCategory => (PLUGIN_CATEGORIES as readonly unknown[]).includes(item));
+  return [...new Set(known)];
+}
+
+/** Where an installed plugin came from: shipped with Queryeer, or installed by the user. Since 0.25 */
+export type ManagedPluginOrigin = "bundled" | "installed";
+
 export type ManagedPluginInventoryEntry = {
   id: string;
   name: string;
   version: string;
+  /** From plugin.json. Since 0.25 */
+  description?: string;
+  /** Known categories from plugin.json, primary first; empty when it declares none. Since 0.25 */
+  categories?: PluginCategory[];
+  /** Since 0.25 */
+  origin?: ManagedPluginOrigin;
   enabled: boolean;
   sourcePath: string;
   sourceType: ManagedPluginSourceType;
@@ -40,6 +66,10 @@ export type DevelopmentPluginEntry = {
   id: string;
   name: string;
   version: string;
+  /** Since 0.25 */
+  description?: string;
+  /** Since 0.25 */
+  categories?: PluginCategory[];
   sourcePath: string;
   hasFrontend: boolean;
   hasBackend: boolean;

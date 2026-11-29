@@ -34,6 +34,15 @@
     "description": {
       "type": "string"
     },
+    "categories": {
+      "description": "What the plugin is, for grouping and filtering in Queryeer and the plugin catalog; the first is its primary category. queryengine: runs queries in its own language. jdbc-dialect: a database for the JDBC query engine. payloadbuilder-catalog: a catalog for the payloadbuilder query engine. output: shows or exports query results. editor: an editor or viewer for a file type. tool: anything else in the workbench. theme: colors and fonts. A reader that doesn't know a category ignores it; a plugin without one is shown as Other.",
+      "type": "array",
+      "items": {
+        "enum": ["queryengine", "jdbc-dialect", "payloadbuilder-catalog", "output", "editor", "tool", "theme"]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
     "dependencies": {
       "description": "Plugins this plugin needs. A plugin id, or { id, version, optional } where version is a SemVer range in npm syntax (e.g. ^0.20.0). Built-in plugins report the Queryeer version. An optional dependency is used when it is loaded and in range; otherwise the plugin loads without it.",
       "type": "array",

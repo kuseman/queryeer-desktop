@@ -46,12 +46,22 @@ describe("dev-plugin-folders", () => {
 
   it("describes each folder for the plugin list, and says why one can't be loaded", () => {
     const root = createTempRoot();
-    const plugin = writePlugin(root, "example", manifest);
+    const plugin = writePlugin(root, "example", { ...manifest, description: "An example", categories: ["jdbc-dialect", "unknown", "jdbc-dialect"] });
     const empty = join(root, "empty");
     mkdirSync(empty);
 
     expect(describeDevPluginFolders([plugin, empty])).toEqual([
-      { id: "com.example.dev", name: "Example", version: "0.1.0", sourcePath: plugin, hasFrontend: true, hasBackend: true },
+      {
+        id: "com.example.dev",
+        name: "Example",
+        version: "0.1.0",
+        description: "An example",
+        // Unknown categories and duplicates are left out
+        categories: ["jdbc-dialect"],
+        sourcePath: plugin,
+        hasFrontend: true,
+        hasBackend: true
+      },
       { id: "empty", name: "empty", version: "", sourcePath: empty, hasFrontend: false, hasBackend: false, error: "No plugin.json in this folder" }
     ]);
   });

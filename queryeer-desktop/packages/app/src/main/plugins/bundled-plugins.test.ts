@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import JSZip from "jszip";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BUNDLED_PLUGINS_LOCK_FILE, parseBundledPluginsLock, planBundledPlugin, resolveBundledPluginsDir } from "./bundled-plugins.js";
@@ -80,7 +80,10 @@ describe("PluginInventoryService.installBundled", () => {
 
   async function zipBytes(id: string, version: string): Promise<Buffer> {
     const archive = new JSZip();
-    archive.file("plugin.json", JSON.stringify({ schemaVersion: 1, id, name: id, version, frontend: { entryModule: "index.js" } }));
+    archive.file(
+      "plugin.json",
+      JSON.stringify({ schemaVersion: 1, id, name: id, version, description: `The ${id} plugin`, categories: ["jdbc-dialect"], frontend: { entryModule: "index.js" } })
+    );
     archive.file("index.js", "export const pluginModule = {};");
     return archive.generateAsync({ type: "nodebuffer" });
   }
@@ -125,6 +128,70 @@ describe("PluginInventoryService.installBundled", () => {
     const inventory = await service.getInventory();
     expect(inventory.plugins.every((plugin) => plugin.restartRequired === false && plugin.status === "available")).toBe(true);
     expect(existsSync(join(pluginsDir, "com.example.new", "plugin.json"))).toBe(true);
+  });
+
+  it("says which plugins are bundled, until the user installs another version by hand, with their categories", async () => {
+    const service = createService();
+    await service.initialize();
+    await installZip(service, "com.example.manual", "1.0.0");
+    await writeBundle([{ id: "com.example.bundled", version: "1.0.0" }]);
+    await service.installBundled(bundledDir);
+
+    expect((await service.getInventory()).plugins).toEqual([
+      expect.objectContaining({ id: "com.example.bundled", origin: "bundled", description: "The com.example.bundled plugin", categories: ["jdbc-dialect"] }),
+      expect.objectContaining({ id: "com.example.manual", origin: "installed" })
+    ]);
+
+    await installZip(service, "com.example.bundled", "1.1.0");
+    expect((await service.getInventory()).plugins).toEqual([
+      expect.objectContaining({ id: "com.example.bundled", version: "1.1.0", origin: "installed" }),
+      expect.objectContaining({ id: "com.example.manual", origin: "installed" })
+    ]);
+  });
+
+  it("counts a plugin 0.24 installed from its bundle as bundled, from the lock it wrote", async () => {
+    const service = createService();
+    await service.initialize();
+    await writeBundle([{ id: "com.example.old", version: "1.0.0" }]);
+    await service.installBundled(bundledDir);
+    // As 0.24 left the lock: no origin, but the bundled version applied and installed from the bundled ZIP
+    const lock = JSON.parse(readFileSync(lockfilePath, "utf8"));
+    delete lock.plugins[0].origin;
+    writeFileSync(lockfilePath, JSON.stringify(lock));
+
+    const reread = createService();
+    await reread.initialize();
+    expect((await reread.getInventory()).plugins).toEqual([expect.objectContaining({ id: "com.example.old", origin: "bundled" })]);
+  });
+
+  it("counts a manual install as installed, even of a ZIP named like the bundled one", async () => {
+    const service = createService();
+    await service.initialize();
+    await writeBundle([{ id: "com.example.same", version: "1.0.0" }]);
+    await service.installBundled(bundledDir);
+    // The plugin repository's release asset has the bundled ZIP's name
+    const path = join(root, "downloads", "com.example.same-1.0.0.zip");
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, await zipBytes("com.example.same", "1.0.0"));
+    expect((await service.installFromZip(path)).accepted).toBe(true);
+
+    const reread = createService();
+    await reread.initialize();
+    expect((await reread.getInventory()).plugins).toEqual([expect.objectContaining({ id: "com.example.same", origin: "installed" })]);
+  });
+
+  it("keeps an entry whose origin a later version wrote, with its settings", async () => {
+    const service = createService();
+    await service.initialize();
+    await installZip(service, "com.example.kept", "1.0.0");
+    await service.setEnabled("com.example.kept", false);
+    const lock = JSON.parse(readFileSync(lockfilePath, "utf8"));
+    lock.plugins[0].origin = "marketplace";
+    writeFileSync(lockfilePath, JSON.stringify(lock));
+
+    const reread = createService();
+    await reread.initialize();
+    expect((await reread.getInventory()).plugins).toEqual([expect.objectContaining({ id: "com.example.kept", enabled: false, integrity: expect.anything() })]);
   });
 
   it("keeps a disabled plugin disabled when it upgrades it", async () => {
