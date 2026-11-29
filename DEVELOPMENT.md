@@ -181,7 +181,7 @@ Without `QUERYEER_RELEASE_VERSION` it is a local package: it reports the last re
 
 The release build performs these steps:
 
-- Generates `dist/generated/CHANGELOG.md` from git history. `queryeer-desktop/CHANGELOG.md` is not committed.
+- Generates `dist/generated/CHANGELOG.md` from git history. `queryeer-desktop/CHANGELOG.md` is not committed. A release's hand-written notes, `queryeer-desktop/release-notes/<version>.md` (e.g. `0.25.0.md`), go above its commits: what a user should know that commit subjects don't say, such as plugins that moved out of core. Commit the file before tagging the release.
 - Builds the Java backend modules and creates a jlink runtime image.
 - Builds backend-owned plugin distributions with Maven Assembly under each plugin module's `target/<pluginId>/` directory.
 - Stages production backend resources under `queryeer-desktop/dist/release-resources/` from those assembled plugin distributions.

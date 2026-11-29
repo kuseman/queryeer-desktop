@@ -224,3 +224,15 @@
 .jdbc-settings-path .jdbc-settings-input {
   flex: 1;
 }
+
+/* A connection's dialect has no driver yet, or waits for a backend restart */
+.jdbc-driver-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+  border-radius: 6px;
+  background: var(--state-warning-soft);
+  padding: 6px 10px;
+}

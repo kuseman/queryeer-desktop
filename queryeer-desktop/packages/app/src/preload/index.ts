@@ -114,6 +114,7 @@ type AppShellApi = {
   installPluginFromZip: (params: { zipFilePath: string }) => Promise<ManagedPluginInstallResult>;
   uninstallPlugin: (params: { pluginId: string }) => Promise<ManagedPluginUninstallResult>;
   recordPluginLoads: (observed: ObservedPluginLoad[]) => Promise<PluginUpgradeReport | null>;
+  isPluginUpgradeReportPending: () => Promise<boolean>;
   listJdbcDrivers: (contributions: RegisteredJdbcManagedDriverContribution[]) => Promise<JdbcDriverStatus[]>;
   checkJdbcDrivers: (contributions: RegisteredJdbcManagedDriverContribution[]) => Promise<JdbcDriverStatus[]>;
   /** Records that the user approved core installing this plugin driver. Install and update refuse an unapproved one. */
@@ -314,6 +315,9 @@ const appShellApi: AppShellApi = {
   },
   recordPluginLoads: async (observed) => {
     return ipcRenderer.invoke("plugins:record-loads", observed);
+  },
+  isPluginUpgradeReportPending: async () => {
+    return ipcRenderer.invoke("plugins:upgrade-report-pending");
   },
   listJdbcDrivers: async (contributions) => {
     return ipcRenderer.invoke("jdbc-drivers:list", contributions);

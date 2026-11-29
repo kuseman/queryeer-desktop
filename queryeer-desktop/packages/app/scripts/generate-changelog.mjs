@@ -1,10 +1,19 @@
 import { execSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const projectRoot = resolve(import.meta.dirname, "..");
 const repoRoot = resolve(projectRoot, "..", "..", "..");
 const outputPath = resolve(process.env.QUERYEER_CHANGELOG_OUTPUT ?? join(projectRoot, "dist", "generated", "CHANGELOG.md"));
+/** Hand-written notes per release, `<version>.md` (e.g. `0.25.0.md`), shown above the commits */
+const releaseNotesDir = resolve(process.env.QUERYEER_RELEASE_NOTES_DIR ?? join(projectRoot, "..", "..", "release-notes"));
+
+/** A release's hand-written notes, or "" when it has none. A `v` before the version is ignored. */
+export function readReleaseNotes(version, dir = releaseNotesDir) {
+  const path = join(dir, `${String(version).trim().replace(/^v/, "")}.md`);
+  // trim() also drops the byte order mark an editor may write
+  return existsSync(path) ? readFileSync(path, "utf8").trim() : "";
+}
 
 function git(args, fallback = "") {
   try {
@@ -78,11 +87,16 @@ function splitConventionalCommits(subject) {
   return result.length > 0 ? result : [subject];
 }
 
-function writeReleaseSection(lines, version, categories) {
+export function writeReleaseSection(lines, version, categories, notes = readReleaseNotes(version)) {
   const hasEntries = [...categories.values()].some((e) => e.length > 0);
   lines.push("", `## ${version}`, "");
+  if (notes) {
+    lines.push(notes, "");
+  }
   if (!hasEntries) {
-    lines.push("- Release build", "");
+    if (!notes) {
+      lines.push("- Release build", "");
+    }
     return;
   }
   for (const [title, entries] of categories) {
@@ -163,9 +177,11 @@ function writeChangelog(lines) {
   writeFileSync(outputPath, content, "utf8");
 }
 
-// Main
-if (process.env.QUERYEER_CHANGELOG_FULL === "true") {
-  generateFullChangelog();
-} else {
-  generateForGithubRelease();
+// Main, unless imported (tests)
+if (resolve(process.argv[1] ?? "") === resolve(import.meta.filename)) {
+  if (process.env.QUERYEER_CHANGELOG_FULL === "true") {
+    generateFullChangelog();
+  } else {
+    generateForGithubRelease();
+  }
 }

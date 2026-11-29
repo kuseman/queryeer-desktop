@@ -64,6 +64,11 @@ export interface ShellApi {
    * that stopped loading with it, and the bundled plugins it couldn't install; otherwise null. Since 0.24
    */
   recordPluginLoads: (observed: ObservedPluginLoad[]) => Promise<PluginUpgradeReport | null>;
+  /**
+   * Whether this start's {@link recordPluginLoads} may report an upgrade: the first start of a new Queryeer version,
+   * when loads are recorded at all. The window then holds back its per-plugin toasts until the report is known. Since 0.25
+   */
+  isPluginUpgradeReportPending: () => Promise<boolean>;
   listJdbcDrivers: (contributions: RegisteredJdbcManagedDriverContribution[]) => Promise<JdbcDriverStatus[]>;
   checkJdbcDrivers: (contributions: RegisteredJdbcManagedDriverContribution[]) => Promise<JdbcDriverStatus[]>;
   /** Records that the user approved core installing this plugin driver. Install and update refuse an unapproved one. */

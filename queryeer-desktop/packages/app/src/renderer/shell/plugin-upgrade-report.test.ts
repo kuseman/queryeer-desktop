@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BackendGatewayStatus } from "@queryeer/api/backend";
 import type { PluginDiagnostics } from "../../core/plugin-runtime/PluginDiagnostics";
-import { describeUpgradeReport, observePluginLoads, watchPluginUpgrade } from "./plugin-upgrade-report";
+import { createPluginToastGate, describeUpgradeReport, observePluginLoads, watchPluginUpgrade } from "./plugin-upgrade-report";
 
 const diagnostics: PluginDiagnostics = {
   discoveredManifestIds: ["active", "skipped", "inactive"],
@@ -110,7 +110,7 @@ describe("watchPluginUpgrade", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("hands the report to onReport before showing it, records once when both the status and a listener carry it", async () => {
+  it("hands the report to onRecorded before showing it, records once when both the status and a listener carry it", async () => {
     const order: string[] = [];
     const recordPluginLoads = vi.fn(async () => ({ appVersion: "0.25.0", plugins: [{ pluginId: "a", reason: "r" }] }));
     watchPluginUpgrade({
@@ -122,12 +122,12 @@ describe("watchPluginUpgrade", () => {
       },
       getDiagnostics: () => diagnostics,
       recordPluginLoads,
-      onReport: () => order.push("onReport"),
+      onRecorded: (report) => order.push(`onRecorded ${report?.plugins.length}`),
       notify: () => order.push("notify"),
       openObservability: vi.fn()
     });
 
-    await vi.waitFor(() => expect(order).toEqual(["onReport", "notify"]));
+    await vi.waitFor(() => expect(order).toEqual(["onRecorded 1", "notify"]));
     expect(recordPluginLoads).toHaveBeenCalledTimes(1);
   });
 
@@ -149,5 +149,85 @@ describe("watchPluginUpgrade", () => {
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
     expect(notify).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe("createPluginToastGate", () => {
+  const toast = (title: string) => ({ title, severity: "warning" as const });
+
+  function gate(hold: boolean) {
+    let nextId = 0;
+    const shown: string[] = [];
+    const dismissed: string[] = [];
+    const timers: Array<() => void> = [];
+    const result = createPluginToastGate({
+      hold,
+      notify: (notification) => {
+        shown.push(notification.title);
+        return { id: `n${nextId++}` };
+      },
+      dismissToast: (id) => dismissed.push(id),
+      setTimer: (callback) => timers.push(callback)
+    });
+    return { ...result, shown, dismissed, timers };
+  }
+
+  it("shows toasts at once on a start that reports nothing", () => {
+    const g = gate(false);
+    g.notifyAboutPlugin("a", toast("Plugin skipped: a"));
+    expect(g.shown).toEqual(["Plugin skipped: a"]);
+    expect(g.timers).toHaveLength(0);
+  });
+
+  it("holds toasts until the report, and keeps those it lists out of the toasts", () => {
+    const g = gate(true);
+    g.notifyAboutPlugin("a", toast("Plugin skipped: a"));
+    g.notifyAboutPlugin("b", toast("Plugin failed to load: b"));
+    expect(g.shown).toEqual([]);
+
+    g.release({ appVersion: "0.25.0", plugins: [{ pluginId: "a", reason: "r" }] });
+    // Both reach the notification center; only b's stays a toast
+    expect(g.shown).toEqual(["Plugin skipped: a", "Plugin failed to load: b"]);
+    expect(g.dismissed).toEqual(["n0"]);
+
+    g.notifyAboutPlugin("c", toast("Plugin skipped: c"));
+    g.release(null);
+    expect(g.shown).toEqual(["Plugin skipped: a", "Plugin failed to load: b", "Plugin skipped: c"]);
+  });
+
+  it("shows held toasts when the report never comes", () => {
+    const g = gate(true);
+    g.notifyAboutPlugin("a", toast("Plugin skipped: a"));
+    g.timers[0]!();
+    expect(g.shown).toEqual(["Plugin skipped: a"]);
+    expect(g.dismissed).toEqual([]);
+
+    // A report after the timeout doesn't show them again
+    g.release({ appVersion: "0.25.0", plugins: [{ pluginId: "a", reason: "r" }] });
+    expect(g.shown).toEqual(["Plugin skipped: a"]);
+  });
+});
+
+describe("watchPluginUpgrade without a report", () => {
+  it("calls onRecorded with null when nothing is reported, and when recording fails", async () => {
+    const recorded: unknown[] = [];
+    const status = { runtimeStatus: { pluginStatuses: [] } } as unknown as BackendGatewayStatus;
+    const diagnostics = { discoveredManifestIds: [], activationOrder: [] } as unknown as PluginDiagnostics;
+    for (const recordPluginLoads of [vi.fn(async () => null), vi.fn(async () => { throw new Error("ipc gone"); })]) {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      watchPluginUpgrade({
+        getStatus: async () => status,
+        onStatusChanged: () => () => undefined,
+        getDiagnostics: () => diagnostics,
+        recordPluginLoads,
+        onRecorded: (report) => recorded.push(report),
+        notify: vi.fn(),
+        openObservability: vi.fn()
+      });
+      await vi.waitFor(() => expect(recordPluginLoads).toHaveBeenCalled());
+      await vi.waitFor(() => expect(recorded.length).toBeGreaterThan(0));
+      warn.mockRestore();
+      recorded.length = 0;
+    }
   });
 });
