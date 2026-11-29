@@ -1,6 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { basename, delimiter, join, resolve } from "node:path";
-import type { DevelopmentPluginEntry } from "@queryeer/api/plugin/PluginInventory.js";
+import { type DevelopmentPluginEntry, parsePluginCategories } from "@queryeer/api/plugin/PluginInventory.js";
 
 /**
  * Developer plugin folders (API-GAPS D1): plugin folders loaded in place, next to the managed plugins directory.
@@ -73,6 +73,8 @@ function describeFolder(folder: string): DevelopmentPluginEntry {
       id?: unknown;
       name?: unknown;
       version?: unknown;
+      description?: unknown;
+      categories?: unknown;
       frontend?: { entryModule?: unknown };
       backend?: unknown;
     };
@@ -84,6 +86,8 @@ function describeFolder(folder: string): DevelopmentPluginEntry {
       id: parsed.id,
       name: typeof parsed.name === "string" ? parsed.name : parsed.id,
       version: typeof parsed.version === "string" ? parsed.version : "",
+      ...(typeof parsed.description === "string" ? { description: parsed.description } : {}),
+      categories: parsePluginCategories(parsed.categories),
       sourcePath: folder,
       hasFrontend: typeof entryModule === "string" && entryModule.length > 0,
       hasBackend: typeof parsed.backend === "object" && parsed.backend !== null

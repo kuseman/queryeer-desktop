@@ -2,7 +2,9 @@
 
 .obs-root,
 .obs-side-nav,
-.obs-status-item {
+.obs-status-item,
+/* Other views that show plugin health: the Plugin Manager and the About dialog */
+.obs-tones {
   --obs-ok: var(--success, #31c48d);
   --obs-warning: var(--warning, #f59e0b);
   --obs-error: var(--state-error, var(--error, #ef4444));

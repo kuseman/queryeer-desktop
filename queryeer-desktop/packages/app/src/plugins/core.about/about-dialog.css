@@ -10,8 +10,8 @@
 }
 
 .about-dialog {
-  width: min(720px, calc(100vw - 48px));
-  height: min(560px, calc(100vh - 48px));
+  width: min(820px, calc(100vw - 48px));
+  height: min(600px, calc(100vh - 48px));
   display: grid;
   grid-template-rows: auto auto 1fr;
   border: 1px solid var(--border);
@@ -277,4 +277,118 @@
 .about-markdown-content th {
   background: var(--surface-overlay);
   font-weight: 600;
+}
+
+/* Plugins on the About tab */
+
+.about-muted {
+  color: var(--text-2);
+}
+
+.about-plugins-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.about-plugins-head h4 {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--ui-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.about-copy {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-2);
+  color: var(--text-0);
+  cursor: pointer;
+  padding: 3px 10px;
+  font-size: var(--ui-font-size-xs);
+}
+
+.about-copy:hover {
+  border-color: var(--accent);
+}
+
+.about-plugins-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-font-size-sm);
+}
+
+.about-plugins-table td {
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-plugin-version {
+  font-variant-numeric: tabular-nums;
+}
+
+.about-plugin-disabled td:first-child {
+  color: var(--text-2);
+}
+
+/* Changelogs: the list beside the selected changelog */
+
+.about-dialog-body-split {
+  display: grid;
+  grid-template-columns: minmax(160px, 210px) minmax(0, 1fr);
+  gap: 16px;
+  overflow: hidden;
+}
+
+.about-dialog-body-split > * {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The title keeps its height; the log fills the rest of the pane and scrolls inside it */
+.about-dialog-body-split > .about-changelog-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.about-dialog-body-split .about-markdown-content {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.about-changelog-list h4 {
+  margin: 10px 0 2px;
+  color: var(--text-2);
+  font-size: var(--ui-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.about-changelog-link {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-0);
+  cursor: pointer;
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.about-changelog-link:hover {
+  background: var(--surface-overlay-weak);
+}
+
+.about-changelog-link.selected {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
