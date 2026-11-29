@@ -124,6 +124,7 @@ Since 0.24 the compatibility fields are checked when plugins are discovered, and
 | `name` | **yes** | Human-readable name |
 | `version` | **yes** | SemVer string |
 | `description` | no | Brief description |
+| `categories` | no | What kind of plugin it is, the main kind first: `queryengine`, `jdbc-dialect`, `payloadbuilder-catalog`, `output`, `editor`, `tool`, `theme`. The Plugin Manager and the About dialog group plugins by the first; one without is listed under Other (0.25; earlier versions ignore it) |
 | `dependencies` | no | Plugins this plugin depends on: plugin IDs, or `{ "id": ..., "version": ... }` with a SemVer range (see 3.3) |
 | `providesCapabilities` | no | Capabilities this plugin provides to others |
 | `requiredCapabilities` | no | Capabilities this plugin needs from others |
@@ -1020,6 +1021,7 @@ A table result provider's `getItems(context)` receives the selection (`selection
 | `settings.readModuleValues(moduleId)` | `Promise<Readonly<Record<string, unknown>>>` | The stored values of any settings module, also one no plugin registers (0.21) |
 | `settings.runOnce(id, run)` | `void` | Run `run` once per installation, after settings are loaded (0.21) |
 | `settings.copySecrets(value)` | `Promise<T>` | A deep copy of `value` with its own vault copy of every `{ secretRef }`, for cloning a setting (0.23) |
+| `settings.storeSecret(plaintext)` | `Promise<SecretRefValue>` | Store a secret the plugin already has, e.g. from a pasted connection string (0.25) |
 
 Use `context.components.PasswordFieldInput` in advanced settings renderers for credentials. The component stores plaintext through the host vault and reports only a `SecretRefValue` to the plugin.
 
@@ -1038,6 +1040,22 @@ onClone={async (id) => {
 ```
 
 A plugin whose `apiVersion` also allows Queryeer before 0.23 checks that `copySecrets` exists, and otherwise leaves the secrets out of the clone.
+
+A password the plugin already has, e.g. from a pasted connection string, goes into the vault with `context.settings.storeSecret(plaintext)` (since 0.25). It asks the user to unlock the vault when it is locked, rejects if they don't, and resolves to the `{ secretRef }` to put where `PasswordFieldInput`'s `onChangeRef` would; the field then shows the password as if typed. The reference is always new; the secret it supersedes stays in the vault, since another row may share it. A failure to store is already shown to the user. Keep the other parsed fields when the user doesn't unlock, and read the row from your latest rows after the call, since the password field may have saved what was typed in the meantime:
+
+```tsx
+let password: SecretRefValue | undefined;
+if (parsed.password) {
+  try {
+    password = await context.settings.storeSecret(parsed.password);
+  } catch {
+    // Vault left locked: fill the rest, the user types the password
+  }
+}
+commit(rowsRef.current.map((r) => (r.connectionId === connectionId
+  ? { ...r, ...parsed.fields, ...(password ? { password } : {}) }
+  : r)));
+```
 
 The settings service may still be initializing while a plugin's `activate` function runs. Plugins that need a setting during activation should register `settings.subscribe` first and read the value from the callback; the callback runs when settings become ready and on later changes. Settings contributions registered after initialization are refreshed and hydrated automatically.
 
@@ -1772,6 +1790,24 @@ Payloadbuilder:
 
 - **The Elasticsearch, Kafka and MongoDB catalogs are plugins only** (`com.queryeer.elasticsearch`, `com.queryeer.kafka`, `com.queryeer.mongodb`). Since 0.21 each plugin replaced the built-in catalog with the same id; now core no longer ships them, with their connection settings (`core.queryengine.payloadbuilder.{elasticsearch,kafka,mongodb}`), the payloadbuilder actions `payloadbuilder.es.listIndices` and `payloadbuilder.kafka.listTopics`, or the `payloadbuilder-catalog-es`, `-kafka` and `-mongodb` jars. The built-in catalogs left are `filesystem` and `http`, and `jdbc` from `queryengine.payloadbuilder.jdbc`. Files keep their catalog ids. The Elasticsearch plugin copies the old connections once; Kafka's and MongoDB's are picked again.
 - **A password set by a query** (`use es.authpassword = '...'`) reaches the Elasticsearch catalog and the Kafka catalog's schema registry, in plugins that bundle payloadbuilder 1.18 or later. Before, their password lookup ignored the string type a query's `use` stores.
+
+## 16. Upgrading Plugins to 0.25.0
+
+Nothing a 0.24 plugin has to change. A plugin that builds a whole `PluginContext` in its tests needs the new members below in its mocks.
+
+Manifest:
+
+- **`categories`** (§2): what kind of plugin it is, `queryengine`, `jdbc-dialect`, `payloadbuilder-catalog`, `output`, `editor`, `tool` or `theme`, the first being the main one. The Plugin Manager and the About dialog group plugins by it; a plugin without it is listed under Other. Queryeer 0.24 ignores the field.
+
+Frontend:
+
+- **`context.queryEngines.readLargeValue(ref)`** (§7.8) reads the full value of a cell over the backend's inline limit, which grids and table context menu items get only as a preview.
+- **`context.settings.storeSecret(plaintext)`** (§7.7) stores a password the plugin already has, and returns the `{ secretRef }` for its setting.
+- **`@outline-pattern` sections apply to every text type** (§7.10), a plugin's included, and a pattern can contain escaped slashes (`/\/\/##\s*(.*)/`). `outline.hasProvider` is true for a type with only supplementary providers, so for every type with content category `"text"`.
+- **File → New offers query files** (types a query engine registered) and the types passed to `registerPreferredNewFileMimeType`; other creatable types only once the user turns them on in Settings → Files → Mimetype (MIME Types). A plugin type that should be offered without being a query file registers itself as preferred.
+- **A query that returns no rows but a warning or an error message shows the Text output**, as a failed query does. An engine that reports why a read found nothing (a missing collection, say) as a `warning` gets it seen.
+
+Methods a 0.25 plugin uses don't exist on 0.24: a plugin whose `frontend.apiVersion` also allows 0.24 checks for them before calling.
 
 ## Reference: Example Plugins
 

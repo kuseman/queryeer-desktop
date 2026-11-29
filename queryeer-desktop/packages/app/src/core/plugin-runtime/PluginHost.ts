@@ -48,6 +48,7 @@ import {
   subscribeEffectiveSettings
 } from "../../plugins/core.settings/service";
 import { copySettingSecrets } from "../../plugins/core.settings/copy-secrets";
+import { storeSettingSecret } from "../../plugins/core.settings/store-secret";
 import { PasswordFieldInput } from "../../plugins/core.settings/PasswordFieldInput";
 import {
   CollectionSettingsListEditor,
@@ -192,6 +193,7 @@ export class PluginHost {
         setValue: setCoreSetting,
         readModuleValues: readCoreSettingsModuleValues,
         copySecrets: copySettingSecrets,
+        storeSecret: storeSettingSecret,
         runOnce: () => {
           throw new Error("runOnce is per plugin");
         }

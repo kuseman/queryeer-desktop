@@ -179,7 +179,8 @@ function createHarness(): Harness {
       setValue: vi.fn(async () => ({ ok: true as const })),
       readModuleValues: vi.fn(async () => ({})),
       runOnce: vi.fn(),
-      copySecrets: async <T,>(value: T) => value
+      copySecrets: async <T,>(value: T) => value,
+      storeSecret: async () => ({ secretRef: "secret-1" })
     },
     quickcommand: { registerProvider: vi.fn() },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
