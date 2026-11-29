@@ -136,6 +136,12 @@ export function createNativeQueryEngineRegistry(files: FilesRegistry): NativeQue
         fileIdOverride: fileId,
         ...(text !== undefined ? { textOverride: text } : {})
       });
+    },
+    readLargeValue: async (ref) => {
+      if (typeof ref !== "string" || !ref.trim()) {
+        throw new Error("queryEngines.readLargeValue requires the cell's ref");
+      }
+      return window.appShell.readBackendLargeValue({ ref });
     }
   };
 }
