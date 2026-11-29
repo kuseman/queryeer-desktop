@@ -52,6 +52,10 @@ export type OutlineProviderRegistration = {
 export type OutlineRegistry = {
   registerOutlineProvider: (registration: OutlineProviderRegistration) => Disposable;
   registerSupplementaryOutlineProvider: (registration: OutlineProviderRegistration) => Disposable;
+  /**
+   * Whether the type has an outline: a main provider, or supplementary ones only. Every text type has one since 0.25,
+   * the `@outline-pattern` sections core adds to each.
+   */
   hasProvider: (mimeType: string) => boolean;
   getProvider: (mimeType: string) => OutlineProvider | undefined;
   getSymbols: (mimeType: string, content: string) => Promise<OutlineSymbol[]>;

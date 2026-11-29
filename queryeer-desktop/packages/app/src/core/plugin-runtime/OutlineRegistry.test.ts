@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { ExtensionRegistry } from "./ExtensionRegistry";
+import { ExtensionRegistry, registerSupplementaryOutlineProviderWhere } from "./ExtensionRegistry";
 import type { OutlineSymbol } from "@queryeer/api/extensions/OutlineExtension";
 
 describe("OutlineRegistry", () => {
@@ -138,5 +138,27 @@ describe("OutlineRegistry", () => {
     });
     const symbols = await outlineRegistry.getSymbols("application/json", "{}");
     expect(symbols).toEqual([sampleSymbol]);
+  });
+
+  it("counts a type with only supplementary providers as having an outline", () => {
+    const outlineRegistry = registry.createOutlineRegistry();
+    outlineRegistry.registerSupplementaryOutlineProvider({ mimeType: "text/plain", provider: () => [sampleSymbol] });
+    expect(outlineRegistry.hasProvider("text/plain")).toBe(true);
+  });
+
+  it("runs a matching supplementary provider for every type it accepts, also types it hasn't seen", async () => {
+    const outlineRegistry = registry.createOutlineRegistry();
+    const sections: OutlineSymbol = { ...sampleSymbol, id: "pattern:1", name: "Section" };
+    const registration = registerSupplementaryOutlineProviderWhere((mimeType) => mimeType.startsWith("text/") || mimeType === "application/x-mongo", () => [sections]);
+    outlineRegistry.registerOutlineProvider({ mimeType: "application/x-mongo", provider: () => [sampleSymbol] });
+
+    expect(outlineRegistry.hasProvider("text/markdown")).toBe(true);
+    expect(outlineRegistry.hasProvider("image/png")).toBe(false);
+    // Supplementary symbols come first, next to the type's own outline
+    await expect(outlineRegistry.getSymbols("application/x-mongo", "x")).resolves.toEqual([sections, sampleSymbol]);
+    await expect(outlineRegistry.getSymbols("text/markdown", "x")).resolves.toEqual([sections]);
+
+    registration.dispose();
+    expect(outlineRegistry.hasProvider("text/markdown")).toBe(false);
   });
 });

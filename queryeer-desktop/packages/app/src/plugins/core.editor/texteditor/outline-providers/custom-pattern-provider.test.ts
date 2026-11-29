@@ -217,4 +217,28 @@ some code`;
       expect(symbols[0].selectionRange.startColumn).toBe(6);
     });
   });
+
+  it("reads a pattern with escaped slashes, as in // comments", () => {
+    const content = [
+      String.raw`// @outline-pattern: /\/\/##(.*)/`,
+      "//## Orders",
+      "db.orders.find({})",
+      "//## Customers",
+      "db.customers.find({})"
+    ].join("\n");
+    // The line as the user types it, backslashes included
+    expect(content.split("\n")[0]).toBe(`// @outline-pattern: /${"\\"}/${"\\"}/##(.*)/`);
+    expect(customPatternProvider(content).map((symbol) => [symbol.name, symbol.range.startLineNumber])).toEqual([
+      [" Orders", 2],
+      [" Customers", 4]
+    ]);
+  });
+
+  it("finishes on patterns that can match nothing, as typed half-way", () => {
+    const content = ["// @outline-pattern: /x*/", "", "abc", "xx"].join("\n");
+    expect(customPatternProvider(content).map((symbol) => [symbol.name, symbol.range.startLineNumber])).toEqual([["xx", 4]]);
+
+    const everyLine = ["-- @outline-pattern: /(.*)/", "", "one"].join("\n");
+    expect(customPatternProvider(everyLine).map((symbol) => symbol.name)).toEqual(["one"]);
+  });
 });

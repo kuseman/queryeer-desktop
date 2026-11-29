@@ -1155,6 +1155,8 @@ Execution-context providers and query-event listeners are filtered by the suppli
 | `outline.registerOutlineProvider(r)` | `OutlineProviderRegistration` | Outline/symbol provider |
 | `outline.registerSupplementaryOutlineProvider(r)` | `OutlineProviderRegistration` | Additional outline provider |
 
+Every type with content category `"text"` gets `@outline-pattern` sections from core, a plugin's types too (since 0.25): a comment in the first 20 lines such as `// @outline-pattern: /\/\/##(.*)/` lists each matching line, next to the type's own outline. A plugin doesn't register anything for it.
+
 ### 7.11 Notifications
 
 | Method | Type | Description |
