@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { readReleaseNotes, writeReleaseSection } from "../../scripts/generate-changelog.mjs";
+import { compareVersions, mergeReleases, readReleaseNotes, writeReleaseSection } from "../../scripts/generate-changelog.mjs";
 
 describe("generate-changelog release notes", () => {
   let dir: string;
@@ -44,5 +44,27 @@ describe("generate-changelog release notes", () => {
     const bare: string[] = [];
     writeReleaseSection(bare, "0.25.2", categories(), "");
     expect(bare.join("\n")).toBe("\n## 0.25.2\n\n- Release build\n");
+  });
+});
+
+describe("generate-changelog releases", () => {
+  it("takes a release whose tag the clone lacks from its release commit, newest first", () => {
+    const releases = mergeReleases(
+      [{ name: "v0.19.0", ref: "tag19" }, { name: "v0.9.0", ref: "tag9" }],
+      [{ name: "v0.24.0", ref: "commit24" }, { name: "v0.19.0", ref: "commit19" }, { name: "v0.20.0", ref: "commit20" }]
+    );
+    // The tag wins over its release commit; 0.24 sorts above 0.9 by number, not as text
+    expect(releases).toEqual([
+      { name: "v0.24.0", ref: "commit24" },
+      { name: "v0.20.0", ref: "commit20" },
+      { name: "v0.19.0", ref: "tag19" },
+      { name: "v0.9.0", ref: "tag9" }
+    ]);
+  });
+
+  it("orders versions by number, with a prerelease before its release", () => {
+    expect(compareVersions("v0.10.0", "v0.9.0")).toBeGreaterThan(0);
+    expect(compareVersions("v1.0.0-beta.1", "v1.0.0")).toBeLessThan(0);
+    expect(compareVersions("v1.0.0", "v1.0.0")).toBe(0);
   });
 });
