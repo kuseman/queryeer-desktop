@@ -338,3 +338,50 @@
     grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
   }
 }
+
+/* Tabs: installed plugins, and the catalog's updates and available plugins (core.marketplace) */
+
+.plugin-manager-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.plugin-manager-tab {
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-1);
+  cursor: pointer;
+  padding: 6px 10px;
+}
+
+.plugin-manager-tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--text-0);
+}
+
+.plugin-manager-update {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 12px;
+}
+
+.plugin-manager-row-update {
+  color: var(--accent);
+  font-size: var(--ui-font-size-xs);
+}
+
+.plugin-manager-tabpanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}

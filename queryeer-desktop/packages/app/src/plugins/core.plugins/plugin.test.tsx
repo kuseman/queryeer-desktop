@@ -1,7 +1,9 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { marketplaceStore } from "../core.marketplace/marketplace-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
+import type { MarketplaceState } from "@queryeer/api/plugin/PluginMarketplace";
 import {
   corePluginsPlugin,
   PLUGIN_MANAGER_EDITOR_ID,
@@ -281,6 +283,109 @@ describe("core.plugins plugin", () => {
     });
 
     expect(uninstallPlugin).toHaveBeenCalledWith({ pluginId: "external.one" });
+  });
+
+  it("offers the catalog's update on an installed plugin, and shows the catalog's tabs", async () => {
+    const catalogState: MarketplaceState = {
+      catalogUrl: "https://plugins.example.test/list.json",
+      catalog: {
+        fetchedAt: "2026-12-01T10:00:00Z",
+        keyId: "catalog-test-1",
+        plugins: [
+          { id: "external.one", name: "External One", categories: [], installedVersion: "1.0.0", available: { version: "1.1.0" }, update: { version: "1.1.0" } },
+          { id: "external.two", name: "External Two", categories: [], available: { version: "0.1.0" } }
+        ]
+      }
+    };
+    const getMarketplaceState = vi.fn(async () => catalogState);
+    const checkMarketplace = vi.fn(async () => catalogState);
+    const installFromMarketplace = vi.fn(async () => ({ accepted: true, restartRequired: true }));
+    Object.defineProperty(window, "appShell", {
+      configurable: true,
+      value: {
+        getPluginInventory,
+        setPluginEnabled,
+        installPluginFromZip,
+        uninstallPlugin,
+        showDialogOpen: vi.fn(async () => ({ canceled: true, filePaths: [] })),
+        getBackendStatus: vi.fn(async () => null),
+        getMarketplaceState,
+        checkMarketplace,
+        installFromMarketplace,
+        openExternal: vi.fn(async () => undefined)
+      }
+    });
+    const click = async (text: string) => {
+      const button = Array.from(rootElement.querySelectorAll("button")).find((candidate) => candidate.textContent?.startsWith(text));
+      expect(button).toBeDefined();
+      await act(async () => {
+        button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+    };
+
+    await act(async () => {
+      root.render(<PluginManagerEditor />);
+      await Promise.resolve();
+    });
+    // The installed tab reads the catalog read last, without reading it again
+    expect(getMarketplaceState).toHaveBeenCalled();
+    expect(checkMarketplace).not.toHaveBeenCalled();
+    expect(rootElement.querySelector(".plugin-manager-row-update")?.textContent).toBe("Update");
+    expect(rootElement.textContent).toContain("Version 1.1.0 is available.");
+
+    // Updated: the catalog no longer offers it, and the marker goes
+    const plugins = catalogState.catalog!.plugins;
+    const offered = plugins[0];
+    plugins[0] = { ...offered, installedVersion: "1.1.0", update: undefined };
+    await click("Update to 1.1.0");
+    expect(installFromMarketplace).toHaveBeenCalledWith({ pluginId: "external.one" });
+    expect(rootElement.querySelector(".plugin-manager-row-update")).toBeNull();
+    expect(rootElement.textContent).not.toContain("Version 1.1.0 is available.");
+    plugins[0] = offered;
+
+    await click("Updates");
+    expect(checkMarketplace).toHaveBeenCalledWith({ force: false });
+    expect(rootElement.textContent).toContain("1 update available");
+    expect(rootElement.textContent).not.toContain("Install ZIP");
+
+    await click("Available");
+    expect(rootElement.textContent).toContain("External Two");
+  });
+
+  it("opens on a requested tab once, then on Installed again", async () => {
+    Object.defineProperty(window, "appShell", {
+      configurable: true,
+      value: {
+        getPluginInventory,
+        getBackendStatus: vi.fn(async () => null),
+        getMarketplaceState: vi.fn(async () => ({ catalogUrl: "https://plugins.example.test/list.json" })),
+        checkMarketplace: vi.fn(async () => ({ catalogUrl: "https://plugins.example.test/list.json" })),
+        installFromMarketplace: vi.fn()
+      }
+    });
+    const selectedTab = () => rootElement.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+    marketplaceStore.requestTab("updates");
+
+    await act(async () => {
+      root.render(<PluginManagerEditor key="first" />);
+      await Promise.resolve();
+    });
+    expect(selectedTab()).toContain("Updates");
+
+    await act(async () => {
+      root.render(<PluginManagerEditor key="second" />);
+      await Promise.resolve();
+    });
+    expect(selectedTab()).toContain("Installed");
+
+    // An open Plugin Manager switches when asked
+    await act(async () => {
+      marketplaceStore.requestTab("available");
+      await Promise.resolve();
+    });
+    expect(selectedTab()).toContain("Available");
   });
 });
 
