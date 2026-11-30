@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagedPluginInventory } from "@queryeer/api/plugin/PluginInventory.js";
-import { backendJavaFeatureVersion, MarketplaceService, type MarketplaceFetch } from "./marketplace-service";
+import { backendJavaFeatureVersion, installZipByHand, MarketplaceService, type MarketplaceFetch } from "./marketplace-service";
 
 const CATALOG_URL = "https://plugins.example.test/catalog/list.json";
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -93,7 +93,7 @@ describe("MarketplaceService", () => {
   let cacheDir: string;
   let served: Served;
   let requests: string[];
-  let installed: { id: string; version: string; uninstallPending?: boolean; status?: string }[];
+  let installed: { id: string; version: string; uninstallPending?: boolean; status?: string; integrity?: { archiveHash: string } }[];
   let installs: { path: string; sourceUrl?: string; existed: boolean }[];
   let now: Date;
 
@@ -402,6 +402,136 @@ describe("MarketplaceService", () => {
   it("refuses an install when the catalog can't be read", async () => {
     served.clear();
     expect((await service().install("com.example.installed")).reason).toContain("The plugin catalog can't be read: Can't download");
+  });
+
+  it("compares each installed plugin's ZIP with the catalog", async () => {
+    await serveZips([{ id: "com.example.installed", version: "1.2.0" }]);
+    const sha = createHash("sha256").update(served.get("https://plugins.example.test/releases/com.example.installed/1.2.0.zip") as Buffer).digest("hex");
+    installed = [
+      { id: "com.example.installed", version: "1.2.0", integrity: { archiveHash: sha.toUpperCase() } },
+      { id: "com.example.current", version: "3.0.0", integrity: { archiveHash: "0".repeat(64) } },
+      { id: "com.example.new", version: "0.3.0-SNAPSHOT", integrity: { archiveHash: "1".repeat(64) } },
+      { id: "com.thirdparty.tool", version: "1.0.0", integrity: { archiveHash: "2".repeat(64) } },
+      { id: "com.example.java", version: "1.0.0" }
+    ];
+    expect((await service().check()).catalog!.installed).toEqual({
+      "com.example.installed": { outcome: "verified" },
+      "com.example.current": { outcome: "mismatch", reason: "The plugin catalog has another file as com.example.current 3.0.0: this one was changed" },
+      "com.example.new": { outcome: "unverified", reason: "Version 0.3.0-SNAPSHOT of it isn't in the plugin catalog" },
+      "com.thirdparty.tool": { outcome: "unverified", reason: "It isn't in the plugin catalog" }
+    });
+  });
+
+  describe("verifyZip", () => {
+    async function zipOnDisk(name: string, bytes: Buffer): Promise<string> {
+      const path = join(cacheDir, name);
+      writeFileSync(path, bytes);
+      return path;
+    }
+
+    it("verifies a ZIP the catalog has, wherever it came from", async () => {
+      await serveZips([{ id: "com.example.installed", version: "1.2.0" }]);
+      const bytes = served.get("https://plugins.example.test/releases/com.example.installed/1.2.0.zip") as Buffer;
+      const path = await zipOnDisk("downloaded-elsewhere.zip", bytes);
+      expect(await service().verifyZip(path)).toEqual({
+        outcome: "verified",
+        pluginId: "com.example.installed",
+        version: "1.2.0",
+        sha256: createHash("sha256").update(bytes).digest("hex")
+      });
+    });
+
+    it("finds a changed file under a version the catalog has", async () => {
+      await serveZips([{ id: "com.example.installed", version: "1.2.0" }]);
+      const path = await zipOnDisk("changed.zip", await pluginZip({ id: "com.example.installed", version: "1.2.0", description: "changed" }));
+      expect(await service().verifyZip(path)).toMatchObject({
+        outcome: "mismatch",
+        reason: "The plugin catalog has another file as com.example.installed 1.2.0: this one was changed"
+      });
+    });
+
+    it("can't verify a plugin or version the catalog doesn't have, or without the catalog", async () => {
+      const unknown = await zipOnDisk("unknown.zip", await pluginZip({ id: "com.thirdparty.tool", version: "1.0.0" }));
+      const devBuild = await zipOnDisk("dev.zip", await pluginZip({ id: "com.example.installed", version: "1.3.0-SNAPSHOT" }));
+      expect(await service().verifyZip(unknown)).toMatchObject({ outcome: "unverified", pluginId: "com.thirdparty.tool", reason: "It isn't in the plugin catalog" });
+      expect(await service().verifyZip(devBuild)).toMatchObject({ outcome: "unverified", reason: "Version 1.3.0-SNAPSHOT of it isn't in the plugin catalog" });
+
+      rmSync(join(cacheDir, "meta.json"));
+      served.clear();
+      expect((await service().verifyZip(unknown))?.reason).toContain("The plugin catalog can't be read: Can't download");
+    });
+
+    it("doesn't take a catalog plugin under an id spelled differently as another plugin", async () => {
+      await serveZips([{ id: "com.example.installed", version: "1.2.0" }]);
+      for (const id of ["com.example.installed ", "Com.Example.Installed"]) {
+        const path = await zipOnDisk(`spelled-${id.trim()}.zip`, await pluginZip({ id, version: "1.2.0" }));
+        expect(await service().verifyZip(path)).toMatchObject({
+          outcome: "mismatch",
+          reason: `Its id '${id}' is spelled differently from the plugin catalog's com.example.installed`
+        });
+      }
+    });
+
+    it("leaves a ZIP it can't read to the install", async () => {
+      expect(await service().verifyZip(await zipOnDisk("not-a-zip.zip", Buffer.from("text")))).toBeUndefined();
+      expect(await service().verifyZip(await zipOnDisk("no-manifest.zip", await new JSZip().file("readme.txt", "hi").generateAsync({ type: "nodebuffer" })))).toBeUndefined();
+      expect(await service().verifyZip(join(cacheDir, "missing.zip"))).toBeUndefined();
+    });
+  });
+});
+
+describe("installZipByHand", () => {
+  const verification = (outcome: "verified" | "mismatch" | "unverified") => ({ outcome, pluginId: "com.example.a", version: "1.0.0", sha256: "abc", reason: `it is ${outcome}` });
+  const installed = { accepted: true, restartRequired: true };
+
+  it("installs a verified ZIP, telling the install the sha256 that was checked", async () => {
+    const install = vi.fn(async () => installed);
+    const result = await installZipByHand({ verify: async () => verification("verified"), install }, { zipFilePath: "a.zip" });
+    expect(result).toEqual({ ...installed, verification: verification("verified") });
+    expect(install).toHaveBeenCalledWith("a.zip", { expectedSha256: "abc" });
+  });
+
+  it("never installs a mismatch, even when allowed unverified ones", async () => {
+    const install = vi.fn(async () => installed);
+    const result = await installZipByHand({ verify: async () => verification("mismatch"), install }, { zipFilePath: "a.zip", confirmedSha256: "abc" });
+    expect(result).toMatchObject({ accepted: false, reason: "it is mismatch", verification: { outcome: "mismatch" } });
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it("asks before installing an unverified ZIP", async () => {
+    const install = vi.fn(async () => installed);
+    const deps = { verify: async () => verification("unverified"), install };
+    expect(await installZipByHand(deps, { zipFilePath: "a.zip" })).toMatchObject({ accepted: false, confirmationRequired: true, verification: { outcome: "unverified" } });
+    expect(install).not.toHaveBeenCalled();
+    expect(await installZipByHand(deps, { zipFilePath: "a.zip", confirmedSha256: "ABC" })).toMatchObject({ accepted: true, verification: { outcome: "unverified" } });
+    expect(install).toHaveBeenCalledWith("a.zip", { expectedSha256: "abc" });
+  });
+
+  it("doesn't install a file replaced after the user confirmed another", async () => {
+    const install = vi.fn(async () => installed);
+    const result = await installZipByHand({ verify: async () => verification("unverified"), install }, { zipFilePath: "a.zip", confirmedSha256: "def" });
+    expect(result).toMatchObject({ accepted: false, reason: "'a.zip' changed after you confirmed it; install it again to check the new file" });
+    expect(result.confirmationRequired).toBeUndefined();
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it("leaves a ZIP that can't be compared to the install, which says what is wrong", async () => {
+    const install = vi.fn(async () => ({ accepted: false, restartRequired: false, reason: "plugin.json is missing" }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(await installZipByHand({ verify: async () => undefined, install }, { zipFilePath: "a.zip" })).toEqual({ accepted: false, restartRequired: false, reason: "plugin.json is missing" });
+    expect(
+      await installZipByHand(
+        {
+          verify: async () => {
+            throw new Error("boom");
+          },
+          install
+        },
+        { zipFilePath: "a.zip" }
+      )
+    ).toMatchObject({ reason: "plugin.json is missing" });
+    expect(install).toHaveBeenLastCalledWith("a.zip", {});
+    warn.mockRestore();
   });
 });
 

@@ -89,6 +89,30 @@ export type ManagedPluginInstallResult = {
   restartRequired: boolean;
   plugin?: ManagedPluginInventoryEntry;
   reason?: string;
+  /** How a ZIP installed by hand compares with the signed plugin catalog. Since 0.26 */
+  verification?: PluginZipVerification;
+  /**
+   * Not installed because the ZIP is unverified: once the user confirmed it, having been shown `verification`, install it
+   * again with `confirmedSha256` set to `verification.sha256`. Since 0.26
+   */
+  confirmationRequired?: boolean;
+};
+
+/**
+ * A plugin ZIP compared with the signed plugin catalog, by its plugin.json id and version and its sha256. Since 0.26
+ *
+ * - `verified`: the catalog has this id and version with this sha256.
+ * - `mismatch`: the catalog has this id and version with another sha256, or this plugin under an id spelled
+ *   differently (case, spaces): the file was changed. Never installed.
+ * - `unverified`: not in the catalog (a third-party plugin, a development build), or the catalog can't be read;
+ *   `reason` says which. Installed only after the user confirms.
+ */
+export type PluginZipVerification = {
+  outcome: "verified" | "mismatch" | "unverified";
+  pluginId: string;
+  version: string;
+  sha256: string;
+  reason?: string;
 };
 
 export type ManagedPluginUninstallResult = {

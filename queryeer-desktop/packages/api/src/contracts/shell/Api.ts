@@ -58,7 +58,13 @@ export interface ShellApi {
   getExternalFrontendPlugins: () => Promise<ExternalFrontendPluginManifest[]>;
   getPluginInventory: () => Promise<ManagedPluginInventory>;
   setPluginEnabled: (params: { pluginId: string; enabled: boolean }) => Promise<ManagedPluginSetEnabledResult>;
-  installPluginFromZip: (params: { zipFilePath: string }) => Promise<ManagedPluginInstallResult>;
+  /**
+   * Installs a plugin ZIP after comparing it with the signed plugin catalog (`verification` in the result): a verified
+   * ZIP installs, a mismatch never does, and an unverified one only with `confirmedSha256`, the sha256 the user was shown and
+   * confirmed, when the file still has it (since 0.26); else the result
+   * has `confirmationRequired`.
+   */
+  installPluginFromZip: (params: { zipFilePath: string; confirmedSha256?: string }) => Promise<ManagedPluginInstallResult>;
   uninstallPlugin: (params: { pluginId: string }) => Promise<ManagedPluginUninstallResult>;
   /**
    * Records which installed plugins loaded on this start. On the first start of a new Queryeer version, returns those

@@ -46,7 +46,7 @@ import { createBeforeQuitHandler } from "./app-shutdown.js";
 import { wireExpressionEvaluatorIpc } from "./expressions/expression-evaluator.js";
 import { defaultPluginsDirPath } from "./plugins/plugin-paths.js";
 import { defaultPluginsLockfilePath, PluginInventoryService } from "./plugins/plugin-inventory-service.js";
-import { backendJavaFeatureVersion, MarketplaceService } from "./plugins/marketplace-service.js";
+import { backendJavaFeatureVersion, installZipByHand, MarketplaceService } from "./plugins/marketplace-service.js";
 import bundledPluginsConfig from "../../bundled-plugins.json";
 import { defaultWindowStatePath, type WindowStateSnapshot, WindowStateStore } from "./window/window-state-store.js";
 import { JdbcDriverArtifactService } from "./jdbc-drivers/jdbc-driver-artifact-service.js";
@@ -526,9 +526,6 @@ app.whenReady().then(async () => {
   ipcMain.handle("plugins:set-enabled", async (_event, params: { pluginId: string; enabled: boolean }) => {
     return pluginInventoryService!.setEnabled(params.pluginId, params.enabled);
   });
-  ipcMain.handle("plugins:install-from-zip", async (_event, params: { zipFilePath: string }) => {
-    return pluginInventoryService!.installFromZip(params.zipFilePath);
-  });
   ipcMain.handle("plugins:uninstall", async (_event, params: { pluginId: string }) => {
     return pluginInventoryService!.uninstall(params.pluginId);
   });
@@ -546,6 +543,18 @@ app.whenReady().then(async () => {
     },
     inventory: pluginInventoryService,
     fetch: (url, init) => net.fetch(url, init)
+  });
+  ipcMain.handle("plugins:install-from-zip", async (_event, params: { zipFilePath: string; confirmedSha256?: string }) => {
+    return installZipByHand(
+      {
+        verify: (zipFilePath) => marketplaceService.verifyZip(zipFilePath),
+        install: (zipFilePath, options) => pluginInventoryService!.installFromZip(zipFilePath, options)
+      },
+      {
+        zipFilePath: String(params?.zipFilePath ?? ""),
+        ...(typeof params?.confirmedSha256 === "string" ? { confirmedSha256: params.confirmedSha256 } : {})
+      }
+    );
   });
   ipcMain.handle("marketplace:get-state", async () => marketplaceService.getState());
   ipcMain.handle("marketplace:check", async (_event, params?: { force?: boolean }) => marketplaceService.check({ force: params?.force === true }));

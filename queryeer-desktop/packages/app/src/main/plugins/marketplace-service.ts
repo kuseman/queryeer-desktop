@@ -12,8 +12,18 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parsePluginCategories, type ManagedPluginInstallResult, type ManagedPluginInventory } from "@queryeer/api/plugin/PluginInventory.js";
-import type { MarketplacePlugin, MarketplacePluginVersion, MarketplaceState } from "@queryeer/api/plugin/PluginMarketplace.js";
+import {
+  parsePluginCategories,
+  type ManagedPluginInstallResult,
+  type ManagedPluginInventory,
+  type PluginZipVerification
+} from "@queryeer/api/plugin/PluginInventory.js";
+import type {
+  InstalledPluginVerification,
+  MarketplacePlugin,
+  MarketplacePluginVersion,
+  MarketplaceState
+} from "@queryeer/api/plugin/PluginMarketplace.js";
 import {
   checkCatalogFormat,
   javaFeatureVersion,
@@ -26,7 +36,7 @@ import {
   type PluginCatalog
 } from "./catalog-compatibility.js";
 import { TRUSTED_CATALOG_KEYS, verifyCatalogSignature, type TrustedCatalogKey } from "./catalog-signature.js";
-import { loadZip, readZipManifest } from "./safe-zip.js";
+import { loadZip, readZipFile, readZipManifest } from "./safe-zip.js";
 
 /** The most a download may be: the catalog, its signature, and a ZIP whose catalog entry has no size. */
 export const CATALOG_MAX_BYTES = 16 * 1024 * 1024;
@@ -183,11 +193,13 @@ export class MarketplaceService {
     };
     if (this.verified) {
       const { catalog, keyId, fetchedAt } = this.verified;
+      const inventory = await this.options.inventory.getInventory();
       state.catalog = {
         fetchedAt,
         ...(catalog.generatedAt ? { generatedAt: catalog.generatedAt } : {}),
         keyId,
-        plugins: this.describe(catalog, await this.options.inventory.getInventory())
+        plugins: this.describe(catalog, inventory),
+        installed: verifyInstalled(catalog, inventory)
       };
     }
     return state;
@@ -207,6 +219,34 @@ export class MarketplaceService {
       await this.checking;
     }
     return this.getState();
+  }
+
+  /**
+   * Compares a plugin ZIP installed by hand with the signed catalog, by its plugin.json id and version and its sha256
+   * (queryeer-desktop-plugins specs/catalog-signing.md, "Installing a ZIP by hand"). The catalog is read as `check` reads
+   * it, so the one cached within the hour, or the last verified one when it can't be read. Undefined when the ZIP or its
+   * plugin.json can't be read: installing it says why.
+   */
+  public async verifyZip(zipFilePath: string): Promise<PluginZipVerification | undefined> {
+    let bytes: Buffer;
+    let manifest: { id?: unknown; version?: unknown } | undefined;
+    try {
+      const zip = await readZipFile(zipFilePath);
+      bytes = zip.bytes;
+      const text = await readZipManifest(zip.archive, "plugin.json");
+      manifest = text !== undefined ? (JSON.parse(text) as { id?: unknown; version?: unknown }) : undefined;
+    } catch {
+      return undefined;
+    }
+    if (typeof manifest?.id !== "string" || typeof manifest.version !== "string") {
+      return undefined;
+    }
+    const base = { pluginId: manifest.id, version: manifest.version, sha256: sha256(bytes) };
+    await this.check();
+    if (!this.verified) {
+      return { ...base, outcome: "unverified", reason: `The plugin catalog can't be read${this.error ? `: ${this.error}` : ""}` };
+    }
+    return { ...base, ...compareWithCatalog(this.verified.catalog, base) };
   }
 
   /** Installs the newest version of the plugin this Queryeer can use, or updates the installed one to it. */
@@ -407,6 +447,48 @@ export class MarketplaceService {
 }
 
 /**
+ * Installs a ZIP the user picked, as the signed catalog allows: verified installs; a mismatch never does; unverified
+ * only when `confirmedSha256` is the sha256 it has now: the one the user was shown and confirmed, so a file replaced
+ * while they looked isn't installed in its place. Else the result asks for that. A ZIP that can't be compared (no
+ * readable plugin.json) goes to the install, which says what is wrong with it. The install is told the sha256 that was
+ * checked, so a file changed in between is refused.
+ */
+export async function installZipByHand(
+  deps: {
+    verify: (zipFilePath: string) => Promise<PluginZipVerification | undefined>;
+    install: (zipFilePath: string, options: { expectedSha256?: string }) => Promise<ManagedPluginInstallResult>;
+  },
+  params: { zipFilePath: string; confirmedSha256?: string }
+): Promise<ManagedPluginInstallResult> {
+  let verification: PluginZipVerification | undefined;
+  try {
+    verification = await deps.verify(params.zipFilePath);
+  } catch (error) {
+    verification = undefined;
+    console.warn(`[marketplace] Can't compare ${params.zipFilePath} with the plugin catalog: ${message(error)}`);
+  }
+  if (verification?.outcome === "mismatch") {
+    return { accepted: false, restartRequired: false, verification, reason: verification.reason ?? "The ZIP doesn't match the plugin catalog" };
+  }
+  if (verification?.outcome === "unverified") {
+    const confirmed = params.confirmedSha256?.toLowerCase();
+    if (confirmed === undefined) {
+      return { accepted: false, restartRequired: false, verification, confirmationRequired: true, reason: verification.reason ?? "The ZIP isn't in the plugin catalog" };
+    }
+    if (confirmed !== verification.sha256) {
+      return {
+        accepted: false,
+        restartRequired: false,
+        verification,
+        reason: `'${params.zipFilePath}' changed after you confirmed it; install it again to check the new file`
+      };
+    }
+  }
+  const result = await deps.install(params.zipFilePath, verification ? { expectedSha256: verification.sha256 } : {});
+  return verification ? { ...result, verification } : result;
+}
+
+/**
  * The feature version of the Java the backend runs on, found the way the backend transports pick it
  * (backend-transport-prod.ts, backend-transport-dev.ts). Packaged: `QUERYEER_JAVA_BIN`, else the bundled runtime
  * (`QUERYEER_BACKEND_DIR`, `QUERYEER_RESOURCES_DIR`). Development: `QUERYEER_JLINK_HOME`, else `JAVA_HOME` as the best
@@ -438,6 +520,42 @@ export function backendJavaFeatureVersion(isPackaged: boolean, resourcesPath: st
   } catch {
     return undefined;
   }
+}
+
+/**
+ * A plugin's id, version and ZIP sha256 compared with the catalog. Ids are compared as install folders compare them
+ * (trimmed, without case), so a changed copy of a catalog plugin can't pass as another plugin by spelling
+ * its id differently.
+ */
+function compareWithCatalog(catalog: PluginCatalog, zip: { pluginId: string; version: string; sha256: string }): InstalledPluginVerification {
+  const plugin = catalog.plugins.find((candidate) => comparableId(candidate.id) === comparableId(zip.pluginId));
+  if (plugin && plugin.id !== zip.pluginId) {
+    return { outcome: "mismatch", reason: `Its id '${zip.pluginId}' is spelled differently from the plugin catalog's ${plugin.id}` };
+  }
+  const entry = plugin?.versions.find((candidate) => candidate.version === zip.version);
+  if (!entry) {
+    return { outcome: "unverified", reason: plugin ? `Version ${zip.version} of it isn't in the plugin catalog` : "It isn't in the plugin catalog" };
+  }
+  return entry.sha256.toLowerCase() === zip.sha256.toLowerCase()
+    ? { outcome: "verified" }
+    : { outcome: "mismatch", reason: `The plugin catalog has another file as ${zip.pluginId} ${zip.version}: this one was changed` };
+}
+
+/** Each installed plugin with a recorded ZIP sha256, compared with the catalog. */
+function verifyInstalled(catalog: PluginCatalog, inventory: ManagedPluginInventory): Record<string, InstalledPluginVerification> {
+  const result: Record<string, InstalledPluginVerification> = {};
+  for (const plugin of inventory.plugins) {
+    const archiveHash = plugin.integrity?.archiveHash;
+    if (archiveHash) {
+      result[plugin.id] = compareWithCatalog(catalog, { pluginId: plugin.id, version: plugin.version, sha256: archiveHash });
+    }
+  }
+  return result;
+}
+
+/** A plugin id as install folders compare them, on any platform: trimmed, without case. */
+function comparableId(pluginId: string): string {
+  return pluginId.trim().toLowerCase();
 }
 
 /** Installed plugins by id; one waiting to be uninstalled, or whose files are gone, counts as not installed. */
