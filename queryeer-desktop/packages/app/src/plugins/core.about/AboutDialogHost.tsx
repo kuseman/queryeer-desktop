@@ -8,7 +8,9 @@ import {
   getAboutDialogState,
   closeAboutDialog,
   subscribeAboutDialog,
-  getChangelogEntries
+  getChangelogEntries,
+  hasRequestedAboutTab,
+  takeRequestedAboutTab
 } from "./about-service.js";
 import "./about-dialog.css";
 
@@ -116,6 +118,18 @@ export function AboutDialogHost(): JSX.Element | null {
   }, [state.isOpen]);
 
   const plugins = inventory?.plugins ?? [];
+
+  // A tab asked for, e.g. Changelogs from What's New, when About opens or while it is open
+  const tabRequested = state.isOpen && hasRequestedAboutTab();
+  useEffect(() => {
+    if (!tabRequested) {
+      return;
+    }
+    const tab = takeRequestedAboutTab();
+    if (tab) {
+      setActiveTab(tab);
+    }
+  });
 
   useEffect(() => {
     if (activeTab === "changelogs" && !hasChangelogs) {
@@ -326,7 +340,8 @@ function PluginChangelog(props: { entry: PluginChangelogEntry }): JSX.Element {
   );
 }
 
-function MarkdownRenderer(props: { content: string }): JSX.Element {
+/** Markdown from a changelog, sanitized; links open in the browser. */
+export function MarkdownRenderer(props: { content: string }): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

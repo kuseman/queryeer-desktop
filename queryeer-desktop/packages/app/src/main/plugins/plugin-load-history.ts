@@ -95,6 +95,14 @@ function upgradeReport(
   return { appVersion: options.appVersion, ...(previous ? { previousVersion: previous.appVersion } : {}), plugins };
 }
 
+/**
+ * The app version the history was last recorded with, i.e. of the last start that recorded it (since 0.24, packaged
+ * runs). Read before this start records, it is the version before an upgrade.
+ */
+export function recordedAppVersion(historyPath: string): string | undefined {
+  return readHistory(historyPath)?.appVersion;
+}
+
 /** Whether {@link recordPluginLoads} on this start may report: the first start of this version, or of any version. */
 export function isFirstStartOfVersion(historyPath: string, appVersion: string): boolean {
   return readHistory(historyPath)?.appVersion !== appVersion;

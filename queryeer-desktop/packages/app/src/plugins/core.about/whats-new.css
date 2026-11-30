@@ -1,0 +1,90 @@
+/* What's New: the About dialog's frame, with highlights, updated plugins and a footer. */
+
+.about-dialog.whats-new-dialog {
+  width: min(720px, calc(100vw - 48px));
+  height: auto;
+  max-height: min(640px, calc(100vh - 48px));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.whats-new-body {
+  overflow: auto;
+  padding: 14px 18px;
+}
+
+.whats-new-from,
+.whats-new-empty {
+  margin: 0 0 12px;
+  color: var(--text-1);
+}
+
+.whats-new-version + .whats-new-version {
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  padding-top: 10px;
+}
+
+.whats-new-version h3,
+.whats-new-plugins h3,
+.whats-new-attention h3 {
+  margin: 0 0 8px;
+  font-size: var(--ui-font-size-md, 14px);
+}
+
+.whats-new-plugins {
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  padding-top: 10px;
+}
+
+.whats-new-plugins ul,
+.whats-new-attention ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.whats-new-attention {
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+  border-radius: 8px;
+  background: var(--state-warning-soft);
+  margin-bottom: 14px;
+  padding: 10px 12px;
+}
+
+.whats-new-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding: 10px 14px;
+}
+
+.whats-new-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-1);
+}
+
+.whats-new-footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.whats-new-button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-2);
+  color: var(--text-0);
+  cursor: pointer;
+  padding: 5px 12px;
+}
+
+.whats-new-button:hover {
+  border-color: var(--accent);
+}
+
+.whats-new-button.primary {
+  border-color: var(--accent);
+}

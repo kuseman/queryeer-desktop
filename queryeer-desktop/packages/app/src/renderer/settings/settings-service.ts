@@ -30,6 +30,15 @@ export type SettingsServiceOptions = {
 const DEFAULT_DEBOUNCE_MS = 500;
 /** Where one-time tasks (`runOnce`) record that they ran, by task id. Not registered, so not shown in Settings. */
 export const RUN_ONCE_MODULE_ID = "core.settings.runonce";
+/** Where tasks run once per app version (`runOncePerVersion`) keep their record (`PerVersionRecord`), by task id. */
+export const RUN_PER_VERSION_MODULE_ID = "core.settings.runperversion";
+
+export type PerVersionRecord = {
+  /** The app version the task last ran for. */
+  ranFor?: string;
+  /** A run for `version` that hasn't succeeded yet, and the version before it, kept for the next try. */
+  attempt?: { version: string; previousVersion?: string };
+};
 
 export class SettingsService {
   private readonly registry: SettingsContributionRegistry;
@@ -263,6 +272,35 @@ export class SettingsService {
     doc.version = (typeof doc.version === "number" ? doc.version : 1) + 1;
     doc.updatedAt = this.now().toISOString();
     this.schedulePersist(RUN_ONCE_MODULE_ID);
+    await this.flushPending();
+  }
+
+  /**
+   * The per-version task `id`'s record: the app version it last ran for, and the run it is trying, with the version
+   * before it, until that run succeeds.
+   */
+  public perVersionRecord(id: string): PerVersionRecord {
+    const value = this.moduleDocs.get(RUN_PER_VERSION_MODULE_ID)?.values[id] as Partial<PerVersionRecord> | undefined;
+    const record: PerVersionRecord = {};
+    if (typeof value?.ranFor === "string") {
+      record.ranFor = value.ranFor;
+    }
+    if (typeof value?.attempt?.version === "string") {
+      record.attempt = {
+        version: value.attempt.version,
+        ...(typeof value.attempt.previousVersion === "string" ? { previousVersion: value.attempt.previousVersion } : {})
+      };
+    }
+    return record;
+  }
+
+  /** Stores the per-version task `id`'s record, and writes it, with every pending change, before returning. */
+  public async savePerVersionRecord(id: string, record: PerVersionRecord): Promise<void> {
+    const doc = this.ensureModuleDocument(RUN_PER_VERSION_MODULE_ID);
+    doc.values[id] = structuredClone(record);
+    doc.version = (typeof doc.version === "number" ? doc.version : 1) + 1;
+    doc.updatedAt = this.now().toISOString();
+    this.schedulePersist(RUN_PER_VERSION_MODULE_ID);
     await this.flushPending();
   }
 

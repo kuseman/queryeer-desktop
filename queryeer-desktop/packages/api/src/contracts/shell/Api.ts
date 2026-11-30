@@ -5,6 +5,7 @@ import type { WorkspaceSnapshot } from "../workspace/WorkspaceSnapshot.js";
 import type { UserKeybindingsDocument } from "../commands/Keybindings.js";
 import type { ExternalFrontendPluginManifest } from "../plugin/ExternalFrontendPluginManifest.js";
 import type {
+  BundledPluginOutcome,
   ManagedPluginInstallResult,
   ManagedPluginInventory,
   ManagedPluginSetEnabledResult,
@@ -76,6 +77,13 @@ export interface ShellApi {
    * when loads are recorded at all. The window then holds back its per-plugin toasts until the report is known. Since 0.25
    */
   isPluginUpgradeReportPending: () => Promise<boolean>;
+  /**
+   * The app's version, and the version the last recorded start ran (read before this start records it; recorded by
+   * packaged runs since 0.24). Differing, this is the first start after an upgrade. Since 0.26
+   */
+  getStartVersions: () => Promise<{ currentVersion: string; lastRecordedVersion?: string }>;
+  /** What this start did with each plugin the release bundles: installed, upgraded, or why not. Since 0.26 */
+  getBundledPluginOutcomes: () => Promise<BundledPluginOutcome[]>;
   /** What the plugin catalog has, compared with the installed plugins; from the last catalog read. Since 0.26 */
   getMarketplaceState: () => Promise<MarketplaceState>;
   /** Reads the plugin catalog again, unless it was read within the hour; `force` reads it anyway. Since 0.26 */

@@ -22,6 +22,7 @@ import { MessageDialogHost } from "../../plugins/core.dialog/MessageDialogHost";
 import { ValuePreviewHost } from "../../plugins/core.dialog/ValuePreviewHost";
 import { QuickCommandHost } from "../../plugins/core.quickcommand/QuickCommandHost";
 import { AboutDialogHost } from "../../plugins/core.about/AboutDialogHost.js";
+import { WhatsNewDialogHost } from "../../plugins/core.about/WhatsNewDialogHost";
 import { NotificationHost } from "../../plugins/core.notification/NotificationHost";
 import { filterMenuItemsByWhen } from "../../plugins/core.menu/menu-item-filter";
 import { confirmCloseDirtyFile } from "./close-file-guard";
@@ -1055,6 +1056,7 @@ export function ShellApp({
       <ValuePreviewHost />
       <QuickCommandHost filesRegistry={filesRegistry} fileMediator={fileMediator} />
       <AboutDialogHost />
+      <WhatsNewDialogHost />
       <NotificationHost />
     </div>
   );

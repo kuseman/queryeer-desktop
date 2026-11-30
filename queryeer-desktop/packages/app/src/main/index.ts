@@ -18,7 +18,13 @@ import { discoverExternalFrontendPlugins, discoverFrontendPluginFolders } from "
 import { checkFrontendCompatibility } from "./plugins/frontend-compatibility.js";
 import { isReleaseBuild } from "./release-build.js";
 import { type BundledPluginOutcome, resolveBundledPluginsDir } from "./plugins/bundled-plugins.js";
-import { defaultPluginLoadHistoryPath, installedPluginLoads, isFirstStartOfVersion, recordPluginLoads } from "./plugins/plugin-load-history.js";
+import {
+  defaultPluginLoadHistoryPath,
+  installedPluginLoads,
+  isFirstStartOfVersion,
+  recordedAppVersion,
+  recordPluginLoads
+} from "./plugins/plugin-load-history.js";
 import type { ObservedPluginLoad } from "@queryeer/api/plugin/PluginInventory.js";
 import {
   DEV_PLUGINS_ENV,
@@ -278,6 +284,13 @@ app.whenReady().then(async () => {
     mkdir(pluginsDirPath, { recursive: true })
   ].map((operation) => operation.catch(() => undefined)));
 
+  // Before this start records its plugin loads: the version the last recorded start ran
+  const startVersions = {
+    currentVersion: app.getVersion(),
+    lastRecordedVersion: recordedAppVersion(defaultPluginLoadHistoryPath(settingsDirPath))
+  };
+  ipcMain.handle("app:get-start-versions", () => startVersions);
+
   backendGateway.wireIpc();
   dialogService.wireIpc();
   menuService.wireIpc();
@@ -412,7 +425,7 @@ app.whenReady().then(async () => {
       const changelogPath = join(app.getAppPath(), "CHANGELOG.md");
       return await readFile(changelogPath, "utf8");
     } catch {
-      return null;
+      return app.isPackaged ? null : developmentChangelog(app.getAppPath());
     }
   });
   ipcMain.handle("app:fetch-queryeer-releases", async () => {
@@ -565,6 +578,8 @@ app.whenReady().then(async () => {
   // data with the installed app but reports the last release's version, so switching between them would look like
   // upgrades; it records only when trying a bundle (QUERYEER_BUNDLED_PLUGINS_DIR).
   const recordsPluginLoads = () => !isPluginSafeMode() && (app.isPackaged || Boolean(process.env.QUERYEER_BUNDLED_PLUGINS_DIR));
+  // What this start's bundled plugins did: installed, upgraded, or left as they were
+  ipcMain.handle("plugins:get-bundled-outcomes", () => bundledPluginOutcomes);
   ipcMain.handle("plugins:upgrade-report-pending", async () => {
     return recordsPluginLoads() && isFirstStartOfVersion(defaultPluginLoadHistoryPath(settingsDirPath), app.getVersion());
   });
@@ -751,3 +766,26 @@ app.on("window-all-closed", () => {
 app.on("before-quit", (event) => {
   beforeQuitHandler(event);
 });
+
+/**
+ * A development run has no CHANGELOG.md next to the app (the release generates it): one made of the hand-written release
+ * notes (`queryeer-desktop/release-notes/<version>.md`), newest first, which are always current; else the one
+ * `npm run dist:dir` last generated. So About and What's New show something.
+ */
+async function developmentChangelog(appPath: string): Promise<string | null> {
+  return (await releaseNotesChangelog(appPath)) ?? (await readFile(join(appPath, "dist", "generated", "CHANGELOG.md"), "utf8").catch(() => null));
+}
+
+async function releaseNotesChangelog(appPath: string): Promise<string | null> {
+  const notesDir = join(appPath, "..", "..", "release-notes");
+  try {
+    const versions = (await readdir(notesDir))
+      .map((file) => /^(\d+\.\d+\.\d+)\.md$/.exec(file)?.[1])
+      .filter((version): version is string => version !== undefined)
+      .sort((left, right) => right.localeCompare(left, undefined, { numeric: true }));
+    const sections = await Promise.all(versions.map(async (version) => `## v${version}\n\n${(await readFile(join(notesDir, `${version}.md`), "utf8")).trim()}\n`));
+    return sections.length > 0 ? `# Queryeer Changelog\n\n${sections.join("\n")}` : null;
+  } catch {
+    return null;
+  }
+}

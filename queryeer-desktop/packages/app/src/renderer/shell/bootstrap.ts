@@ -33,7 +33,8 @@ import { setKeybindingsRuntimeState } from "../../plugins/core.commands/keybindi
 import { requestMessageDialog } from "../../plugins/core.dialog/message-dialog-service";
 import { getRegisteredQueryExecutableEngines } from "../../plugins/core.queryengine/engine-registration";
 import { hasActiveQueryPlanDialect } from "../../plugins/core.queryengine/query-plan/supported-dialects";
-import { getCoreSettingsService, runPendingCoreSettingsTasks } from "../../plugins/core.settings/service";
+import { getCoreSettingsService, runPendingCoreSettingsTasks, setStartVersions } from "../../plugins/core.settings/service";
+import { deliverUpgradeReport, settleWhatsNewDecision } from "../../plugins/core.about/whats-new-service";
 import {
   getJdbcDriverManagementService,
   JDBC_DRIVERS_SETTING_ID,
@@ -321,6 +322,8 @@ export async function bootstrapShell() {
       recordPluginLoads: (observed) => window.appShell.recordPluginLoads(observed),
       onRecorded: (report) => pluginToastGate.release(report),
       notify: (notification) => getNotificationService()?.notify(notification),
+      // After an upgrade What's New lists the plugins it broke, while it is open
+      showInstead: (report) => deliverUpgradeReport(report),
       openObservability: () => {
         host.executeCommand("core.observability.openPluginProblems").catch(() => undefined);
       }
@@ -330,8 +333,11 @@ export async function bootstrapShell() {
   const settings = getCoreSettingsService();
   settings?.refreshSchemaFromRegistry();
   await settings?.syncRegistryModules();
-  // Settings are loaded: plugins' one-time tasks (e.g. migrations) can run
-  void runPendingCoreSettingsTasks();
+  // Settings are loaded: plugins' one-time tasks (e.g. migrations) can run, and the per-version ones such as What's New
+  setStartVersions(await window.appShell.getStartVersions().catch(() => ({ currentVersion: "" })));
+  void runPendingCoreSettingsTasks().finally(() => settleWhatsNewDecision(false));
+  // What's New decides as its task runs; should the tasks before it take long, the upgrade report doesn't wait for them
+  setTimeout(() => settleWhatsNewDecision(false), 30_000);
   await getJdbcDriverManagementService().initialize({
     contributions: host.getJdbcDrivers(),
     shell: window.appShell,

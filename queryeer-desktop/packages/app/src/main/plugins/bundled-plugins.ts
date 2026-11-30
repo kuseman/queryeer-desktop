@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { BundledPluginOutcome } from "@queryeer/api/plugin/PluginInventory.js";
 import { compareVersions, parseVersion } from "./semver.js";
 
 /** Bundled plugins ship next to the built-in ones: `<resources>/plugins/bundled/`, with this lock and the ZIPs it names. */
@@ -23,17 +24,8 @@ export type BundledPluginsLock = {
   plugins: BundledPluginEntry[];
 };
 
-/** What happened to one bundled plugin at startup. */
-export type BundledPluginOutcome = {
-  id: string;
-  version: string;
-  /** The version installed before, when there was one. */
-  previousVersion?: string;
-  /** `pending`: its files were in use, so it is installed on the next start (tried again then). */
-  result: "installed" | "upgraded" | "unchanged" | "uninstalled-by-user" | "pending" | "failed";
-  /** Why it was left unchanged or failed. */
-  reason?: string;
-};
+/** What happened to one bundled plugin at startup; the renderer reads it too (`getBundledPluginOutcomes`). */
+export type { BundledPluginOutcome };
 
 /** The default folder for a packaged app; `QUERYEER_BUNDLED_PLUGINS_DIR` overrides it, e.g. to try a bundle in a development run. */
 export function resolveBundledPluginsDir(resourcesPath: string | undefined, isPackaged: boolean, env: NodeJS.ProcessEnv = process.env): string | undefined {
