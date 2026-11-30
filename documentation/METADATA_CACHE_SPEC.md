@@ -1,6 +1,6 @@
 # Metadata Cache Service Spec
 
-**Status:** draft, 2026-11-24. Reviewed twice against the code: in full, then concurrency, fingerprint, `apiVersion` and failure accounting. Both reviews' findings are worked in. Target: Queryeer 0.24 (`feature/api-0.24.0`).
+**Status:** draft, 2026-11-24, retargeted 2026-11-30. Reviewed twice against the code: in full, then concurrency, fingerprint, `apiVersion` and failure accounting. Both reviews' findings are worked in. Not started in 0.24 or 0.25. Target: Queryeer 0.26 (`feature/api-0.26.0`), with the MongoDB pilot built against the 0.26 snapshot before 0.26 is released, so the API is proven by a real user while it can still change.
 
 ## Why
 
@@ -27,7 +27,7 @@ Core owns everything else: the schedule, storage, health, the vault, the actions
 
 ### Not goals
 
-- **Moving JDBC onto it in 0.24.** JDBC's store also models references (foreign keys, semantic links) and table lookup by normalised name. Those stay JDBC's. See [Phase 4](#phases).
+- **Moving JDBC onto it in 0.26.** JDBC's store also models references (foreign keys, semantic links) and table lookup by normalised name. Those stay JDBC's. See [Phase 4](#phases).
 - **Caching data.** The cache holds names, kinds and types. Document values, distinct values and message contents never go in it (see [Data rule](#data-rule)).
 - **A query language over the cache, or search across plugins.** Readers get subtrees. Searching them is the plugin's business (see [Decisions](#decisions), 4).
 - **A general event channel from plugin backends to their frontends.** Only this service's change events reach plugin frontends (see [Decisions](#decisions), 1).
@@ -76,7 +76,7 @@ Examples:
 | Elasticsearch | aliases, data streams, indices (hidden ones left out) | `[index]` | mapping fields (path, type) |
 | Kafka | topics with partition counts | none in v1 | |
 
-## Backend API (`backend-api`, since 0.24.0)
+## Backend API (`backend-api`, since 0.26.0)
 
 One cache per plugin. A plugin with metadata of several unrelated sources can model them as subtrees of its root.
 
@@ -84,7 +84,7 @@ One cache per plugin. A plugin with metadata of several unrelated sources can mo
 public interface BackendPluginContext
 {
     /**
-     * This plugin's metadata cache. @since 0.24.0
+     * This plugin's metadata cache. @since 0.26.0
      *
      * The default throws: a context that isn't a plugin's own, e.g. a test's, has none.
      */
@@ -188,20 +188,21 @@ public record MetadataSnapshot(List<MetadataNode> nodes, long revision, Instant 
 - **Explicit crawls go first:** a crawl the user asked for (`crawlIfMissing`, a refresh) is never queued behind background crawls. One of the `maxParallelCrawls` slots is kept for them, so a waiting call ends within `crawlTimeout` and fits in `METADATA_CRAWL_WAIT_MS`.
 - **Size:** when a crawl returns more than `maxNodesPerCrawl` nodes, counted over the whole returned subtree, the store keeps the first nodes in the order returned, breadth first, up to the limit. The level's status gets `truncated: true`, the panel shows "cut off at 20,000 nodes", and the crawl counts as a success. A crawler that can rank (most frequent fields first) should return nodes in that order. A truncated crawl never marks nodes deleted (see [Storage](#storage)).
 
-### Requiring 0.24
+### Requiring 0.26
 
-Compatibility fields such as `frontend.apiVersion` aren't enforced at discovery (DEVELOPMENT-PLUGIN §3), so declaring them doesn't stop a plugin from loading on 0.23. On 0.23:
+What core checks today (since 0.24, `DEVELOPMENT-PLUGIN.md` §2):
 
-- the backend fails as soon as it loads a class that implements `MetadataCrawler`, with `NoClassDefFoundError`, because `com.queryeer.backend.api` loads from the host first;
-- the frontend's `context.metadataCache` is undefined.
+- **`frontend.apiVersion` is enforced** against the app's version, the whole range, in release builds only (a development run or a locally packaged app reports the last release's version, so it only warns). A plugin's frontend outside the range is skipped with the reason.
+- **The backend half isn't checked against Queryeer's version.** It is skipped only for `backend.minJavaVersion`, or for a required dependency's range. The guide asks plugins to declare ranges that agree, so both halves load or neither does, but the MongoDB, Elasticsearch and Kafka plugins have no required built-in dependency to put a range on (payloadbuilder is optional for them).
 
-The documented way to require a Queryeer version is a range on a required built-in dependency (§3.3). The MongoDB, Elasticsearch and Kafka plugins have none: payloadbuilder is optional for them, and an optional range never skips a plugin. Built-in backend plugins are only the query engines (`queryengine.jdbc`, `queryengine.payloadbuilder`, `queryengine.sql.parser`...), and depending on one of those just for its version would be wrong. So:
+So a plugin that uses the cache and declares `frontend.apiVersion: ">=0.26.0 <1.0.0"`, on 0.25:
 
-- **On 0.23,** a plugin that uses the cache loads and fails in `activate` with `NoClassDefFoundError`, shown in its runtime status and in Observability. Its README says "needs Queryeer 0.24", as the plugins already say "needs 0.23". That's accepted for this one release.
-- **From 0.24, core enforces `apiVersion`** at discovery, for `frontend.apiVersion` and a new `backend.apiVersion`. Later requirements then skip cleanly instead of failing in `activate`.
-  - **The backend decides, and the frontend follows.** Today the frontend scans plugin folders on its own and checks no versions. A plugin the backend skips may still load its frontend; `plugin-status-notifications.ts` says so. The two also read different versions: the app's `package.json` says 0.23.0 while the backend is 0.24.0-SNAPSHOT. So the backend checks both fields against its own version, with the development-build relaxation of §3.3, and reports each plugin's verdict in `backend.runtimeStatus`. The frontend doesn't activate a plugin the backend skipped, whichever field failed. The reason shown is "Needs Queryeer <range>, but <version> is running".
-  - **Lower bound first.** The guide (DEVELOPMENT-PLUGIN.md §2) tells authors to declare `^0.<minor>.0`, which for 0.x excludes the next minor. Enforcing that would skip every such plugin on each release. So the guide changes to `>=0.<minor>.0 <1.0.0`, as this repo's plugins already declare. 0.24 enforces only the lower bound, and a failed upper bound is a warning. Full enforcement comes no earlier than one release after the guide changes.
-  - **The manifest schema** gets `backend.apiVersion`: `plugin.json.schema.v1.json`'s `backend` object has `additionalProperties: false`. 0.23 tolerates the field, because its manifest mapper ignores unknown keys.
+- its frontend is skipped, with "Needs Queryeer >=0.26.0 <1.0.0";
+- its backend loads and fails as soon as it loads a class that implements `MetadataCrawler`, with `NoClassDefFoundError`, because `com.queryeer.backend.api` loads from the host first. That shows in its runtime status and in Observability.
+
+**0.26 adds `backend.apiVersion`**, checked by the backend as `frontend.apiVersion` is by the app: the same npm-style ranges (`semver`, ported from the backend's `SemVer`), enforced in release builds, the backend skipping the plugin's backend with the same reason. The manifest schema gets the field: `plugin.json.schema.v1.json`'s `backend` object has `additionalProperties: false`, and 0.25's manifest mapper ignores unknown keys, so declaring it is harmless there. From 0.26 on, later requirements skip cleanly. On 0.25 the failure above is accepted, once: the plugins' READMEs say "needs Queryeer 0.26".
+
+**The guide's range advice is wrong today:** `DEVELOPMENT-PLUGIN.md` §2 still tells authors to declare `^0.<minor>.0`, which for 0.x excludes the next minor. Since the whole range is enforced, a plugin following that advice is skipped on every minor release. The guide changes to `>=0.<minor>.0 <1.0.0` in 0.26, as this repository's plugins already declare, and its snippets with it.
 
 A plugin that also wants to run on older versions without the cache must:
 
@@ -219,7 +220,7 @@ A plugin that also wants to run on older versions without the cache must:
 | `metadata.usage` | `{ connectionId, path }` | `null` |
 | `metadata.status` | `{ connectionId? }` | `MetadataLevelStatus[]` |
 
-- **Reserved prefix:** the `metadata.` prefix is reserved from 0.24. `PluginActionRegistry.register` rejects it with `IllegalArgumentException`, and the 0.24 Javadoc says so. Core registers these actions through its own internal path, not that method.
+- **Reserved prefix:** the `metadata.` prefix is reserved from 0.26. `PluginActionRegistry.register` rejects it with `IllegalArgumentException`, and the 0.26 Javadoc says so. Core registers these actions through its own internal path, not that method.
 - **Waiting for a crawl:** `invoke` gives up after 10 s by default, which is shorter than a crawl may take. A call that crawls (`crawlIfMissing`, or `refresh` with `wait`) passes `{ timeoutMs: METADATA_CRAWL_WAIT_MS }`. That constant is exported by `@queryeer/api` and equals the default `crawlTimeout` plus 15 s. Alternatively a view calls without waiting and updates from `onChanged`.
 - **A locked vault:** the crawling calls ask the user to unlock it (see [Vault and health](#vault-and-health)).
 
@@ -231,7 +232,7 @@ A plugin that also wants to run on older versions without the cache must:
 
 `state` is one of `fresh`, `due`, `crawling`, `failed`, `vaultLocked`, `unhealthy` or `paused`. Pausing applies to the whole connection, so every level of a paused connection reports `paused`.
 
-**Change events.** The frontend context gets `context.metadataCache.onChanged(listener): Disposable` (since 0.24.0). It receives the `metadataCache.changed` notifications (see [The Metadata panel](#the-metadata-panel)) for the plugin's own cache only, without `pluginId`. So an explorer or a completion list updates when a background crawl finishes, without polling. It calls the listener with `{ connectionId, path, revision, status }`.
+**Change events.** The frontend context gets `context.metadataCache.onChanged(listener): Disposable` (since 0.26.0). It receives the `metadataCache.changed` notifications (see [The Metadata panel](#the-metadata-panel)) for the plugin's own cache only, without `pluginId`. So an explorer or a completion list updates when a background crawl finishes, without polling. It calls the listener with `{ connectionId, path, revision, status }`.
 
 `@queryeer/api` gets `plugin/MetadataCache.ts` with:
 
@@ -332,21 +333,17 @@ The four methods and the notification go in the handshake's capability lists (BA
 ## Testing a plugin
 
 - **The crawler** is a plain function from a connection and a path to nodes. Plugins test it directly, against a container where they have one (as the Kafka, MongoDB and Elasticsearch plugins already do), with no cache involved.
-- **Code that reads the cache** takes a `MetadataCache`, an interface of four methods, so a test passes a small fake. Core ships no test fixture in 0.24.
+- **Code that reads the cache** takes a `MetadataCache`, an interface of four methods, so a test passes a small fake. Core ships no test fixture in 0.26.
 - **Frontend code** calls `context.backend.invoke` and `context.metadataCache.onChanged`, both of which a test stubs, as the plugins' tests already stub `invoke`.
 
 ## Phases
 
-1. **Core 0.24:**
+1. **Core 0.26:**
    - **the service:** the API, and the implementation as described in [What comes from JDBC, and what is new](#what-comes-from-jdbc-and-what-is-new). It's mostly new code: the scheduler, timeouts, the single writer and file locks, per-level errors, pause, and the fingerprint. JDBC keeps its own copy until phase 4;
    - **the plugin APIs:** the `@queryeer/api` types, `context.metadataCache.onChanged`, and §7.x in `DEVELOPMENT-PLUGIN.md`;
    - **the Metadata panel:** its `metadataCache.*` methods and the `metadataCache.changed` notification, with the contracts on both sides, the handshake capabilities and `BACKEND_PROTOCOL.md`;
    - **the Plugin Manager's uninstall** deletes the plugin's cache folder;
-   - **`apiVersion` enforcement** at discovery (see [Requiring 0.24](#requiring-024)):
-     - the backend checks both fields, and the frontend follows its verdict;
-     - lower bound only in 0.24;
-     - `backend.apiVersion` in the schema;
-     - the guide changed to `>=0.<minor>.0 <1.0.0`, in `DEVELOPMENT-PLUGIN.md` §2 and §3;
+   - **`backend.apiVersion`** (see [Requiring 0.26](#requiring-026)): checked by the backend like `frontend.apiVersion`, in the manifest schema, and the guide's range advice changed to `>=0.<minor>.0 <1.0.0` in `DEVELOPMENT-PLUGIN.md` §2 and §3;
    - **a test plugin** with a fake crawler;
    - **tests:**
      - the policy, and the tick with a fake clock;
@@ -361,7 +358,7 @@ The four methods and the notification go in the handshake's capability lists (BA
      - a null or throwing fingerprint keeping the cache;
      - a vault-locked crawl wrapped in other exceptions, and those levels becoming due on unlock;
      - root-only health staying unhealthy until the root's next attempt;
-     - `apiVersion`: lower bound skips in both frontend and backend, upper bound warns;
+     - `backend.apiVersion`: a backend outside the range is skipped with the reason, in release builds;
      - truncation without deletion;
      - the format and fingerprint resets, including a crawl of the old generation landing after a reset;
      - clear and compact while crawls run;
@@ -372,7 +369,7 @@ The four methods and the notification go in the handshake's capability lists (BA
      - the removal grace period;
      - inactive and unknown plugins in `metadataCache.list`;
      - closing before the plugin's `deactivate`.
-2. **MongoDB pilot** (the plugin then requires 0.24):
+2. **MongoDB pilot** (the plugin then requires 0.26), built against the 0.26 snapshot before 0.26 is released:
    - **levels:** the root holds databases and collections; level `[db, collection]` holds sampled fields (with `dynamicKeys` collapsing) and indexes;
    - **actions:** MongoDB's actions are query-engine actions (`MongoQueryEngineProvider.invoke`), not `PluginActionRegistry` ones. The explorer, `.mongo` completion and the catalog panel switch from engine `invoke` to `context.backend.invoke("metadata.*")`;
    - **replaced by the cache** and removed: `mongodb.databases`, `mongodb.collections`, `mongodb.indexes` and `mongodb.fields`. The frontend and backend ship in the same plugin ZIP, so no older frontend calls them;
@@ -392,6 +389,6 @@ Settled on 2026-11-24 with the recommended option. Each can be revisited before 
 1. **Change events for plugins: forward the cache's own events, no general channel.** `context.metadataCache.onChanged` receives the `metadataCache.changed` notification the panel already needs, filtered to the plugin, so it costs no extra protocol message. A general `context.backend.on(topic)` channel is a larger protocol design with its own questions (ordering, back-pressure, which plugin may send what), and nothing besides this needs it yet.
 2. **One cache per plugin, no cache id.** Every planned plugin needs exactly one, and an id would run through the actions, methods, storage paths and panel for nothing. If a plugin ever needs two, an overload `register(String id, …)` can be added without breaking anyone: the existing cache becomes the default id.
 3. **Core bounds the crawl, the crawler decides how to sample.** Core owns a time limit and a node limit per crawl (`crawlTimeout`, `maxNodesPerCrawl`). A hung or exploding crawl hurts every crawl slot of the plugin, and the store. How many documents to sample, and how long each query may run, depends on the source, so it stays the crawler's choice. MongoDB keeps its 1,000 documents and 10 s.
-4. **The assistant stays per plugin.** In 0.24 it reads JDBC's snapshot as today. The assistant extension (`ASSISTANT_EXTENSION_SPEC.md`) is frontend-only. So a plugin that wants assistant tools over its cache registers them in its frontend, and they read the cache with `metadata.snapshot`. A search across plugins would need a shared idea of what a "table" is, which this tree deliberately doesn't have.
+4. **The assistant stays per plugin.** In 0.26 it reads JDBC's snapshot as today. The assistant extension (`ASSISTANT_EXTENSION_SPEC.md`) is frontend-only. So a plugin that wants assistant tools over its cache registers them in its frontend, and they read the cache with `metadata.snapshot`. A search across plugins would need a shared idea of what a "table" is, which this tree deliberately doesn't have.
 5. **The name is "metadata cache".** "Schema" fits SQL, but not Kafka topics or MongoDB's collections without a schema. It is used throughout: `MetadataCache` in the API, `metadata.*` actions, `metadataCache.*` protocol methods, and the panel's title "Metadata".
-6. **Enforce `apiVersion` from 0.24 rather than add a dependency for the version.** The alternative was a built-in "host" plugin id that every plugin could put a range on. Enforcing the field plugins already declare is simpler and needs no manifest changes. The cost is one release where a too-new plugin fails in `activate` instead of being skipped. The guide's `^0.<minor>.0` advice changes to `>=0.<minor>.0 <1.0.0`, since enforcing `^` would skip every plugin on each minor release. Upper bounds are only warned about until a release after that change.
+6. **Enforce `apiVersion` rather than add a dependency for the version.** The alternative was a built-in "host" plugin id that every plugin could put a range on. Enforcing the field plugins already declare is simpler and needs no manifest changes. `frontend.apiVersion` has been enforced since 0.24 (the whole range, release builds only); 0.26 adds `backend.apiVersion`. The cost is one release (0.25) where a plugin's backend that uses the cache fails in `activate` instead of being skipped.
