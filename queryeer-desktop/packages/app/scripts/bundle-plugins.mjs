@@ -20,11 +20,14 @@
  * changed since, for the release's review.
  */
 import { createHash } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyCatalogSignature } from "../src/main/plugins/catalog-signature.ts";
-import { compareVersions, parseVersion, satisfies } from "../src/main/plugins/semver.ts";
+import { javaFeatureVersion, newestFirst, versionProblem } from "../src/main/plugins/catalog-compatibility.ts";
+import { compareVersions, parseVersion } from "../src/main/plugins/semver.ts";
+
+export { javaFeatureVersion, versionProblem };
 
 export const BUNDLED_PLUGINS_LOCK_FILE = "bundled-plugins.lock.json";
 
@@ -38,72 +41,6 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 function message(error) {
   return error instanceof Error ? error.message : String(error);
-}
-
-/** The feature version (25) of the Java in `javaHome`, from its `release` file. */
-export function javaFeatureVersion(javaHome) {
-  const releaseFile = join(javaHome, "release");
-  if (!existsSync(releaseFile)) {
-    throw new Error(`No Java runtime in ${javaHome}: ${releaseFile} is missing`);
-  }
-  const match = /^JAVA_VERSION="(\d+)/m.exec(readFileSync(releaseFile, "utf8"));
-  if (!match) {
-    throw new Error(`${releaseFile} has no JAVA_VERSION`);
-  }
-  return Number(match[1]);
-}
-
-/**
- * Why a catalog version can't be bundled, or undefined when it can.
- *
- * @param target `{ appVersion?, javaFeatureVersion }`; without `appVersion` the ranges on Queryeer's version aren't checked
- * @param bundledVersionOf a dependency's version when it is a bundled plugin: its chosen version, or null when none can
- *   be chosen; undefined when it isn't bundled, so it is one of core's plugins, which carry the release version
- */
-export function versionProblem(entry, target, bundledVersionOf = () => undefined) {
-  if (entry.prerelease) {
-    return "a prerelease";
-  }
-  const manifest = entry.manifest ?? {};
-  const inRange = (version, range) => {
-    try {
-      return satisfies(version, range);
-    } catch (error) {
-      throw new Error(`can't check the range '${range}': ${message(error)}`);
-    }
-  };
-  try {
-    const apiVersion = manifest.frontend?.apiVersion;
-    if (target.appVersion && typeof apiVersion === "string" && apiVersion.trim() !== "" && !inRange(target.appVersion, apiVersion)) {
-      return `needs Queryeer ${apiVersion}, but this release is ${target.appVersion}`;
-    }
-    const minJavaVersion = manifest.backend?.minJavaVersion;
-    if (typeof minJavaVersion === "string" && minJavaVersion.trim() !== "") {
-      if (!/^\d+$/.test(minJavaVersion.trim())) {
-        return `backend.minJavaVersion must be a Java version such as "25", not "${minJavaVersion}"`;
-      }
-      if (Number(minJavaVersion) > target.javaFeatureVersion) {
-        return `needs Java ${minJavaVersion.trim()}, but the release ships Java ${target.javaFeatureVersion}`;
-      }
-    }
-    for (const dependency of Array.isArray(manifest.dependencies) ? manifest.dependencies : []) {
-      // An optional dependency out of range is left out at runtime; the plugin still loads
-      if (typeof dependency !== "object" || dependency === null || dependency.optional === true || typeof dependency.version !== "string") {
-        continue;
-      }
-      const bundledVersion = bundledVersionOf(dependency.id);
-      if (bundledVersion === null) {
-        return `needs ${dependency.id}, which can't be bundled`;
-      }
-      const version = bundledVersion ?? target.appVersion;
-      if (version && !inRange(version, dependency.version)) {
-        return `needs ${dependency.id} ${dependency.version}, but the release has ${version}`;
-      }
-    }
-  } catch (error) {
-    return message(error);
-  }
-  return undefined;
 }
 
 /**
@@ -149,13 +86,7 @@ export function selectBundledVersions(catalog, ids, target, leaveOut) {
       problems.push(`${id}: not in the plugin catalog`);
     } else {
       const rejected = [];
-      const versions = [...(Array.isArray(plugin.versions) ? plugin.versions : [])].sort((left, right) => {
-        try {
-          return compareVersions(parseVersion(right.version), parseVersion(left.version));
-        } catch {
-          return 0;
-        }
-      });
+      const versions = newestFirst(Array.isArray(plugin.versions) ? plugin.versions : []);
       for (const entry of versions) {
         const problem = versionProblem(entry, target, bundledVersionOf(id));
         if (problem === undefined) {

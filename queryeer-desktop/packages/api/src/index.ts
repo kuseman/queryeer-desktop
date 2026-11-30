@@ -28,6 +28,7 @@ export * from "./contracts/plugin/PluginBackend.js";
 export * from "./contracts/plugin/PluginManifest.js";
 export * from "./contracts/plugin/PluginManifestFile.js";
 export * from "./contracts/plugin/PluginInventory.js";
+export * from "./contracts/plugin/PluginMarketplace.js";
 export * from "./contracts/plugin/PluginModule.js";
 export * from "./contracts/queryengine/JdbcDialectExtension.js";
 export * from "./contracts/queryengine/JdbcDriverExtension.js";

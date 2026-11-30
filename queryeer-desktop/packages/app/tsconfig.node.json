@@ -1,6 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "noEmit": true,
+    // src/main files the release scripts run directly under Node import each other with their .ts extension
+    "allowImportingTsExtensions": true,
     "types": [
       "node",
       "electron",

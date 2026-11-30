@@ -12,6 +12,7 @@ import type {
   ObservedPluginLoad,
   PluginUpgradeReport
 } from "../plugin/PluginInventory.js";
+import type { MarketplaceState } from "../plugin/PluginMarketplace.js";
 import type { FileWatcherEvent } from "../files/FileWatcher.js";
 import type {
   SettingsIndexDocument,
@@ -69,6 +70,15 @@ export interface ShellApi {
    * when loads are recorded at all. The window then holds back its per-plugin toasts until the report is known. Since 0.25
    */
   isPluginUpgradeReportPending: () => Promise<boolean>;
+  /** What the plugin catalog has, compared with the installed plugins; from the last catalog read. Since 0.26 */
+  getMarketplaceState: () => Promise<MarketplaceState>;
+  /** Reads the plugin catalog again, unless it was read within the hour; `force` reads it anyway. Since 0.26 */
+  checkMarketplace: (params?: { force?: boolean }) => Promise<MarketplaceState>;
+  /**
+   * Installs a plugin from the catalog, or updates the installed one: the newest version this Queryeer can use, checked
+   * against the catalog's sha256. Applied on restart, like a ZIP installed by hand. Since 0.26
+   */
+  installFromMarketplace: (params: { pluginId: string }) => Promise<ManagedPluginInstallResult>;
   listJdbcDrivers: (contributions: RegisteredJdbcManagedDriverContribution[]) => Promise<JdbcDriverStatus[]>;
   checkJdbcDrivers: (contributions: RegisteredJdbcManagedDriverContribution[]) => Promise<JdbcDriverStatus[]>;
   /** Records that the user approved core installing this plugin driver. Install and update refuse an unapproved one. */

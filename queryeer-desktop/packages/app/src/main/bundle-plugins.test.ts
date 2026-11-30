@@ -43,11 +43,11 @@ describe("versionProblem", () => {
   it("checks the Queryeer range, the Java version and required dependency ranges", () => {
     expect(versionProblem(version("1.0.0"), target)).toBeUndefined();
     expect(versionProblem(version("1.0.0", {}, true), target)).toBe("a prerelease");
-    expect(versionProblem(version("1.0.0", { frontend: { apiVersion: ">=0.25.0" } }), target)).toBe("needs Queryeer >=0.25.0, but this release is 0.24.0");
-    expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "26" } }), target)).toBe("needs Java 26, but the release ships Java 25");
+    expect(versionProblem(version("1.0.0", { frontend: { apiVersion: ">=0.25.0" } }), target)).toBe("needs Queryeer >=0.25.0, not 0.24.0");
+    expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "26" } }), target)).toBe("needs Java 26, not 25");
     expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "java25" } }), target)).toContain("must be a Java version");
     expect(versionProblem(version("1.0.0", { dependencies: [{ id: "queryengine.jdbc", version: ">=0.25.0" }] }), target)).toBe(
-      "needs queryengine.jdbc >=0.25.0, but the release has 0.24.0"
+      "needs queryengine.jdbc >=0.25.0, not 0.24.0"
     );
     expect(versionProblem(version("1.0.0", { frontend: { apiVersion: "not a range" } }), target)).toContain("can't check the range 'not a range'");
   });
@@ -55,14 +55,14 @@ describe("versionProblem", () => {
   it("leaves optional dependencies and plain ids alone, and uses a bundled dependency's version", () => {
     const manifest = { dependencies: ["queryengine.sql.parser", { id: "queryengine.payloadbuilder", version: ">=0.30.0", optional: true }, { id: "com.example.base", version: "^2.0.0" }] };
     expect(versionProblem(version("1.0.0", manifest), target, (id) => (id === "com.example.base" ? "2.1.0" : undefined))).toBeUndefined();
-    expect(versionProblem(version("1.0.0", manifest), target, (id) => (id === "com.example.base" ? "1.0.0" : undefined))).toBe("needs com.example.base ^2.0.0, but the release has 1.0.0");
-    expect(versionProblem(version("1.0.0", manifest), target, (id) => (id === "com.example.base" ? null : undefined))).toBe("needs com.example.base, which can't be bundled");
+    expect(versionProblem(version("1.0.0", manifest), target, (id) => (id === "com.example.base" ? "1.0.0" : undefined))).toBe("needs com.example.base ^2.0.0, not 1.0.0");
+    expect(versionProblem(version("1.0.0", manifest), target, (id) => (id === "com.example.base" ? null : undefined))).toBe("needs com.example.base, which isn't available");
   });
 
   it("checks only the Java version when no release version is given", () => {
     const local = { javaFeatureVersion: 25 };
     expect(versionProblem(version("1.0.0", { frontend: { apiVersion: ">=9.0.0" }, dependencies: [{ id: "queryengine.jdbc", version: ">=9.0.0" }] }), local)).toBeUndefined();
-    expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "26" } }), local)).toBe("needs Java 26, but the release ships Java 25");
+    expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "26" } }), local)).toBe("needs Java 26, not 25");
   });
 });
 
@@ -78,7 +78,7 @@ describe("selectBundledVersions", () => {
     );
 
     expect(selected.map((choice) => `${choice.id}@${choice.version}`)).toEqual(["com.example.a@1.9.0", "com.example.b@0.1.0"]);
-    expect(selected[0].passedOver).toEqual([{ version: "2.0.0", prerelease: false, reason: "needs Queryeer >=0.25.0, but this release is 0.24.0" }]);
+    expect(selected[0].passedOver).toEqual([{ version: "2.0.0", prerelease: false, reason: "needs Queryeer >=0.25.0, not 0.24.0" }]);
   });
 
   it("sorts versions itself rather than trusting the catalog's order", () => {
@@ -107,7 +107,7 @@ describe("selectBundledVersions", () => {
         target
       )
     ).toThrow(
-      "Can't bundle the plugins:\n  com.example.a: no version can be bundled (1.0.0 is not compatible: needs Java 26, but the release ships Java 25; 0.9.0-rc.1 is a prerelease)\n  com.example.missing: not in the plugin catalog"
+      "Can't bundle the plugins:\n  com.example.a: no version can be bundled (1.0.0 is not compatible: needs Java 26, not 25; 0.9.0-rc.1 is a prerelease)\n  com.example.missing: not in the plugin catalog"
     );
     expect(() => selectBundledVersions({ schemaVersion: 2, plugins: [] }, [], target)).toThrow("The plugin catalog's schemaVersion is 2; this release reads 1");
   });
@@ -127,7 +127,7 @@ describe("selectBundledVersions", () => {
     expect(selected.map((choice) => choice.id)).toEqual(["com.example.a"]);
     expect(problems).toEqual([
       "com.example.missing: not in the plugin catalog",
-      "com.example.needs-missing: no version can be bundled (1.0.0 is not compatible: needs com.example.missing, which can't be bundled)"
+      "com.example.needs-missing: no version can be bundled (1.0.0 is not compatible: needs com.example.missing, which isn't available)"
     ]);
   });
 
@@ -142,7 +142,7 @@ describe("selectBundledVersions", () => {
         target
       )
     ).toThrow(
-      "Can't bundle the plugins:\n  com.example.a: no version can be bundled (1.0.0 is not compatible: needs com.example.b, which can't be bundled)\n  com.example.b: no version can be bundled (1.0.0 is not compatible: needs com.example.a, which can't be bundled)"
+      "Can't bundle the plugins:\n  com.example.a: no version can be bundled (1.0.0 is not compatible: needs com.example.b, which isn't available)\n  com.example.b: no version can be bundled (1.0.0 is not compatible: needs com.example.a, which isn't available)"
     );
   });
 

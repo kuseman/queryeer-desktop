@@ -1,4 +1,4 @@
-import { app, BrowserWindow, webContents, nativeImage, shell, screen, type Rectangle } from "electron";
+import { app, BrowserWindow, webContents, nativeImage, net, shell, screen, type Rectangle } from "electron";
 import { join } from "node:path";
 import { readFile, writeFile, readdir, stat, mkdir } from "node:fs/promises";
 import { memoryUsage, versions } from "node:process";
@@ -46,6 +46,8 @@ import { createBeforeQuitHandler } from "./app-shutdown.js";
 import { wireExpressionEvaluatorIpc } from "./expressions/expression-evaluator.js";
 import { defaultPluginsDirPath } from "./plugins/plugin-paths.js";
 import { defaultPluginsLockfilePath, PluginInventoryService } from "./plugins/plugin-inventory-service.js";
+import { backendJavaFeatureVersion, MarketplaceService } from "./plugins/marketplace-service.js";
+import bundledPluginsConfig from "../../bundled-plugins.json";
 import { defaultWindowStatePath, type WindowStateSnapshot, WindowStateStore } from "./window/window-state-store.js";
 import { JdbcDriverArtifactService } from "./jdbc-drivers/jdbc-driver-artifact-service.js";
 
@@ -529,6 +531,26 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle("plugins:uninstall", async (_event, params: { pluginId: string }) => {
     return pluginInventoryService!.uninstall(params.pluginId);
+  });
+  // The plugin catalog the release bundles from; QUERYEER_PLUGIN_CATALOG_URL reads another, e.g. a local test catalog
+  let backendJava: { version: number | undefined } | undefined;
+  const marketplaceService = new MarketplaceService({
+    catalogUrl: process.env.QUERYEER_PLUGIN_CATALOG_URL?.trim() || bundledPluginsConfig.catalogUrl,
+    cacheDir: join(app.getPath("userData"), "plugin-catalog"),
+    appVersion: app.getVersion(),
+    javaFeatureVersion: () => {
+      backendJava ??= {
+        version: backendJavaFeatureVersion(app.isPackaged, (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath)
+      };
+      return backendJava.version;
+    },
+    inventory: pluginInventoryService,
+    fetch: (url, init) => net.fetch(url, init)
+  });
+  ipcMain.handle("marketplace:get-state", async () => marketplaceService.getState());
+  ipcMain.handle("marketplace:check", async (_event, params?: { force?: boolean }) => marketplaceService.check({ force: params?.force === true }));
+  ipcMain.handle("marketplace:install", async (_event, params: { pluginId: string }) => {
+    return marketplaceService.install(String(params?.pluginId ?? ""));
   });
   // Nothing installed loads in safe mode, so it would look like everything broke. A development run shares the app
   // data with the installed app but reports the last release's version, so switching between them would look like

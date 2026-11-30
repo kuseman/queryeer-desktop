@@ -1,0 +1,465 @@
+/**
+ * The plugin catalog in the app (#239): reads the signed catalog, compares it with the installed plugins, and installs
+ * or updates a plugin from it. The renderer decides when to check (`core.marketplace`); this only fetches when asked,
+ * and not more often than `minCheckIntervalMs` unless forced.
+ *
+ * Trust: the catalog is used only when `list.json.sig` verifies with a key Queryeer ships (catalog-signature.ts), and
+ * each ZIP only when it matches the catalog's sha256 and size. The last verified catalog is cached, verified again when
+ * read, and never replaced by an older one (`generatedAt`, part of the signed bytes), so an old catalog served again
+ * can't hide updates.
+ */
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parsePluginCategories, type ManagedPluginInstallResult, type ManagedPluginInventory } from "@queryeer/api/plugin/PluginInventory.js";
+import type { MarketplacePlugin, MarketplacePluginVersion, MarketplaceState } from "@queryeer/api/plugin/PluginMarketplace.js";
+import {
+  checkCatalogFormat,
+  javaFeatureVersion,
+  isNewerVersion,
+  newestCompatibleVersion,
+  newestFirst,
+  type CatalogPlugin,
+  type CatalogTarget,
+  type CatalogVersion,
+  type PluginCatalog
+} from "./catalog-compatibility.js";
+import { TRUSTED_CATALOG_KEYS, verifyCatalogSignature, type TrustedCatalogKey } from "./catalog-signature.js";
+import { loadZip, readZipManifest } from "./safe-zip.js";
+
+/** The most a download may be: the catalog, its signature, and a ZIP whose catalog entry has no size. */
+export const CATALOG_MAX_BYTES = 16 * 1024 * 1024;
+export const SIGNATURE_MAX_BYTES = 4 * 1024;
+export const ZIP_MAX_BYTES = 512 * 1024 * 1024;
+const CATALOG_TIMEOUT_MS = 60_000;
+const ZIP_TIMEOUT_MS = 5 * 60_000;
+const DEFAULT_MIN_CHECK_INTERVAL_MS = 60 * 60_000;
+const ERROR_RETRY_MS = 60_000;
+
+const CATALOG_FILE = "list.json";
+const SIGNATURE_FILE = "list.json.sig";
+const META_FILE = "meta.json";
+const DOWNLOADS_DIR = "downloads";
+
+export type MarketplaceFetch = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
+
+export type MarketplaceServiceOptions = {
+  /** An https URL; a file: URL or a path reads a local catalog, e.g. a test catalog in a development run. */
+  catalogUrl: string;
+  /** Where the last verified catalog and downloads go. */
+  cacheDir: string;
+  appVersion: string;
+  /** The backend's Java feature version; undefined when unknown, then `backend.minJavaVersion` isn't checked. */
+  javaFeatureVersion: () => number | undefined;
+  inventory: {
+    getInventory: () => Promise<ManagedPluginInventory>;
+    installFromZip: (zipFilePath: string, options: { sourceUrl?: string }) => Promise<ManagedPluginInstallResult>;
+  };
+  /** Electron's `net.fetch` in the app, so the system proxy and certificates apply. */
+  fetch?: MarketplaceFetch;
+  trustedKeys?: readonly TrustedCatalogKey[];
+  now?: () => Date;
+  /** A check this soon after a successful one is answered from the cache, unless forced. */
+  minCheckIntervalMs?: number;
+};
+
+type VerifiedCatalog = { catalog: PluginCatalog; keyId: string; fetchedAt: string };
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function sha256(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+/** Where the catalog's signature is: list.json.sig next to it. */
+export function signatureUrl(catalogUrl: string): string {
+  if (/^(https?|file):/i.test(catalogUrl)) {
+    const url = new URL(catalogUrl);
+    url.pathname += ".sig";
+    return url.href;
+  }
+  return `${catalogUrl}.sig`;
+}
+
+/**
+ * The bytes at an https URL, a file: URL or a path, at most `maxBytes`. http is refused, and so is a redirect away from
+ * https. Not retried: a failed check keeps the cached catalog, and the next check tries again.
+ */
+async function readBytes(fetchFn: MarketplaceFetch, source: string, maxBytes: number, timeoutMs: number): Promise<Buffer> {
+  const tooLarge = `it is larger than ${maxBytes} bytes`;
+  if (/^http:\/\//i.test(source)) {
+    throw new Error(`Can't download ${source}: only https URLs are read`);
+  }
+  if (!/^https:\/\//i.test(source)) {
+    const path = /^file:/i.test(source) ? fileURLToPath(source) : source;
+    if (statSync(path).size > maxBytes) {
+      throw new Error(`Can't read ${source}: ${tooLarge}`);
+    }
+    return readFileSync(path);
+  }
+  let response: Response;
+  try {
+    response = await fetchFn(source, { signal: AbortSignal.timeout(timeoutMs) });
+  } catch (error) {
+    throw new Error(`Can't download ${source}: ${message(error)}`);
+  }
+  const fail = async (reason: string): Promise<never> => {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error(`Can't download ${source}: ${reason}`);
+  };
+  if (response.url && !response.url.startsWith("https:")) {
+    return fail(`it redirects to ${response.url}, which isn't https`);
+  }
+  if (!response.ok) {
+    return fail(`${response.status} ${response.statusText}`.trim());
+  }
+  if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
+    return fail(tooLarge);
+  }
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    const reader = response.body?.getReader();
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      length += value.length;
+      if (length > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error(tooLarge);
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    throw new Error(`Can't download ${source}: ${message(error)}`);
+  }
+  return Buffer.concat(chunks);
+}
+
+function publishedAt(catalog: PluginCatalog): number | undefined {
+  const time = catalog.generatedAt ? Date.parse(catalog.generatedAt) : Number.NaN;
+  return Number.isNaN(time) ? undefined : time;
+}
+
+function versionInfo(entry: CatalogVersion): MarketplacePluginVersion {
+  return {
+    version: entry.version,
+    ...(entry.publishedAt ? { publishedAt: entry.publishedAt } : {}),
+    ...(typeof entry.size === "number" ? { size: entry.size } : {}),
+    ...(entry.releaseNotesUrl ? { releaseNotesUrl: entry.releaseNotesUrl } : {})
+  };
+}
+
+export class MarketplaceService {
+  private readonly fetchFn: MarketplaceFetch;
+  private readonly trustedKeys: readonly TrustedCatalogKey[];
+  private readonly now: () => Date;
+  private readonly minCheckIntervalMs: number;
+  private verified: VerifiedCatalog | undefined;
+  private cacheLoaded = false;
+  private error: string | undefined;
+  private checkedAt: string | undefined;
+  private checking: Promise<void> | undefined;
+  private installing: Promise<unknown> = Promise.resolve();
+
+  public constructor(private readonly options: MarketplaceServiceOptions) {
+    this.fetchFn = options.fetch ?? ((url, init) => fetch(url, init));
+    this.trustedKeys = options.trustedKeys ?? TRUSTED_CATALOG_KEYS;
+    this.now = options.now ?? (() => new Date());
+    this.minCheckIntervalMs = options.minCheckIntervalMs ?? DEFAULT_MIN_CHECK_INTERVAL_MS;
+  }
+
+  public async getState(): Promise<MarketplaceState> {
+    this.loadCache();
+    const state: MarketplaceState = {
+      catalogUrl: this.options.catalogUrl,
+      ...(this.error ? { error: this.error } : {}),
+      ...(this.checkedAt ? { checkedAt: this.checkedAt } : {})
+    };
+    if (this.verified) {
+      const { catalog, keyId, fetchedAt } = this.verified;
+      state.catalog = {
+        fetchedAt,
+        ...(catalog.generatedAt ? { generatedAt: catalog.generatedAt } : {}),
+        keyId,
+        plugins: this.describe(catalog, await this.options.inventory.getInventory())
+      };
+    }
+    return state;
+  }
+
+  /** Reads the catalog again, unless the last successful read is recent and `force` isn't set. */
+  public async check(options: { force?: boolean } = {}): Promise<MarketplaceState> {
+    this.loadCache();
+    const now = this.now().getTime();
+    const recent = this.verified && now - Date.parse(this.verified.fetchedAt) < this.minCheckIntervalMs;
+    // After a failed check, tried again on the next one, but not more than once a minute
+    const retry = this.error !== undefined && (!this.checkedAt || now - Date.parse(this.checkedAt) >= ERROR_RETRY_MS);
+    if (options.force || !recent || retry) {
+      this.checking ??= this.read().finally(() => {
+        this.checking = undefined;
+      });
+      await this.checking;
+    }
+    return this.getState();
+  }
+
+  /** Installs the newest version of the plugin this Queryeer can use, or updates the installed one to it. */
+  public install(pluginId: string): Promise<ManagedPluginInstallResult> {
+    const run = this.installing.then(() => this.installNow(pluginId));
+    this.installing = run.catch(() => undefined);
+    return run;
+  }
+
+  private async installNow(pluginId: string): Promise<ManagedPluginInstallResult> {
+    const refused = (reason: string): ManagedPluginInstallResult => ({ accepted: false, restartRequired: false, reason });
+    if (!this.verified) {
+      await this.check();
+    }
+    if (!this.verified) {
+      return refused(`The plugin catalog can't be read${this.error ? `: ${this.error}` : ""}`);
+    }
+    const plugin = this.verified.catalog.plugins.find((candidate) => candidate.id === pluginId);
+    if (!plugin) {
+      return refused(`${pluginId} isn't in the plugin catalog`);
+    }
+    const inventory = await this.options.inventory.getInventory();
+    const { newest, passedOver } = newestCompatibleVersion(plugin, this.target(), this.dependencyVersionOf(this.verified.catalog, inventory));
+    if (!newest) {
+      return refused(`No version of ${pluginId} can be used${passedOver[0] ? `: ${passedOver[0].version} ${passedOver[0].reason}` : ""}`);
+    }
+    const installed = installedVersions(inventory).get(pluginId);
+    if (installed && !isNewerVersion(newest.version, installed)) {
+      return refused(`${pluginId} ${installed} is installed, and the catalog has nothing newer this Queryeer can use`);
+    }
+
+    const downloadsDir = join(this.options.cacheDir, DOWNLOADS_DIR);
+    const zipPath = join(downloadsDir, `${pluginId}-${newest.version}-${Date.now()}.zip`);
+    try {
+      const bytes = await readBytes(this.fetchFn, newest.url, typeof newest.size === "number" ? newest.size : ZIP_MAX_BYTES, ZIP_TIMEOUT_MS);
+      const actual = sha256(bytes);
+      if (actual !== newest.sha256?.toLowerCase()) {
+        return refused(`The download of ${pluginId} ${newest.version} doesn't match the catalog's sha256`);
+      }
+      if (typeof newest.size === "number" && bytes.length !== newest.size) {
+        return refused(`The download of ${pluginId} ${newest.version} is ${bytes.length} bytes, the catalog says ${newest.size}`);
+      }
+      // The sha256 ties the ZIP to the catalog entry; this ties it to the plugin asked for, so a wrong entry never
+      // replaces another plugin
+      const manifestText = await readZipManifest(await loadZip(bytes), "plugin.json");
+      const manifest = manifestText !== undefined ? (JSON.parse(manifestText) as { id?: unknown; version?: unknown }) : undefined;
+      if (manifest?.id !== pluginId || manifest.version !== newest.version) {
+        return refused(`The download of ${pluginId} ${newest.version} holds ${manifest ? `${String(manifest.id)} ${String(manifest.version)}` : "no plugin.json"}`);
+      }
+      // Something else may have installed it during the download
+      const installedNow = installedVersions(await this.options.inventory.getInventory()).get(pluginId);
+      if (installedNow && !isNewerVersion(newest.version, installedNow)) {
+        return refused(`${pluginId} ${installedNow} was installed during the download`);
+      }
+      mkdirSync(downloadsDir, { recursive: true });
+      writeFileSync(zipPath, bytes);
+      return await this.options.inventory.installFromZip(zipPath, { sourceUrl: newest.url });
+    } catch (error) {
+      return refused(message(error));
+    } finally {
+      rmSync(zipPath, { force: true });
+    }
+  }
+
+  private target(): CatalogTarget {
+    let javaFeatureVersion: number | undefined;
+    try {
+      javaFeatureVersion = this.options.javaFeatureVersion();
+    } catch {
+      javaFeatureVersion = undefined;
+    }
+    return { appVersion: this.options.appVersion, javaFeatureVersion };
+  }
+
+  /**
+   * A required dependency is checked against the installed version, so an update never needs another update first: that
+   * one is offered, and this one after it. Not installed but in the catalog: unavailable. Otherwise one of core's plugins.
+   */
+  private dependencyVersionOf(catalog: PluginCatalog, inventory: ManagedPluginInventory) {
+    const installed = installedVersions(inventory);
+    const inCatalog = new Set(catalog.plugins.map((plugin) => plugin.id));
+    return (dependencyId: string) => installed.get(dependencyId) ?? (inCatalog.has(dependencyId) ? null : undefined);
+  }
+
+  private describe(catalog: PluginCatalog, inventory: ManagedPluginInventory): MarketplacePlugin[] {
+    const installed = installedVersions(inventory);
+    const target = this.target();
+    const dependencyVersionOf = this.dependencyVersionOf(catalog, inventory);
+    return catalog.plugins
+      .filter((plugin): plugin is CatalogPlugin => typeof plugin?.id === "string" && Array.isArray(plugin.versions))
+      .map((plugin) => {
+        const { newest, passedOver } = newestCompatibleVersion(plugin, target, dependencyVersionOf);
+        const latestManifest = (newest ?? newestFirst(plugin.versions)[0])?.manifest;
+        const installedVersion = installed.get(plugin.id);
+        const described: MarketplacePlugin = {
+          id: plugin.id,
+          name: plugin.name ?? (typeof latestManifest?.name === "string" ? latestManifest.name : plugin.id),
+          categories: parsePluginCategories(latestManifest?.categories)
+        };
+        const description = plugin.description ?? (typeof latestManifest?.description === "string" ? latestManifest.description : undefined);
+        if (description) {
+          described.description = description;
+        }
+        if (plugin.repository) {
+          described.repository = plugin.repository;
+        }
+        if (installedVersion) {
+          described.installedVersion = installedVersion;
+        }
+        if (newest) {
+          described.available = versionInfo(newest);
+          if (installedVersion && isNewerVersion(newest.version, installedVersion)) {
+            described.update = described.available;
+          }
+        }
+        if (passedOver[0]) {
+          described.unavailableReason = `${passedOver[0].version} ${passedOver[0].reason}`;
+        }
+        return described;
+      })
+      .sort((left, right) => left.name.localeCompare(right.name));
+  }
+
+  private async read(): Promise<void> {
+    const { catalogUrl } = this.options;
+    this.checkedAt = this.now().toISOString();
+    try {
+      const bytes = await readBytes(this.fetchFn, catalogUrl, CATALOG_MAX_BYTES, CATALOG_TIMEOUT_MS);
+      let signature: Buffer;
+      try {
+        signature = await readBytes(this.fetchFn, signatureUrl(catalogUrl), SIGNATURE_MAX_BYTES, CATALOG_TIMEOUT_MS);
+      } catch (error) {
+        throw new Error(`The plugin catalog isn't signed: ${message(error)}`);
+      }
+      const { catalog, keyId } = this.verify(bytes, signature);
+      const before = this.verified ? publishedAt(this.verified.catalog) : undefined;
+      if (before !== undefined) {
+        const after = publishedAt(catalog);
+        if (after === undefined || after < before) {
+          throw new Error(
+            `The plugin catalog served is older (published ${catalog.generatedAt ?? "at an unknown time"}) than the one read before (${this.verified!.catalog.generatedAt}); keeping that one`
+          );
+        }
+      }
+      const fetchedAt = this.now().toISOString();
+      this.verified = { catalog, keyId, fetchedAt };
+      this.error = undefined;
+      this.writeCache(bytes, signature, fetchedAt);
+    } catch (error) {
+      this.error = message(error);
+    }
+  }
+
+  private verify(bytes: Buffer, signature: Buffer): { catalog: PluginCatalog; keyId: string } {
+    const keyId = verifyCatalogSignature(bytes, signature.toString("utf8"), this.trustedKeys);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(bytes.toString("utf8"));
+    } catch {
+      throw new Error("The plugin catalog is not JSON");
+    }
+    return { catalog: usableEntries(checkCatalogFormat(parsed)), keyId };
+  }
+
+  /** The cached catalog, once, when it is from the same URL and still verifies; otherwise it is ignored. */
+  private loadCache(): void {
+    if (this.cacheLoaded) {
+      return;
+    }
+    this.cacheLoaded = true;
+    const dir = this.options.cacheDir;
+    try {
+      if (!existsSync(join(dir, META_FILE))) {
+        return;
+      }
+      const meta = JSON.parse(readFileSync(join(dir, META_FILE), "utf8")) as { catalogUrl?: unknown; fetchedAt?: unknown };
+      if (meta.catalogUrl !== this.options.catalogUrl || typeof meta.fetchedAt !== "string") {
+        return;
+      }
+      const { catalog, keyId } = this.verify(readFileSync(join(dir, CATALOG_FILE)), readFileSync(join(dir, SIGNATURE_FILE)));
+      this.verified ??= { catalog, keyId, fetchedAt: meta.fetchedAt };
+    } catch (error) {
+      console.warn(`[marketplace] The cached plugin catalog is not used: ${message(error)}`);
+    }
+  }
+
+  private writeCache(bytes: Buffer, signature: Buffer, fetchedAt: string): void {
+    const dir = this.options.cacheDir;
+    try {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, CATALOG_FILE), bytes);
+      writeFileSync(join(dir, SIGNATURE_FILE), signature);
+      writeFileSync(join(dir, META_FILE), `${JSON.stringify({ catalogUrl: this.options.catalogUrl, fetchedAt }, null, 2)}\n`);
+    } catch (error) {
+      console.warn(`[marketplace] Can't cache the plugin catalog: ${message(error)}`);
+    }
+  }
+}
+
+/**
+ * The feature version of the Java the backend runs on, found the way the backend transports pick it
+ * (backend-transport-prod.ts, backend-transport-dev.ts). Packaged: `QUERYEER_JAVA_BIN`, else the bundled runtime
+ * (`QUERYEER_BACKEND_DIR`, `QUERYEER_RESOURCES_DIR`). Development: `QUERYEER_JLINK_HOME`, else `JAVA_HOME` as the best
+ * guess for the `java` on the PATH. Undefined when it can't be told: a packaged backend that runs a `java` from the PATH,
+ * or a Java without a `release` file.
+ */
+export function backendJavaFeatureVersion(isPackaged: boolean, resourcesPath: string | undefined, env: NodeJS.ProcessEnv = process.env): number | undefined {
+  const value = (name: string) => env[name]?.trim() || undefined;
+  let home: string | undefined;
+  if (isPackaged) {
+    const javaBin = value("QUERYEER_JAVA_BIN");
+    const resourcesDir = value("QUERYEER_RESOURCES_DIR") ?? resourcesPath;
+    const backendDir = value("QUERYEER_BACKEND_DIR") ?? (resourcesDir ? join(resourcesDir, "backend") : undefined);
+    const runtime = backendDir ? join(backendDir, "runtime") : undefined;
+    if (javaBin) {
+      // A bare name such as "java" is found on the PATH, which says nothing about where its home is
+      home = /[\\/]/.test(javaBin) ? dirname(dirname(javaBin)) : undefined;
+    } else if (runtime && existsSync(join(runtime, "bin"))) {
+      home = runtime;
+    }
+  } else {
+    home = value("QUERYEER_JLINK_HOME") ?? value("JAVA_HOME");
+  }
+  if (!home || !existsSync(join(home, "release"))) {
+    return undefined;
+  }
+  try {
+    return javaFeatureVersion(home);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Installed plugins by id; one waiting to be uninstalled, or whose files are gone, counts as not installed. */
+function installedVersions(inventory: ManagedPluginInventory): Map<string, string> {
+  return new Map(inventory.plugins.filter((plugin) => !plugin.uninstallPending && plugin.status !== "missing").map((plugin) => [plugin.id, plugin.version]));
+}
+
+/**
+ * The catalog without entries it can't read: a plugin without an id or versions, a version without its version, url or
+ * sha256. One bad entry leaves out that entry, not the whole catalog.
+ */
+function usableEntries(catalog: PluginCatalog): PluginCatalog {
+  const isText = (value: unknown) => typeof value === "string" && value.length > 0;
+  const plugins = catalog.plugins
+    .filter((plugin) => typeof plugin === "object" && plugin !== null && isText(plugin.id) && Array.isArray(plugin.versions))
+    .map((plugin) => ({
+      ...plugin,
+      versions: plugin.versions.filter(
+        (entry) =>
+          typeof entry === "object" && entry !== null && isText(entry.version) && isText(entry.url) && isText(entry.sha256) &&
+          (entry.manifest === undefined || (typeof entry.manifest === "object" && entry.manifest !== null))
+      )
+    }));
+  return { ...catalog, plugins };
+}

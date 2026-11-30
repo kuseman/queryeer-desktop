@@ -160,7 +160,12 @@ export class PluginInventoryService {
     };
   }
 
-  public async installFromZip(zipFilePath: string): Promise<ManagedPluginInstallResult> {
+  /**
+   * Installs a plugin ZIP, replacing the installed version, now or, when its files are in use, on the next start.
+   * `sourceUrl`: where the ZIP was downloaded from, recorded instead of its local path (the marketplace's temporary file).
+   */
+  public async installFromZip(zipFilePath: string, options: { sourceUrl?: string } = {}): Promise<ManagedPluginInstallResult> {
+    const installSource = options.sourceUrl ?? zipFilePath;
     if (!zipFilePath || extname(zipFilePath).toLowerCase() !== ZIP_EXTENSION) {
       return {
         accepted: false,
@@ -248,7 +253,7 @@ export class PluginInventoryService {
           // Plugin directory is locked (JVM has files open, typically on Windows).
           // Defer the swap to restart following the same pattern as uninstallPending.
           return await this.schedulePendingInstall(
-            pluginId, parsedManifest, stagingDir, zipFilePath, archiveHash
+            pluginId, parsedManifest, stagingDir, installSource, archiveHash
           );
         }
       } else if (existingLockEntry?.source.path && !isSamePath(existingLockEntry.source.path, installDir) && existsSync(existingLockEntry.source.path)) {
@@ -278,7 +283,7 @@ export class PluginInventoryService {
     await this.refresh();
     const lockEntry = this.lockDocument.plugins.find((plugin) => plugin.id === pluginId);
     if (lockEntry) {
-      lockEntry.installSourcePath = zipFilePath;
+      lockEntry.installSourcePath = installSource;
       lockEntry.integrity = {
         algorithm: "sha256",
         archiveHash,
@@ -313,7 +318,7 @@ export class PluginInventoryService {
     pluginId: string,
     manifest: PluginManifestV1,
     stagingDir: string,
-    zipFilePath: string,
+    installSource: string,
     archiveHash: string
   ): Promise<ManagedPluginInstallResult> {
     await this.refresh();
@@ -333,7 +338,7 @@ export class PluginInventoryService {
 
     if (lockEntry) {
       lockEntry.version = pluginVersion;
-      lockEntry.installSourcePath = zipFilePath;
+      lockEntry.installSourcePath = installSource;
       lockEntry.integrity = {
         algorithm: "sha256",
         archiveHash,
@@ -353,7 +358,7 @@ export class PluginInventoryService {
         version: pluginVersion,
         enabled: true,
         source: { type: "folder", path: installDir },
-        installSourcePath: zipFilePath,
+        installSourcePath: installSource,
         integrity: {
           algorithm: "sha256",
           archiveHash,
