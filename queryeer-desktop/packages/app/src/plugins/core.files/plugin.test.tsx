@@ -306,13 +306,48 @@ describe("core.files plugin", () => {
     );
   });
 
-  it("ctrl+n uses first configured mime type when active mime type is not configured", async () => {
+  it("ctrl+n clones the active file when its type is off for New but can be created", async () => {
     const harness = createHarness();
+    settingsServiceMock.getValue.mockImplementation((id: string) =>
+      id === "core.files.mimeTypes"
+        ? [
+            { mimeType: "application/sql", enableForNew: false },
+            { mimeType: "application/plbsql", enableForNew: true }
+          ]
+        : undefined
+    );
     harness.filesById.set("active-file", {
       fileId: "active-file",
       version: 1,
-      uri: "file:///notes.txt",
-      mimeType: "text/plain",
+      uri: "file:///report.sql",
+      mimeType: "application/sql",
+      dirtyVsBackend: false,
+      dirtyVsDisk: false,
+      diskState: "inSync",
+      openedAt: new Date().toISOString()
+    });
+
+    coreFilesPlugin.activate(harness.context);
+    await harness.commands.get("core.files.new")?.();
+
+    expect(harness.createUntitledFile).toHaveBeenCalledWith(
+      expect.objectContaining({ mimeType: "application/sql", extension: "sql", cloneFromFileId: "active-file" })
+    );
+  });
+
+  it("ctrl+n uses first configured mime type when the active file's type can't be created", async () => {
+    const harness = createHarness();
+    const hasCapability = harness.context.files.capabilities.hasCapability as ReturnType<typeof vi.fn>;
+    hasCapability.mockImplementation((mimeType: string, capability: string) =>
+      mimeType === "image/png"
+        ? capability === "viewable"
+        : capability !== "queryexecutable" || mimeType === "application/sql" || mimeType === "application/plbsql"
+    );
+    harness.filesById.set("active-file", {
+      fileId: "active-file",
+      version: 1,
+      uri: "file:///diagram.png",
+      mimeType: "image/png",
       engineBinding: { engineId: "payloadbuilder", connectionId: "pb-1" },
       persistentViewState: { "monaco.editor": { lineNumber: 3 } },
       dirtyVsBackend: false,

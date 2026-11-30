@@ -469,18 +469,17 @@ export const coreFilesPlugin: Plugin = {
       handler: async () => {
         const activeId = resolveCommandActiveFileId(context, false);
         const active = activeId ? context.files.getFile(activeId) : undefined;
-        const configuredOptions = listConfiguredNewFileMimeTypeOptions(context);
-        const activeInConfigured =
-          active?.mimeType !== undefined &&
-          configuredOptions.some((option) => option.mimeType === active.mimeType);
-        const selectedMimeType = activeInConfigured
-          ? active?.mimeType
-          : (configuredOptions[0]?.mimeType ?? "text/plain");
+        // A new file like the active one whenever its type can be created; the New list decides only the menu and the fallback
+        const cloneActive =
+          active?.mimeType !== undefined && context.files.capabilities.hasCapability(active.mimeType, "creatable");
+        const selectedMimeType = cloneActive
+          ? active!.mimeType
+          : (listConfiguredNewFileMimeTypeOptions(context)[0]?.mimeType ?? "text/plain");
         const extension = fileExtensionForMimeType(context, selectedMimeType);
         await context.fileMediator.createUntitledFile({
           extension,
           mimeType: selectedMimeType,
-          cloneFromFileId: activeInConfigured ? active?.fileId ?? null : null
+          cloneFromFileId: cloneActive ? active!.fileId : null
         });
       }
     });
