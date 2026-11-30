@@ -1,7 +1,7 @@
 import { disposeOnCleanup } from "../../core/plugin-runtime/disposables";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
-import { filesAreStructurallyIdentical } from "../../renderer/shell/file-entity-utils";
+import { filesAreIdenticalForList } from "../../renderer/shell/file-entity-utils";
 import type { FilesRegistry } from "@queryeer/api/files/FilesRegistry";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 import type { ExplorerFolder, ExplorerTreeNode, ExplorerFolderNode, ExplorerFileNode } from "./types";
@@ -127,6 +127,11 @@ export function ExplorerView({ context, filesRegistry, store, readDir }: Explore
   const workspaceMenuRef = useRef<HTMLDivElement | null>(null);
   const mruCounterRef = useRef(0);
   const mruRankByFileIdRef = useRef(new Map<string, number>());
+  // The registry's latest files: `openFiles` changes only for what the list shows, the tooltip needs the rest (metadata)
+  const latestFilesRef = useRef<readonly FileEntity[]>([]);
+  const hoveredFileIdRef = useRef<string | null>(null);
+  hoveredFileIdRef.current = hoveredWorkspaceRow?.fileId ?? null;
+  const [, setHoveredFileRevision] = useState(0);
 
   const tooltipContributions = useMemo(() => {
     const all = context.tooltip.listTooltipSections?.() ?? [];
@@ -138,9 +143,10 @@ export function ExplorerView({ context, filesRegistry, store, readDir }: Explore
     [openFiles, workspaceOrder]
   );
 
+  // From the latest files: tooltip sections read metadata (a JDBC session, a schedule), which openFiles may not have
   const hoveredTooltipProps = hoveredWorkspaceRow
     ? buildTabTooltip(
-        openFiles.find((file) => file.fileId === hoveredWorkspaceRow.fileId),
+        latestFilesRef.current.find((file) => file.fileId === hoveredWorkspaceRow.fileId),
         tooltipContributions
       )
     : { sections: [] };
@@ -155,10 +161,21 @@ export function ExplorerView({ context, filesRegistry, store, readDir }: Explore
 
   useEffect(() => {
     const unsubscribe = filesRegistry.subscribe((files) => {
+      const previousFiles = latestFilesRef.current;
+      latestFilesRef.current = files;
       setOpenFiles((prev) => {
-        if (filesAreStructurallyIdentical(prev, files)) return prev;
+        if (filesAreIdenticalForList(prev, files)) return prev;
         return files;
       });
+      // A hovered row's tooltip follows its file, e.g. a session that starts or dies
+      const hoveredId = hoveredFileIdRef.current;
+      if (hoveredId !== null) {
+        const before = previousFiles.find((file) => file.fileId === hoveredId);
+        const after = files.find((file) => file.fileId === hoveredId);
+        if (before !== after) {
+          setHoveredFileRevision((revision) => revision + 1);
+        }
+      }
       for (const file of files) {
         store.markFileOpen(file.fileId, true);
       }
