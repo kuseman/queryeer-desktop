@@ -3,9 +3,34 @@ import type { ExternalPluginManifest, PluginManifest } from "@queryeer/api/plugi
 import type { PluginManifestFile } from "@queryeer/api/plugin/PluginManifestFile";
 import { validatePluginManifestFiles } from "./manifest-validation";
 
+/**
+ * Built-in plugins that aren't finished: not loaded, so nothing of them shows. A development run turns one on with
+ * `localStorage.setItem("queryeer.unfinishedPlugins", "core.flow")` (ids separated by commas) in DevTools,
+ * then a reload.
+ */
+export const UNFINISHED_BUILTIN_PLUGINS: readonly string[] = ["core.flow"];
+export const UNFINISHED_PLUGINS_OPT_IN_KEY = "queryeer.unfinishedPlugins";
+
+/** Whether a built-in plugin loads: every finished one, and an unfinished one only when opted in. */
+export function loadsBuiltinPlugin(id: string, optedIn: readonly string[]): boolean {
+  return !UNFINISHED_BUILTIN_PLUGINS.includes(id) || optedIn.includes(id);
+}
+
+function optedInUnfinishedPlugins(): string[] {
+  try {
+    return (globalThis.localStorage?.getItem(UNFINISHED_PLUGINS_OPT_IN_KEY) ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+const optedIn = optedInUnfinishedPlugins();
 const internalEntries = Object.entries(
   import.meta.glob("./*/module.ts", { eager: true }) as Record<string, { pluginModule: PluginModule }>
-);
+).filter(([, { pluginModule }]) => loadsBuiltinPlugin(pluginModule.manifest.id, optedIn));
 
 const internalManifests: PluginManifestFile[] = internalEntries.map(([key, { pluginModule }]) => ({
   ...pluginModule.manifest,

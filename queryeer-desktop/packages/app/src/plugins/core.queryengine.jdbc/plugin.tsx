@@ -102,7 +102,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     version: "0.1.0",
     kind: "core",
     description: "JDBC connection setup and execution context wiring",
-    dependencies: ["core.queryengine", "core.settings", "core.security", "core.files", "core.flow", "core.graph"],
+    dependencies: ["core.queryengine", "core.settings", "core.security", "core.files", "core.graph"],
     requiredCapabilities: ["query.engine"],
     providesCapabilities: ["query.engine.jdbc"]
   },

@@ -138,6 +138,8 @@ The jlink, dev-mode, and stage-release scripts plus the GitHub Actions publish j
 
 Queryeer always loads builtin plugins first and then per-user external plugins from the managed app-data `plugins/` directory. Builtins are platform components and are never user-disableable.
 
+**Unfinished built-in plugins** (`UNFINISHED_BUILTIN_PLUGINS` in `src/plugins/discovery.ts`, today `core.flow`, the `.qflow` flow documents) aren't loaded, so none of their types, editors, views, commands or settings show. To work on one, run `localStorage.setItem("queryeer.unfinishedPlugins", "core.flow")` in the window's DevTools and reload; `localStorage.removeItem("queryeer.unfinishedPlugins")` turns it off again. Plugins that only contribute to one (the JDBC and Payloadbuilder flow nodes) don't depend on it.
+
 Use `--safe-mode` to start with external plugin activation disabled. Safe mode still starts builtin plugins so the application can recover from a broken external plugin without losing core functionality.
 
 **Installing a plugin ZIP** (`src/main/plugins/safe-zip.ts`) checks all of it before anything is written, then extracts it into `plugins/.staging/` and swaps it in. A ZIP is refused when:
