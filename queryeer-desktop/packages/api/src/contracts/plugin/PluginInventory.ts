@@ -122,6 +122,18 @@ export type ManagedPluginUninstallResult = {
   reason?: string;
 };
 
+/** What a start did with one plugin the release bundles. Since 0.26 (the app's own type since 0.24) */
+export type BundledPluginOutcome = {
+  id: string;
+  version: string;
+  /** The version installed before, when there was one. */
+  previousVersion?: string;
+  /** `pending`: its files were in use, so it is installed on the next start. */
+  result: "installed" | "upgraded" | "unchanged" | "uninstalled-by-user" | "pending" | "failed";
+  /** Why it was left unchanged or failed. */
+  reason?: string;
+};
+
 /** What a start observed for one plugin: whether each half loaded, and why not. A half that wasn't seen is left out. */
 export type ObservedPluginLoad = {
   pluginId: string;

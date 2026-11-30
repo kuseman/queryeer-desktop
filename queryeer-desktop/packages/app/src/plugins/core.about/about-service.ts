@@ -37,6 +37,28 @@ export function openAboutDialog(): void {
   emitChanged();
 }
 
+let requestedTab: "about" | "changelogs" | null = null;
+
+/** The tab the next opening of About starts on, e.g. Changelogs from What's New; once. */
+export function requestAboutTab(tab: "about" | "changelogs"): void {
+  requestedTab = tab;
+  // An open About switches to it
+  if (state.isOpen) {
+    emitChanged();
+  }
+}
+
+/** Whether a tab is asked for; About reads it on each change. */
+export function hasRequestedAboutTab(): boolean {
+  return requestedTab !== null;
+}
+
+export function takeRequestedAboutTab(): "about" | "changelogs" | null {
+  const tab = requestedTab;
+  requestedTab = null;
+  return tab;
+}
+
 export function closeAboutDialog(): void {
   if (!state.isOpen) {
     return;

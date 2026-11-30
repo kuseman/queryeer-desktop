@@ -58,6 +58,8 @@ export type PluginUpgradeWatchDeps = {
    */
   onRecorded?: (report: PluginUpgradeReport | null) => void;
   notify: (notification: NotificationRequest) => void;
+  /** Shows the report another way, e.g. in What's New; true when it did, so it isn't also a notification. */
+  showInstead?: (report: PluginUpgradeReport) => Promise<boolean>;
   openObservability: () => void;
 };
 
@@ -79,7 +81,13 @@ export function watchPluginUpgrade(deps: PluginUpgradeWatchDeps): () => void {
       (report) => {
         deps.onRecorded?.(report);
         if (report) {
-          deps.notify(describeUpgradeReport(report, deps.openObservability));
+          void (deps.showInstead?.(report) ?? Promise.resolve(false))
+            .catch(() => false)
+            .then((shown) => {
+              if (!shown) {
+                deps.notify(describeUpgradeReport(report, deps.openObservability));
+              }
+            });
         }
       },
       (error: unknown) => {

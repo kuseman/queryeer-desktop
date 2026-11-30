@@ -94,6 +94,26 @@ describe("watchPluginUpgrade", () => {
     expect(listener).toBeUndefined();
   });
 
+  it("doesn't notify about a report shown another way, e.g. in What's New, and does when it isn't", async () => {
+    for (const [shown, notifications] of [[true, 0], [false, 1]] as const) {
+      const notify = vi.fn();
+      const showInstead = vi.fn(async () => shown);
+      watchPluginUpgrade({
+        getStatus: async () => withRuntime,
+        onStatusChanged: () => () => undefined,
+        getDiagnostics: () => diagnostics,
+        recordPluginLoads: async () => ({ appVersion: "0.26.0", plugins: [{ pluginId: "a", reason: "r" }] }),
+        notify,
+        showInstead,
+        openObservability: vi.fn()
+      });
+      await vi.waitFor(() => expect(showInstead).toHaveBeenCalledTimes(1));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(notify).toHaveBeenCalledTimes(notifications);
+    }
+  });
+
   it("doesn't notify when there is nothing to report", async () => {
     const recordPluginLoads = vi.fn(async () => null);
     const notify = vi.fn();

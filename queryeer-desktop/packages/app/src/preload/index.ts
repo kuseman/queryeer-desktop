@@ -24,6 +24,7 @@ import type {
 } from "@queryeer/api/files/FileWatcher.js";
 import type { ExternalFrontendPluginManifest } from "@queryeer/api/plugin/ExternalFrontendPluginManifest.js";
 import type {
+  BundledPluginOutcome,
   ManagedPluginInstallResult,
   ManagedPluginInventory,
   ManagedPluginSetEnabledResult,
@@ -116,6 +117,8 @@ type AppShellApi = {
   uninstallPlugin: (params: { pluginId: string }) => Promise<ManagedPluginUninstallResult>;
   recordPluginLoads: (observed: ObservedPluginLoad[]) => Promise<PluginUpgradeReport | null>;
   isPluginUpgradeReportPending: () => Promise<boolean>;
+  getStartVersions: () => Promise<{ currentVersion: string; lastRecordedVersion?: string }>;
+  getBundledPluginOutcomes: () => Promise<BundledPluginOutcome[]>;
   getMarketplaceState: () => Promise<MarketplaceState>;
   checkMarketplace: (params?: { force?: boolean }) => Promise<MarketplaceState>;
   installFromMarketplace: (params: { pluginId: string }) => Promise<ManagedPluginInstallResult>;
@@ -322,6 +325,12 @@ const appShellApi: AppShellApi = {
   },
   isPluginUpgradeReportPending: async () => {
     return ipcRenderer.invoke("plugins:upgrade-report-pending");
+  },
+  getStartVersions: async () => {
+    return ipcRenderer.invoke("app:get-start-versions");
+  },
+  getBundledPluginOutcomes: async () => {
+    return ipcRenderer.invoke("plugins:get-bundled-outcomes");
   },
   getMarketplaceState: async () => {
     return ipcRenderer.invoke("marketplace:get-state");
