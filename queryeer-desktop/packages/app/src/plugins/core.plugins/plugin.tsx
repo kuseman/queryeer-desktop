@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import type {
   DevelopmentPluginEntry,
   ManagedPluginInventory,
@@ -6,6 +6,9 @@ import type {
   PluginCategory
 } from "@queryeer/api/plugin/PluginInventory";
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
+import type { MarketplacePlugin } from "@queryeer/api/plugin/PluginMarketplace";
+import { AvailableView, UpdatesView } from "../core.marketplace/MarketplaceViews";
+import { marketplaceStore, pluginsNotInstalled, pluginsWithUpdates, useMarketplace, type PluginManagerTab } from "../core.marketplace/marketplace-store";
 import { Badge, Icon, StatusDot, toneOfHealth, type Tone } from "../core.observability/components";
 import { CONTRIBUTION_KIND_LABELS, matchesQuery, type Health, type PluginRow } from "../core.observability/model";
 import { revealInObservability } from "../core.observability/navigation";
@@ -122,6 +125,26 @@ export function PluginManagerEditor({ onShowInObservability }: PluginManagerEdit
   const [filter, setFilter] = useState<Filter>("all");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const { rows, runtime: runtimeData, backendStatus } = usePluginRuntime();
+  const marketplace = useMarketplace();
+  // A tab asked for (the update notification's Show Updates) applies once, to this Plugin Manager or the next one opened
+  const [tab, setTab] = useState<PluginManagerTab>(() => marketplaceStore.takeTabRequest() ?? "installed");
+  const tabRequestSeq = marketplace.tabRequest?.seq;
+  useEffect(() => {
+    const requested = marketplaceStore.takeTabRequest();
+    if (requested) {
+      setTab(requested);
+    }
+  }, [tabRequestSeq]);
+  // The catalog read last, for the updates on the installed plugins; read again (at most hourly) on its own tabs
+  useEffect(() => {
+    if (tab === "installed") {
+      void marketplaceStore.load();
+    } else {
+      void marketplaceStore.check(false);
+    }
+  }, [tab]);
+  const updates = pluginsWithUpdates(marketplace.state);
+  const updateOf = (pluginId: string): MarketplacePlugin | undefined => updates.find((plugin) => plugin.id === pluginId);
 
   const loadInventory = async () => {
     setState((current) => ({ ...current, loading: true, error: null }));
@@ -157,6 +180,9 @@ export function PluginManagerEditor({ onShowInObservability }: PluginManagerEdit
 
   const handleUninstall = (pluginId: string) =>
     runAction(pluginId, () => window.appShell.uninstallPlugin({ pluginId }), `Plugin '${pluginId}' could not be uninstalled`);
+
+  const handleUpdate = (pluginId: string) =>
+    runAction(pluginId, () => marketplaceStore.install(pluginId), `Plugin '${pluginId}' could not be updated`);
 
   const handleInstall = async () => {
     const selection = await window.appShell.showDialogOpen({
@@ -198,19 +224,20 @@ export function PluginManagerEditor({ onShowInObservability }: PluginManagerEdit
       <header className="plugin-manager-header">
         <div>
           <h2>Plugins</h2>
-          <p>Install, disable or remove plugins. Built-in plugins are always active and are not listed here.</p>
+          <p>Install, update, disable or remove plugins. Built-in plugins are always active and are not listed here.</p>
         </div>
-        <div className="plugin-manager-header-actions">
-          <button type="button" className="plugin-manager-button" onClick={() => void loadInventory()} disabled={state.loading}>
-            Refresh
-          </button>
-          <button type="button" className="plugin-manager-button plugin-manager-button-primary" onClick={() => void handleInstall()} disabled={state.installing || state.loading}>
-            {state.installing ? "Installing..." : "Install ZIP"}
-          </button>
-        </div>
+        {tab === "installed" && (
+          <div className="plugin-manager-header-actions">
+            <button type="button" className="plugin-manager-button" onClick={() => void loadInventory()} disabled={state.loading}>
+              Refresh
+            </button>
+            <button type="button" className="plugin-manager-button plugin-manager-button-primary" onClick={() => void handleInstall()} disabled={state.installing || state.loading}>
+              {state.installing ? "Installing..." : "Install ZIP"}
+            </button>
+          </div>
+        )}
       </header>
 
-      {state.error && <div className="plugin-manager-alert plugin-manager-alert-error">{state.error}</div>}
       {inventory?.safeMode && (
         <div className="plugin-manager-alert plugin-manager-alert-warning">
           Safe mode is active. External plugins are skipped until the app is restarted without safe mode.
@@ -220,73 +247,119 @@ export function PluginManagerEditor({ onShowInObservability }: PluginManagerEdit
         <div className="plugin-manager-alert plugin-manager-alert-warning">Restart Queryeer to apply pending plugin changes.</div>
       )}
 
-      {state.loading && !inventory ? (
-        <div className="plugin-manager-empty">Loading plugins...</div>
-      ) : items.length === 0 ? (
-        <div className="plugin-manager-empty">No plugins are installed.</div>
-      ) : (
-        <div className="plugin-manager-body">
-          <nav className="plugin-manager-list-pane" aria-label="Plugins">
-            <input
-              type="search"
-              className="plugin-manager-search"
-              placeholder="Search plugins"
-              aria-label="Search plugins"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <div className="plugin-manager-filters" role="group" aria-label="Show">
-              {(["all", "enabled", "problems"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`plugin-manager-filter${filter === value ? " active" : ""}`}
-                  aria-pressed={filter === value}
-                  onClick={() => setFilter(value)}
-                >
-                  {value === "all" ? "All" : value === "enabled" ? "Enabled" : "Problems"} <span className="plugin-manager-count">{counts[value]}</span>
-                </button>
-              ))}
-            </div>
-            {groups.length === 0 ? (
-              <p className="plugin-manager-muted">No plugins match.</p>
+      {state.error && <div className="plugin-manager-alert plugin-manager-alert-error">{state.error}</div>}
+
+      <div className="plugin-manager-tabs" role="tablist" aria-label="Plugin lists" onKeyDown={(event) => moveTab(event, tab, setTab)}>
+        {(
+          [
+            ["installed", "Installed", items.length],
+            ["updates", "Updates", updates.length],
+            // The plugins that can be installed; the ones this Queryeer can't use are listed, but not counted
+            ["available", "Available", pluginsNotInstalled(marketplace.state).filter((plugin) => plugin.available).length]
+          ] as const
+        ).map(([value, label, count]) => (
+          <button
+            key={value}
+            id={`plugin-manager-tab-${value}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            aria-controls="plugin-manager-tabpanel"
+            tabIndex={tab === value ? 0 : -1}
+            className={`plugin-manager-tab${tab === value ? " active" : ""}`}
+            onClick={() => setTab(value)}
+          >
+            {label} <span className="plugin-manager-count">{count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div id="plugin-manager-tabpanel" className="plugin-manager-tabpanel" role="tabpanel" aria-labelledby={`plugin-manager-tab-${tab}`}>
+        {tab === "updates" ? (
+          <UpdatesView snapshot={marketplace} onInstalled={() => void loadInventory()} />
+        ) : tab === "available" ? (
+          <AvailableView snapshot={marketplace} onInstalled={() => void loadInventory()} />
+        ) : (
+          <>
+            {state.loading && !inventory ? (
+              <div className="plugin-manager-empty">Loading plugins...</div>
+            ) : items.length === 0 ? (
+              <div className="plugin-manager-empty">No plugins are installed.</div>
             ) : (
-              groups.map(([group, members]) => (
-                <section key={group} className="plugin-manager-group">
-                  <h3>{groupLabel(group)}</h3>
-                  <ul>
-                    {members.map((item) => (
-                      <li key={item.key}>
-                        <button
-                          type="button"
-                          className={`plugin-manager-row${item.key === selected?.key ? " selected" : ""}`}
-                          aria-current={item.key === selected?.key}
-                          onClick={() => setSelectedKey(item.key)}
-                        >
-                          <StatusDot tone={toneOfHealth(item.health)} label={item.label} />
-                          <span className="plugin-manager-row-name">{item.name}</span>
-                          <span className="plugin-manager-row-version">{item.version}</span>
-                          {item.origin !== "installed" && <span className="plugin-manager-row-origin">{ORIGIN_LABELS[item.origin]}</span>}
-                        </button>
-                      </li>
+              <div className="plugin-manager-body">
+                <nav className="plugin-manager-list-pane" aria-label="Plugins">
+                  <input
+                    type="search"
+                    className="plugin-manager-search"
+                    placeholder="Search plugins"
+                    aria-label="Search plugins"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                  <div className="plugin-manager-filters" role="group" aria-label="Show">
+                    {(["all", "enabled", "problems"] as const).map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`plugin-manager-filter${filter === value ? " active" : ""}`}
+                        aria-pressed={filter === value}
+                        onClick={() => setFilter(value)}
+                      >
+                        {value === "all" ? "All" : value === "enabled" ? "Enabled" : "Problems"} <span className="plugin-manager-count">{counts[value]}</span>
+                      </button>
                     ))}
-                  </ul>
-                </section>
-              ))
+                  </div>
+                  {groups.length === 0 ? (
+                    <p className="plugin-manager-muted">No plugins match.</p>
+                  ) : (
+                    groups.map(([group, members]) => (
+                      <section key={group} className="plugin-manager-group">
+                        <h3>{groupLabel(group)}</h3>
+                        <ul>
+                          {members.map((item) => (
+                            <li key={item.key}>
+                              <button
+                                type="button"
+                                className={`plugin-manager-row${item.key === selected?.key ? " selected" : ""}`}
+                                aria-current={item.key === selected?.key}
+                                onClick={() => setSelectedKey(item.key)}
+                              >
+                                <StatusDot tone={toneOfHealth(item.health)} label={item.label} />
+                                <span className="plugin-manager-row-name">{item.name}</span>
+                                <span className="plugin-manager-row-version">{item.version}</span>
+                                {item.managed && updateOf(item.id) ? (
+                                  <span className="plugin-manager-row-update" title={`Version ${updateOf(item.id)?.update?.version} is available`}>
+                                    Update
+                                  </span>
+                                ) : (
+                                  item.origin !== "installed" && <span className="plugin-manager-row-origin">{ORIGIN_LABELS[item.origin]}</span>
+                                )}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    ))
+                  )}
+                </nav>
+                {selected && (
+                  <PluginDetails
+                    item={selected}
+                    inventory={inventory}
+                    // Also while the Updates tab updates it
+                    updating={selected.managed !== undefined && (state.updatingPluginId === selected.id || marketplace.installingIds.includes(selected.id))}
+                    onToggle={(plugin) => void handleToggle(plugin)}
+                    onUninstall={(pluginId) => void handleUninstall(pluginId)}
+                    onShowInObservability={onShowInObservability}
+                    update={selected.managed ? updateOf(selected.id) : undefined}
+                    onUpdate={(pluginId) => void handleUpdate(pluginId)}
+                  />
+                )}
+              </div>
             )}
-          </nav>
-          {selected && (
-            <PluginDetails
-              item={selected}
-              inventory={inventory}
-              updating={selected.managed !== undefined && state.updatingPluginId === selected.id}
-              onToggle={(plugin) => void handleToggle(plugin)}
-              onUninstall={(pluginId) => void handleUninstall(pluginId)}
-              onShowInObservability={onShowInObservability}
-            />
-          )}
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -297,7 +370,9 @@ function PluginDetails({
   updating,
   onToggle,
   onUninstall,
-  onShowInObservability
+  onShowInObservability,
+  update,
+  onUpdate
 }: {
   item: ListItem;
   inventory: ManagedPluginInventory | null;
@@ -305,6 +380,9 @@ function PluginDetails({
   onToggle: (plugin: ManagedPluginInventoryEntry) => void;
   onUninstall: (pluginId: string) => void;
   onShowInObservability?: (pluginId: string) => void;
+  /** The catalog's newer version of this installed plugin. */
+  update?: MarketplacePlugin;
+  onUpdate?: (pluginId: string) => void;
 }) {
   const plugin = item.managed;
   const runtime = item.runtime;
@@ -335,6 +413,22 @@ function PluginDetails({
 
       {item.problem && <p className="plugin-manager-problem">{item.problem}</p>}
       {item.note && <p className="plugin-manager-note">{item.note}</p>}
+
+      {update?.update && plugin && !plugin.uninstallPending && (
+        <div className="plugin-manager-update">
+          <span>Version {update.update.version} is available.</span>
+          {onUpdate && (
+            <button type="button" className="plugin-manager-button plugin-manager-button-primary" onClick={() => onUpdate(item.id)} disabled={updating}>
+              {updating ? "Updating..." : `Update to ${update.update.version}`}
+            </button>
+          )}
+          {update.update.releaseNotesUrl && /^https:\/\//i.test(update.update.releaseNotesUrl) && (
+            <button type="button" className="plugin-manager-button marketplace-text-link" onClick={() => void window.appShell.openExternal(update.update!.releaseNotesUrl!)}>
+              Release notes
+            </button>
+          )}
+        </div>
+      )}
 
       <section className="plugin-manager-section">
         <h4>Runtime</h4>
@@ -572,6 +666,25 @@ function countContributions(runtime: PluginRow | undefined): [string, number][] 
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   return [...counts.entries()].sort(([leftLabel, left], [rightLabel, right]) => right - left || leftLabel.localeCompare(rightLabel));
+}
+
+const TABS: readonly PluginManagerTab[] = ["installed", "updates", "available"];
+
+/** Arrow keys, Home and End move between the tabs, as in a tab list; only the selected tab is a Tab stop. */
+function moveTab(event: KeyboardEvent<HTMLElement>, current: PluginManagerTab, select: (tab: PluginManagerTab) => void): void {
+  const index = TABS.indexOf(current);
+  const next =
+    event.key === "ArrowRight" ? TABS[(index + 1) % TABS.length]
+    : event.key === "ArrowLeft" ? TABS[(index + TABS.length - 1) % TABS.length]
+    : event.key === "Home" ? TABS[0]
+    : event.key === "End" ? TABS[TABS.length - 1]
+    : undefined;
+  if (!next) {
+    return;
+  }
+  event.preventDefault();
+  select(next);
+  event.currentTarget.querySelector<HTMLElement>(`#plugin-manager-tab-${next}`)?.focus();
 }
 
 function errorText(error: unknown): string {

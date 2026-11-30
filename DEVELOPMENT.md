@@ -168,6 +168,8 @@ To try a bundle in a development run, set `QUERYEER_BUNDLED_PLUGINS_DIR` to a fo
 - installing or updating downloads the ZIP (as the release does: https, or a file when the catalog names one; capped at the catalog's `size`), checks its sha256 and that its `plugin.json` is the plugin and version asked for, and installs it like a ZIP installed by hand, recording the download URL as its source. It is refused when something else installed the same or a newer version during the download. It applies on restart;
 - a plugin whose files are gone counts as not installed, so it can be installed again.
 
+In the window, `core.marketplace` (`src/plugins/core.marketplace/`) holds what the main process reports (`marketplace-store.ts`) and adds the Plugin Manager's Updates and Available tabs; the Installed tab marks an installed plugin with a newer version and offers Update. It checks `FIRST_CHECK_DELAY_MS` (30 s) after the start, after startup's own notifications, and daily, unless `core.marketplace.updateCheck.enabled` is off, and tells about each plugin version once per session (the toast's Show Updates opens the Plugin Manager on Updates, once). A failed check doesn't stop the daily ones. The command `core.marketplace.checkForUpdates` checks at once and always answers. Opening the Updates or Available tab reads the catalog too (from the cache within the hour), whatever the setting.
+
 ### Release Flow
 
 Release builds are local-first: the same `queryeer-desktop` scripts used by GitHub Actions can be run on a workstation before creating a real release.

@@ -1,0 +1,56 @@
+/* The Plugin Manager's Updates and Available tabs; they reuse its plugin-manager-* classes. */
+
+.marketplace-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.marketplace-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.marketplace-toolbar {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.marketplace-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  min-height: 0;
+}
+
+.marketplace-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--plugin-manager-surface);
+  margin-bottom: 8px;
+  padding: 10px 12px;
+}
+
+.marketplace-item-main {
+  min-width: 0;
+}
+
+.marketplace-item-main p {
+  margin: 4px 0 0;
+}
+
+/* Two classes, so it wins over .plugin-manager-button whichever stylesheet loads last */
+.plugin-manager-button.marketplace-text-link {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
