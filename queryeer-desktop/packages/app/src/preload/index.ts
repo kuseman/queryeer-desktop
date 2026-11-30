@@ -31,6 +31,7 @@ import type {
   ObservedPluginLoad,
   PluginUpgradeReport
 } from "@queryeer/api/plugin/PluginInventory.js";
+import type { MarketplaceState } from "@queryeer/api/plugin/PluginMarketplace.js";
 import type { WorkspaceSnapshot } from "@queryeer/api/workspace/WorkspaceSnapshot.js";
 import type { UserKeybindingsDocument } from "@queryeer/api/commands/Keybindings.js";
 import type {
@@ -115,6 +116,9 @@ type AppShellApi = {
   uninstallPlugin: (params: { pluginId: string }) => Promise<ManagedPluginUninstallResult>;
   recordPluginLoads: (observed: ObservedPluginLoad[]) => Promise<PluginUpgradeReport | null>;
   isPluginUpgradeReportPending: () => Promise<boolean>;
+  getMarketplaceState: () => Promise<MarketplaceState>;
+  checkMarketplace: (params?: { force?: boolean }) => Promise<MarketplaceState>;
+  installFromMarketplace: (params: { pluginId: string }) => Promise<ManagedPluginInstallResult>;
   listJdbcDrivers: (contributions: RegisteredJdbcManagedDriverContribution[]) => Promise<JdbcDriverStatus[]>;
   checkJdbcDrivers: (contributions: RegisteredJdbcManagedDriverContribution[]) => Promise<JdbcDriverStatus[]>;
   /** Records that the user approved core installing this plugin driver. Install and update refuse an unapproved one. */
@@ -318,6 +322,15 @@ const appShellApi: AppShellApi = {
   },
   isPluginUpgradeReportPending: async () => {
     return ipcRenderer.invoke("plugins:upgrade-report-pending");
+  },
+  getMarketplaceState: async () => {
+    return ipcRenderer.invoke("marketplace:get-state");
+  },
+  checkMarketplace: async (params) => {
+    return ipcRenderer.invoke("marketplace:check", params);
+  },
+  installFromMarketplace: async (params) => {
+    return ipcRenderer.invoke("marketplace:install", params);
   },
   listJdbcDrivers: async (contributions) => {
     return ipcRenderer.invoke("jdbc-drivers:list", contributions);
