@@ -10,6 +10,7 @@ import {
   PLUGIN_MANAGER_MIME_TYPE,
   PLUGIN_MANAGER_URI,
   PluginManagerEditor,
+  installZipAfterConfirming,
   listItems
 } from "./plugin";
 
@@ -352,6 +353,112 @@ describe("core.plugins plugin", () => {
 
     await click("Available");
     expect(rootElement.textContent).toContain("External Two");
+  });
+
+  it("asks before installing an unverified ZIP, and installs it only when confirmed", async () => {
+    const unverified = {
+      accepted: false,
+      restartRequired: false,
+      confirmationRequired: true,
+      reason: "It isn't in the plugin catalog",
+      verification: { outcome: "unverified" as const, pluginId: "com.thirdparty.tool", version: "1.0.0", sha256: "ab12", reason: "It isn't in the plugin catalog" }
+    };
+    const install = vi.fn(async (params: { zipFilePath: string; confirmedSha256?: string }) => (params.confirmedSha256 ? { accepted: true, restartRequired: true } : unverified));
+    const showDialogMessage = vi.fn(async () => ({ action: "cancel" }));
+    Object.defineProperty(window, "appShell", { configurable: true, value: { installPluginFromZip: install } });
+
+    expect(await installZipAfterConfirming("C:/downloads/tool.zip", showDialogMessage)).toMatchObject({ cancelled: true });
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(showDialogMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Unverified source",
+        message: expect.stringContaining("com.thirdparty.tool 1.0.0 isn't verified by the plugin catalog"),
+        detail: expect.stringContaining("SHA-256: ab12")
+      })
+    );
+
+    showDialogMessage.mockResolvedValueOnce({ action: "install" });
+    expect(await installZipAfterConfirming("C:/downloads/tool.zip", showDialogMessage)).toEqual({ accepted: true, restartRequired: true });
+    expect(install).toHaveBeenLastCalledWith({ zipFilePath: "C:/downloads/tool.zip", confirmedSha256: "ab12" });
+    // Cancel is the default button
+    expect((showDialogMessage.mock.calls[0] as unknown as [{ options: { value: string }[] }])[0].options[0].value).toBe("cancel");
+  });
+
+  it("doesn't ask about a verified ZIP or a refused one", async () => {
+    const showDialogMessage = vi.fn();
+    const verified = { accepted: true, restartRequired: true, verification: { outcome: "verified" as const, pluginId: "a", version: "1.0.0", sha256: "ab" } };
+    Object.defineProperty(window, "appShell", { configurable: true, value: { installPluginFromZip: vi.fn(async () => verified), showDialogMessage } });
+    expect(await installZipAfterConfirming("C:/downloads/a.zip", showDialogMessage)).toEqual(verified);
+    const refused = { accepted: false, restartRequired: false, reason: "this one was changed", verification: { outcome: "mismatch" as const, pluginId: "a", version: "1.0.0", sha256: "ab" } };
+    Object.defineProperty(window, "appShell", { configurable: true, value: { installPluginFromZip: vi.fn(async () => refused), showDialogMessage } });
+    expect(await installZipAfterConfirming("C:/downloads/a.zip", showDialogMessage)).toEqual(refused);
+    expect(showDialogMessage).not.toHaveBeenCalled();
+  });
+
+  it("marks an installed plugin the catalog doesn't verify, and says why", async () => {
+    const plugin = (id: string, name: string) => ({
+      id,
+      name,
+      version: "1.0.0",
+      enabled: true,
+      sourcePath: `C:/plugins/${id}`,
+      sourceType: "folder" as const,
+      status: "available" as const,
+      hasFrontend: true,
+      hasBackend: false
+    });
+    const catalogState: MarketplaceState = {
+      catalogUrl: "https://plugins.example.test/list.json",
+      catalog: {
+        fetchedAt: "2026-12-01T10:00:00Z",
+        keyId: "catalog-test-1",
+        plugins: [],
+        installed: {
+          "a.verified": { outcome: "verified" },
+          "b.unverified": { outcome: "unverified", reason: "It isn't in the plugin catalog" },
+          "c.changed": { outcome: "mismatch", reason: "The plugin catalog has another file as c.changed 1.0.0: this one was changed" }
+        }
+      }
+    };
+    Object.defineProperty(window, "appShell", {
+      configurable: true,
+      value: {
+        getPluginInventory: vi.fn(async () => ({
+          pluginsDir: "C:/plugins",
+          lockfilePath: "C:/plugins-lock.json",
+          safeMode: false,
+          plugins: [plugin("a.verified", "Alpha"), plugin("b.unverified", "Beta"), plugin("c.changed", "Gamma")]
+        })),
+        getBackendStatus: vi.fn(async () => null),
+        getMarketplaceState: vi.fn(async () => catalogState),
+        checkMarketplace: vi.fn(async () => catalogState)
+      }
+    });
+    await act(async () => {
+      root.render(<PluginManagerEditor />);
+      await Promise.resolve();
+    });
+
+    const markers = Array.from(rootElement.querySelectorAll(".plugin-manager-row-verification")).map((marker) => [marker.textContent, marker.getAttribute("title")]);
+    expect(markers).toEqual([
+      ["Unverified", "It isn't in the plugin catalog"],
+      ["Changed", "The plugin catalog has another file as c.changed 1.0.0: this one was changed"]
+    ]);
+    // The first plugin is selected: verified, so a badge but no warning
+    expect(rootElement.querySelector(".plugin-manager-details")?.textContent).toContain("Verified");
+
+    const select = async (name: string) => {
+      const row = Array.from(rootElement.querySelectorAll(".plugin-manager-row")).find((candidate) => candidate.textContent?.includes(name));
+      await act(async () => {
+        row?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+    };
+    await select("Beta");
+    expect(rootElement.textContent).toContain("Not verified by the plugin catalog: it isn't in the plugin catalog. Keep it only if you trust where it came from.");
+    await select("Gamma");
+    expect(rootElement.querySelector(".plugin-manager-problem")?.textContent).toContain(
+      "The plugin catalog has another file as c.changed 1.0.0: this one was changed. Uninstall it, then install it from the Available tab"
+    );
   });
 
   it("opens on a requested tab once, then on Installed again", async () => {

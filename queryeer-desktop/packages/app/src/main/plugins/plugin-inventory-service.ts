@@ -163,8 +163,9 @@ export class PluginInventoryService {
   /**
    * Installs a plugin ZIP, replacing the installed version, now or, when its files are in use, on the next start.
    * `sourceUrl`: where the ZIP was downloaded from, recorded instead of its local path (the marketplace's temporary file).
+   * `expectedSha256`: the sha256 the ZIP was checked with; refused when the file read here is another.
    */
-  public async installFromZip(zipFilePath: string, options: { sourceUrl?: string } = {}): Promise<ManagedPluginInstallResult> {
+  public async installFromZip(zipFilePath: string, options: { sourceUrl?: string; expectedSha256?: string } = {}): Promise<ManagedPluginInstallResult> {
     const installSource = options.sourceUrl ?? zipFilePath;
     if (!zipFilePath || extname(zipFilePath).toLowerCase() !== ZIP_EXTENSION) {
       return {
@@ -222,6 +223,13 @@ export class PluginInventoryService {
 
     const pluginId = parsedManifest.id;
     const archiveHash = sha256(archiveBytes);
+    if (options.expectedSha256 !== undefined && archiveHash !== options.expectedSha256.toLowerCase()) {
+      return {
+        accepted: false,
+        restartRequired: false,
+        reason: `'${zipFilePath}' changed after it was checked against the plugin catalog`
+      };
+    }
     await this.refresh();
     const existingLockEntry = this.lockDocument.plugins.find((plugin) => plugin.id === pluginId);
     const installDir = pluginInstallDir(this.options.pluginsDir, pluginId);

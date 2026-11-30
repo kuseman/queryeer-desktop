@@ -231,6 +231,21 @@ describe("PluginInventoryService", () => {
     ]);
   });
 
+  it("refuses a ZIP that isn't the file checked against the plugin catalog", async () => {
+    const zipPath = join(root, "checked.zip");
+    await writeZipPlugin(zipPath, {
+      "plugin.json": JSON.stringify({ schemaVersion: 1, id: "external.one", name: "External One", version: "1.0.0", frontend: { entryModule: "frontend/module.mjs" } }),
+      "frontend/module.mjs": "export {}\n"
+    });
+    const service = createService();
+    await service.initialize();
+    expect(await service.installFromZip(zipPath, { expectedSha256: "0".repeat(64) })).toMatchObject({
+      accepted: false,
+      reason: `'${zipPath}' changed after it was checked against the plugin catalog`
+    });
+    expect(existsSync(join(pluginsDir, "external.one"))).toBe(false);
+  });
+
   it("refuses a ZIP with an entry outside the plugin, or a symbolic link, and keeps the installed version", async () => {
     const manifest = (version: string) =>
       JSON.stringify({ schemaVersion: 1, id: "external.one", name: "External One", version, frontend: { entryModule: "frontend/module.mjs" } });

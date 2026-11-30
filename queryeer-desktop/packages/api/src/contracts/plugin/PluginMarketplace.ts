@@ -30,6 +30,12 @@ export type MarketplacePlugin = {
   unavailableReason?: string;
 };
 
+/** How an installed plugin compares with the plugin catalog; `reason` says why it isn't verified. Since 0.26 */
+export type InstalledPluginVerification = {
+  outcome: "verified" | "mismatch" | "unverified";
+  reason?: string;
+};
+
 /**
  * What Queryeer knows from the plugin catalog. Since 0.26
  *
@@ -46,6 +52,12 @@ export type MarketplaceState = {
     /** The key that signed it. */
     keyId: string;
     plugins: MarketplacePlugin[];
+    /**
+     * Each installed plugin compared with this catalog, by id, version and the sha256 of the ZIP it was installed from:
+     * verified, a mismatch (the catalog has that version with other content), or unverified (the catalog doesn't have it,
+     * e.g. a third-party plugin or a development build). A plugin without a recorded sha256 is left out. Since 0.26
+     */
+    installed?: Record<string, InstalledPluginVerification>;
   };
   /** Why the last check failed; cleared by the next one that succeeds. */
   error?: string;

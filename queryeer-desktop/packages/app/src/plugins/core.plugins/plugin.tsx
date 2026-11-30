@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import type {
   DevelopmentPluginEntry,
   ManagedPluginInventory,
+  ManagedPluginInstallResult,
   ManagedPluginInventoryEntry,
   PluginCategory
 } from "@queryeer/api/plugin/PluginInventory";
+import type { DialogExtension } from "@queryeer/api/extensions/DialogExtension";
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
-import type { MarketplacePlugin } from "@queryeer/api/plugin/PluginMarketplace";
+import type { InstalledPluginVerification, MarketplacePlugin } from "@queryeer/api/plugin/PluginMarketplace";
 import { AvailableView, UpdatesView } from "../core.marketplace/MarketplaceViews";
 import { marketplaceStore, pluginsNotInstalled, pluginsWithUpdates, useMarketplace, type PluginManagerTab } from "../core.marketplace/marketplace-store";
 import { Badge, Icon, StatusDot, toneOfHealth, type Tone } from "../core.observability/components";
@@ -40,6 +42,7 @@ export const corePluginsPlugin: Plugin = {
             revealInObservability({ section: "plugins", pluginId });
             context.commands.executeCommand("core.observability.open").catch(() => undefined);
           }}
+          showMessage={(options) => context.dialog.showMessage(options)}
         />
       )
     });
@@ -105,7 +108,15 @@ type ListItem = {
 export type PluginManagerEditorProps = {
   /** Opens Observability on a plugin's runtime details. The link is hidden without it. */
   onShowInObservability?: (pluginId: string) => void;
+  /** Asks the user, e.g. before installing an unverified ZIP: core.dialog's in-app dialog; the native one without it. */
+  showMessage?: ShowMessage;
 };
+
+type ShowMessage = DialogExtension["showMessage"];
+
+function nativeShowMessage(options: Parameters<ShowMessage>[0]): ReturnType<ShowMessage> {
+  return window.appShell.showDialogMessage(options);
+}
 
 const ORIGIN_LABELS: Record<ListItem["origin"], string> = {
   bundled: "Bundled",
@@ -113,7 +124,7 @@ const ORIGIN_LABELS: Record<ListItem["origin"], string> = {
   development: "Development"
 };
 
-export function PluginManagerEditor({ onShowInObservability }: PluginManagerEditorProps = {}) {
+export function PluginManagerEditor({ onShowInObservability, showMessage = nativeShowMessage }: PluginManagerEditorProps = {}) {
   const [state, setState] = useState<InventoryState>({
     inventory: null,
     loading: true,
@@ -145,6 +156,7 @@ export function PluginManagerEditor({ onShowInObservability }: PluginManagerEdit
   }, [tab]);
   const updates = pluginsWithUpdates(marketplace.state);
   const updateOf = (pluginId: string): MarketplacePlugin | undefined => updates.find((plugin) => plugin.id === pluginId);
+  const verificationOf = (pluginId: string): InstalledPluginVerification | undefined => marketplace.state?.catalog?.installed?.[pluginId];
 
   const loadInventory = async () => {
     setState((current) => ({ ...current, loading: true, error: null }));
@@ -160,11 +172,19 @@ export function PluginManagerEditor({ onShowInObservability }: PluginManagerEdit
     void loadInventory();
   }, []);
 
-  /** Runs an action that changes the inventory, then reads it again; a refused action shows its reason. */
-  const runAction = async (pluginId: string | null, action: () => Promise<{ accepted: boolean; reason?: string }>, refused: string) => {
+  /** Runs an action that changes the inventory, then reads it again; a refused action shows its reason, a cancelled one nothing. */
+  const runAction = async (
+    pluginId: string | null,
+    action: () => Promise<{ accepted: boolean; reason?: string; cancelled?: boolean }>,
+    refused: string
+  ) => {
     setState((current) => ({ ...current, updatingPluginId: pluginId, installing: pluginId === null, error: null }));
     try {
       const result = await action();
+      if (result.cancelled) {
+        setState((current) => ({ ...current, updatingPluginId: null, installing: false }));
+        return;
+      }
       if (!result.accepted) {
         setState((current) => ({ ...current, updatingPluginId: null, installing: false, error: result.reason ?? refused }));
         return;
@@ -194,7 +214,7 @@ export function PluginManagerEditor({ onShowInObservability }: PluginManagerEdit
     if (selection.canceled || !zipFilePath) {
       return;
     }
-    await runAction(null, () => window.appShell.installPluginFromZip({ zipFilePath }), `Plugin ZIP could not be installed: ${zipFilePath}`);
+    await runAction(null, () => installZipAfterConfirming(zipFilePath, showMessage), `Plugin ZIP could not be installed: ${zipFilePath}`);
   };
 
   const inventory = state.inventory;
@@ -327,6 +347,7 @@ export function PluginManagerEditor({ onShowInObservability }: PluginManagerEdit
                                 <StatusDot tone={toneOfHealth(item.health)} label={item.label} />
                                 <span className="plugin-manager-row-name">{item.name}</span>
                                 <span className="plugin-manager-row-version">{item.version}</span>
+                                {item.managed && <VerificationMarker verification={verificationOf(item.id)} />}
                                 {item.managed && updateOf(item.id) ? (
                                   <span className="plugin-manager-row-update" title={`Version ${updateOf(item.id)?.update?.version} is available`}>
                                     Update
@@ -352,6 +373,7 @@ export function PluginManagerEditor({ onShowInObservability }: PluginManagerEdit
                     onUninstall={(pluginId) => void handleUninstall(pluginId)}
                     onShowInObservability={onShowInObservability}
                     update={selected.managed ? updateOf(selected.id) : undefined}
+                    verification={selected.managed ? verificationOf(selected.id) : undefined}
                     onUpdate={(pluginId) => void handleUpdate(pluginId)}
                   />
                 )}
@@ -372,7 +394,8 @@ function PluginDetails({
   onUninstall,
   onShowInObservability,
   update,
-  onUpdate
+  onUpdate,
+  verification
 }: {
   item: ListItem;
   inventory: ManagedPluginInventory | null;
@@ -383,6 +406,8 @@ function PluginDetails({
   /** The catalog's newer version of this installed plugin. */
   update?: MarketplacePlugin;
   onUpdate?: (pluginId: string) => void;
+  /** How the installed plugin compares with the plugin catalog; unknown without a catalog or a recorded sha256. */
+  verification?: InstalledPluginVerification;
 }) {
   const plugin = item.managed;
   const runtime = item.runtime;
@@ -407,12 +432,25 @@ function PluginDetails({
       <div className="plugin-manager-chips">
         {item.categories.length === 0 ? <Badge>{categoryLabel("other")}</Badge> : item.categories.map((category) => <Badge key={category} tone="info">{categoryLabel(category)}</Badge>)}
         <Badge>{ORIGIN_LABELS[item.origin]}</Badge>
+        {verification && (
+          <Badge tone={VERIFICATION_LABELS[verification.outcome].tone} title={VERIFICATION_LABELS[verification.outcome].title}>
+            {VERIFICATION_LABELS[verification.outcome].label}
+          </Badge>
+        )}
         {plugin?.uninstallPending && <Badge tone="warning">Uninstall on restart</Badge>}
         {plugin?.restartRequired && <Badge tone="warning">Restart required</Badge>}
       </div>
 
       {item.problem && <p className="plugin-manager-problem">{item.problem}</p>}
       {item.note && <p className="plugin-manager-note">{item.note}</p>}
+      {verification?.outcome === "mismatch" && (
+        <p className="plugin-manager-problem">
+          {verification.reason}. Uninstall it, then install it from the Available tab, to get the plugin catalog's version.
+        </p>
+      )}
+      {verification?.outcome === "unverified" && (
+        <p className="plugin-manager-note">Not verified by the plugin catalog: {lowerFirst(verification.reason ?? "it isn't in the plugin catalog")}. Keep it only if you trust where it came from.</p>
+      )}
 
       {update?.update && plugin && !plugin.uninstallPending && (
         <div className="plugin-manager-update">
@@ -666,6 +704,61 @@ function countContributions(runtime: PluginRow | undefined): [string, number][] 
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   return [...counts.entries()].sort(([leftLabel, left], [rightLabel, right]) => right - left || leftLabel.localeCompare(rightLabel));
+}
+
+/**
+ * Installs a ZIP the user picked. The main process compares it with the signed plugin catalog: a verified one installs,
+ * a changed one is refused, and an unverified one (not in the catalog, or the catalog can't be read) installs only once
+ * the user confirms, having seen its id, version and sha256, and only while the file still has that sha256.
+ */
+export async function installZipAfterConfirming(
+  zipFilePath: string,
+  showMessage: ShowMessage = nativeShowMessage
+): Promise<ManagedPluginInstallResult & { cancelled?: boolean }> {
+  const result = await window.appShell.installPluginFromZip({ zipFilePath });
+  const verification = result.verification;
+  if (!result.confirmationRequired || !verification) {
+    return result;
+  }
+  const answer = await showMessage({
+    title: "Unverified source",
+    message: `${verification.pluginId} ${verification.version} isn't verified by the plugin catalog. Install it only if you trust where it came from.`,
+    severity: "warning",
+    detail: `${(verification.reason ?? "It isn't in the plugin catalog").replace(/\.$/, "")}.\n\nSHA-256: ${verification.sha256}`,
+    // Cancel first: the default button, which Enter picks
+    options: [
+      { label: "Cancel", value: "cancel" },
+      { label: "Install", value: "install" }
+    ]
+  });
+  if (answer.action !== "install") {
+    return { ...result, cancelled: true };
+  }
+  // The file the user saw: a file replaced since is refused, not installed
+  return window.appShell.installPluginFromZip({ zipFilePath, confirmedSha256: verification.sha256 });
+}
+
+const VERIFICATION_LABELS: Record<InstalledPluginVerification["outcome"], { label: string; tone: Tone; title: string }> = {
+  verified: { label: "Verified", tone: "ok", title: "Installed from the file the signed plugin catalog lists" },
+  unverified: { label: "Unverified", tone: "warning", title: "Not in the signed plugin catalog" },
+  mismatch: { label: "Changed", tone: "error", title: "Not the file the signed plugin catalog lists for this version" }
+};
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** In the list, only a plugin that isn't verified is marked; a verified one is the normal case. */
+function VerificationMarker({ verification }: { verification?: InstalledPluginVerification }) {
+  if (!verification || verification.outcome === "verified") {
+    return null;
+  }
+  const { label } = VERIFICATION_LABELS[verification.outcome];
+  return (
+    <span className={`plugin-manager-row-verification ${verification.outcome}`} title={verification.reason}>
+      {label}
+    </span>
+  );
 }
 
 const TABS: readonly PluginManagerTab[] = ["installed", "updates", "available"];

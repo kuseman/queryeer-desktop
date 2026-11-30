@@ -385,3 +385,16 @@
   flex: 1;
   min-height: 0;
 }
+
+/* An installed plugin the signed plugin catalog doesn't verify */
+.plugin-manager-row-verification {
+  font-size: var(--ui-font-size-xs);
+}
+
+.plugin-manager-row-verification.unverified {
+  color: var(--plugin-manager-warning-text);
+}
+
+.plugin-manager-row-verification.mismatch {
+  color: var(--state-error-soft);
+}
