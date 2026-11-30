@@ -5,6 +5,7 @@ import { QUERY_PLAN_ARTIFACT_REQUEST, QUERY_PLAN_OUTPUT_ID as PLAN_OUTPUT_ID } f
 import { getQueryViewStateStore } from "../core.queryengine/QueryViewStateStore";
 import { getCoreSettingsService } from "../core.settings/service";
 import { JdbcConnectionsSettingsEditor } from "./JdbcConnectionsSettingsEditor";
+import { JdbcConnectWelcome } from "./JdbcConnectWelcome";
 import {
   JDBC_CONNECTIONS_SETTING_ID,
   getConfiguredJdbcConnections,
@@ -202,6 +203,13 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     context.settings.registerAdvancedRenderer({
       id: "core.queryengine.jdbc.drivers.renderer",
       render: ({ readonly }) => <JdbcDriversSettingsEditor readonly={readonly} />
+    });
+
+    context.layout.registerWelcome({
+      id: "core.queryengine.jdbc.welcome.connect",
+      section: "connect",
+      order: 10,
+      render: () => <JdbcConnectWelcome openSettings={() => getCoreSettingsService()?.openModalForSetting(JDBC_CONNECTIONS_SETTING_ID)} />
     });
 
     context.settings.registerSettings({

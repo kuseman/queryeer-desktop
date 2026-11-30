@@ -20,6 +20,9 @@ Queryeer is an extensible desktop application for data querying and exploration.
 12. [Upgrading Plugins to 0.21.0](#12-upgrading-plugins-to-0210)
 13. [Upgrading Plugins to 0.22.0](#13-upgrading-plugins-to-0220)
 14. [Upgrading Plugins to 0.23.0](#14-upgrading-plugins-to-0230)
+15. [Upgrading Plugins to 0.24.0](#15-upgrading-plugins-to-0240)
+16. [Upgrading Plugins to 0.25.0](#16-upgrading-plugins-to-0250)
+17. [Upgrading Plugins to 0.26.0](#17-upgrading-plugins-to-0260)
 
 ---
 
@@ -791,7 +794,7 @@ Disposing removes the registration, unless a later registration with the same id
 | `layout.registerToolbarAction(contribution)` | `LayoutToolbarContribution` | Register a toolbar button |
 | `layout.registerStatusItem(contribution)` | `LayoutStatusItemContribution` | Register a status bar item |
 | `layout.registerPanel(contribution)` | `LayoutPanelContribution` | Register a bottom panel |
-| `layout.registerWelcome(contribution)` | `LayoutWelcomeContribution` | Register a welcome page |
+| `layout.registerWelcome(contribution)` | `LayoutWelcomeContribution` | Add to the welcome page, shown while no file is open: an entry in a `section` (since 0.26), or a card |
 | `layout.registerTabContextMenu(contribution)` | `TabContextMenuContribution` | Tab right-click menu |
 | `layout.registerTabHeaderStyle(contribution)` | `TabHeaderStyleContribution` | Tab header styling |
 | `layout.registerTabTitle(contribution)` | `TabTitleContribution` | Custom tab title |
@@ -1383,7 +1386,7 @@ Currently guarded render sites:
 |------|-----------|-------------|
 | Sidebar panels | `Sidebar.tsx` | `view.render()` |
 | Editor pane | `EditorPane.tsx` | `activeEditor.render()` |
-| Welcome screens | `EditorPane.tsx` | `welcome.render()` |
+| Welcome page | `WelcomePage.tsx` | `welcome.render()` |
 | Status bar items | `StatusBar.tsx` | `item.render()` |
 | Bottom panel tabs | `ShellApp.tsx` | `tab.render()` |
 | Query output views | `OutputPanel.tsx` | `contributor.render()` |
@@ -1808,6 +1811,23 @@ Frontend:
 - **A query that returns no rows but a warning or an error message shows the Text output**, as a failed query does. An engine that reports why a read found nothing (a missing collection, say) as a `warning` gets it seen.
 
 Methods a 0.25 plugin uses don't exist on 0.24: a plugin whose `frontend.apiVersion` also allows 0.24 checks for them before calling.
+
+## 17. Upgrading Plugins to 0.26.0
+
+Frontend:
+
+- **The welcome page has sections.** `LayoutWelcomeContribution` takes an optional `section`: `start` (new and open), `recent`, `connect` (setting up a connection), `plugins` or `learn`. An entry goes in its section by `order`; one without a section is a card below them, as before. Render `null` when there is nothing to show, e.g. a `connect` entry once the plugin's engine has a connection: a section whose entries all render nothing is left out. Render an element otherwise (text on its own counts as nothing). A button with the class `welcome-link`, a codicon (`<span class="codicon codicon-database" />`), a label and an optional `<span class="welcome-link-hint">` looks like core's entries.
+
+  ```tsx
+  context.layout.registerWelcome({
+    id: "com.example.mongodb.welcome.connect",
+    section: "connect",
+    order: 20,
+    render: () => <MongoConnectWelcome />   // null while a connection exists
+  });
+  ```
+
+  Queryeer 0.25 ignores `section` and shows the entry as a card, an empty one when it renders `null`, and without the `welcome-link` style.
 
 ## Reference: Example Plugins
 

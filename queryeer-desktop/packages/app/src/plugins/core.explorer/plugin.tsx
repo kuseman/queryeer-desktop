@@ -4,6 +4,7 @@ import { getExplorerStore } from "./store";
 import { ExplorerView } from "./ExplorerView";
 import { getCoreSettingsService, onCoreSettingsServiceInitialized } from "../core.settings/service";
 import { TrackedFoldersSettingsEditor } from "./TrackedFoldersSettingsEditor";
+import { WelcomeLink } from "../core.layout/WelcomePage";
 
 export const WORKSPACE_OPEN_FILES_ORDER_SETTING_ID = "core.explorer.workspaceOpenFilesOrder";
 export const TRACKED_FOLDERS_SETTING_ID = "core.explorer.trackedFolders";
@@ -416,6 +417,15 @@ export const coreExplorerPlugin: Plugin = {
           }
         }));
       }
+    });
+
+    context.layout.registerWelcome({
+      id: "core.explorer.welcome.addFolder",
+      section: "start",
+      order: 30,
+      render: () => (
+        <WelcomeLink icon="folder-opened" label="Add Folder to Explorer..." onClick={() => void context.commands.executeCommand("core.explorer.addFolder")} />
+      )
     });
 
     context.commands.registerCommand({

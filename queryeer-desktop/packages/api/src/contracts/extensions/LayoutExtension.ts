@@ -149,9 +149,24 @@ export type LayoutEditorContribution = {
   render: (context?: LayoutEditorRenderContext) => ReactNode;
 };
 
+/**
+ * The welcome page's sections, in their order: start (new and open), recent (recent files), connect (setting up a
+ * connection), plugins (updates and more plugins) and learn (what's new, help). Since 0.26
+ */
+export type LayoutWelcomeSection = "start" | "recent" | "connect" | "plugins" | "learn";
+
+export const LAYOUT_WELCOME_SECTIONS: readonly LayoutWelcomeSection[] = ["start", "recent", "connect", "plugins", "learn"];
+
+/**
+ * Something on the welcome page, shown while no file is open. With `section` (since 0.26) it is an entry in that
+ * section, by `order`; render `null` when there is nothing to show, e.g. a Connect entry once a connection exists, and a
+ * section with nothing to show is left out. Without it, a card below the sections. Use the `welcome-link` class on a
+ * button (icon, label, and an optional `welcome-link-hint`) to look like core's entries.
+ */
 export type LayoutWelcomeContribution = {
   id: string;
   order?: number;
+  section?: LayoutWelcomeSection;
   render: () => ReactNode;
 };
 

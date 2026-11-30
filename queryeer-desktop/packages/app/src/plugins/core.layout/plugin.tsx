@@ -1,3 +1,4 @@
+import { installCodiconGlyphs } from "./codicon-glyphs";
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
 import { confirmCloseDirtyFile } from "../../renderer/shell/close-file-guard";
 import {
@@ -24,6 +25,8 @@ export const coreLayoutPlugin: Plugin = {
     description: "Registers baseline panel layout capabilities"
   },
   activate: (context) => {
+    // Codicons shown before Monaco creates an editor, e.g. on the welcome page, need their glyphs
+    installCodiconGlyphs();
     context.commands.registerCommand({
       id: "core.layout.openEditor",
       title: "Open Editor",
@@ -184,19 +187,6 @@ export const coreLayoutPlugin: Plugin = {
       alignment: "east",
       commandId: "core.layout.togglePanel",
       icon: "panel"
-    });
-
-    context.layout.registerWelcome({
-      id: "core.layout.welcome",
-      order: 10,
-      render: () => (
-        <div className="panel-card">
-          <h3>Workspace ready</h3>
-          <p>
-            Shell zones are active: menu, toolbar, status bar, sidebars, and main area.
-          </p>
-        </div>
-      )
     });
 
     context.layout.registerTabContextMenu({

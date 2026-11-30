@@ -1,5 +1,7 @@
+import { createElement } from "react";
 import type { Plugin } from "@queryeer/api/plugin/Plugin.js";
-import { getCoreSettingsService, runCoreSettingsOncePerVersion, type AppVersionChange } from "../core.settings/service";
+import { DOCUMENTATION_URL, LearnWelcome } from "./LearnWelcome";
+import { getCoreSettingsService, openCoreSettings, runCoreSettingsOncePerVersion, type AppVersionChange } from "../core.settings/service";
 import { openAboutDialog, requestAboutTab, setAppMetadata, setDesktopChangelog, setBackendChangelogs, takeRequestedAboutTab } from "./about-service.js";
 import { highlightsBetween, isUpgrade, latestHighlights, parseHighlights, updatedPlugins } from "./whats-new";
 import { getWhatsNewState, openWhatsNew, setWhatsNewActions, settleWhatsNewDecision, SHOW_WHATS_NEW_SETTING_ID, type WhatsNewContent } from "./whats-new-service";
@@ -144,6 +146,21 @@ export const coreAboutPlugin: Plugin = {
       order: 5,
       parentId: "core.menu.help",
       commandId: WHATS_NEW_COMMAND_ID
+    });
+
+    const appVersion = async () => (await window.appShell.getAboutMetadata()).appVersion;
+    context.layout.registerWelcome({
+      id: "core.about.welcome.learn",
+      section: "learn",
+      order: 10,
+      render: () =>
+        createElement(LearnWelcome, {
+          appVersion,
+          whatsNew: () => void context.commands.executeCommand(WHATS_NEW_COMMAND_ID),
+          shortcuts: () => openCoreSettings("core.commands.keybindings"),
+          documentation: () => void window.appShell.openExternal(DOCUMENTATION_URL),
+          about: () => void context.commands.executeCommand("core.commands.about")
+        })
     });
 
     runCoreSettingsOncePerVersion(

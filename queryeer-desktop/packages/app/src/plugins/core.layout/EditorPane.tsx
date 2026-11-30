@@ -5,6 +5,7 @@ import type {
   LayoutWelcomeContribution
 } from "@queryeer/api/extensions/LayoutExtension";
 import PluginErrorBoundary from "./PluginErrorBoundary";
+import { WelcomePage } from "./WelcomePage";
 
 type EditorPaneProps = {
   activeFile: FileEntity | null;
@@ -29,14 +30,9 @@ export function EditorPane({ activeFile, activeEditor, editorInstanceContext, we
             })}
           </div>
         </PluginErrorBoundary>
-      ) : welcomes.length > 0 ? (
-        welcomes.map((welcome) => (
-          <PluginErrorBoundary key={welcome.id} pluginId={welcome.id}>
-            <article className="panel-card panel-card-wide">
-              {welcome.render()}
-            </article>
-          </PluginErrorBoundary>
-        ))
+      ) : welcomes.length > 0 && editorInstanceContext.editorGroupIndex === 0 ? (
+        // In the first editor group only: a split shows it once
+        <WelcomePage welcomes={welcomes} />
       ) : null}
     </div>
   );

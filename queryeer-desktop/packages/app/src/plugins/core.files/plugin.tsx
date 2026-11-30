@@ -4,6 +4,7 @@ import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import { fileUriToPath } from "@queryeer/api/files/Resolvers";
 import { getCoreSettingsService, onCoreSettingsServiceInitialized } from "../core.settings/service";
 import { DocumentIcon } from "./DocumentIcon";
+import { NewFileLinks, RecentFileLinks } from "./WelcomeEntries";
 import { MimeTypesSettingsEditor } from "./MimeTypesSettingsEditor";
 import { getCommandContext } from "../core.commands/command-context-accessor";
 
@@ -542,6 +543,31 @@ export const coreFilesPlugin: Plugin = {
       }
     });
 
+    // The welcome page: New and Open, and the recent files (opened by File → Open Recent's commands)
+    context.layout.registerWelcome({
+      id: "core.files.welcome.new",
+      section: "start",
+      order: 10,
+      render: () => (
+        <NewFileLinks
+          options={listConfiguredNewFileMimeTypeOptions(context)}
+          onNew={(mimeType) => void createNewFileFromMimeType(context, mimeType)}
+          onOpen={() => void context.commands.executeCommand("core.files.open")}
+        />
+      )
+    });
+    const loadRecentFiles = () => window.appShell.getRecentFiles();
+    // Set below, with File → Open Recent's commands
+    let openRecentFileFromWelcome: (uri: string) => Promise<void> = async () => undefined;
+    context.layout.registerWelcome({
+      id: "core.files.welcome.recent",
+      section: "recent",
+      order: 10,
+      render: () => (
+        <RecentFileLinks load={loadRecentFiles} open={(uri) => openRecentFileFromWelcome(uri)} />
+      )
+    });
+
     context.layout.registerToolbarAction({
       id: "core.files.toolbar.open",
       order: 20,
@@ -717,6 +743,39 @@ export const coreFilesPlugin: Plugin = {
       }
     });
 
+    /** Opens a recent file, or offers to remove it from the list when it is gone. */
+    const openRecentFile = async (uri: string): Promise<void> => {
+      const stat = await window.appShell.getStat({ uri });
+      if (!stat.success || !stat.stat?.isFile) {
+        const result = await context.dialog.showMessage({
+          title: "File Not Found",
+          message: `The file "${uri.split("/").pop()}" could not be found.`,
+          severity: "warning",
+          detail: "It may have been moved or deleted. Remove it from recent files?",
+          options: [
+            { label: "Remove", value: "remove" },
+            { label: "Cancel", value: "cancel" }
+          ]
+        });
+        if (result.action === "remove") {
+          await window.appShell.removeRecentFile(uri);
+        }
+        return;
+      }
+
+      await context.fileMediator.openFile(uri);
+      try {
+        const settings = getCoreSettingsService();
+        const maxCount = settings?.getValue("core.files.recentFilesMaxCount") as
+          | number
+          | undefined;
+        await window.appShell.addRecentFile(uri, maxCount);
+      } catch {
+        // best effort
+      }
+    };
+    openRecentFileFromWelcome = openRecentFile;
+
     for (let i = 0; i < 10; i++) {
       const index = i;
       context.commands.registerCommand({
@@ -725,37 +784,8 @@ export const coreFilesPlugin: Plugin = {
         handler: async () => {
           const entries = await window.appShell.getRecentFiles();
           const entry = entries[index];
-          if (!entry) {
-            return;
-          }
-
-          const stat = await window.appShell.getStat({ uri: entry.uri });
-          if (!stat.success || !stat.stat?.isFile) {
-            const result = await context.dialog.showMessage({
-              title: "File Not Found",
-              message: `The file "${entry.uri.split("/").pop()}" could not be found.`,
-              severity: "warning",
-              detail: "It may have been moved or deleted. Remove it from recent files?",
-              options: [
-                { label: "Remove", value: "remove" },
-                { label: "Cancel", value: "cancel" }
-              ]
-            });
-            if (result.action === "remove") {
-              await window.appShell.removeRecentFile(entry.uri);
-            }
-            return;
-          }
-
-          await context.fileMediator.openFile(entry.uri);
-          try {
-            const settings = getCoreSettingsService();
-            const maxCount = settings?.getValue("core.files.recentFilesMaxCount") as
-              | number
-              | undefined;
-            await window.appShell.addRecentFile(entry.uri, maxCount);
-          } catch {
-            // best effort
+          if (entry) {
+            await openRecentFile(entry.uri);
           }
         }
       });

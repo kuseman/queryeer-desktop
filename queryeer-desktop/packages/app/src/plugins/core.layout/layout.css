@@ -730,3 +730,124 @@
     align-items: flex-start;
   }
 }
+
+/* Welcome page: shown while no file is open (WelcomePage.tsx) */
+
+.welcome-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 40px clamp(16px, 6vw, 72px);
+  color: var(--text-0);
+  container-type: inline-size;
+}
+
+.welcome-header h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.welcome-header p {
+  margin: 4px 0 28px;
+  color: var(--text-1);
+}
+
+.welcome-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 48px;
+  max-width: 980px;
+}
+
+@container (max-width: 640px) {
+  .welcome-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.welcome-section {
+  margin-bottom: 24px;
+}
+
+/* A section whose entries all render nothing */
+.welcome-section:not(:has(.welcome-entry > *)) {
+  display: none;
+}
+
+.welcome-section h2 {
+  margin: 0 0 8px;
+  color: var(--text-1);
+  font-size: var(--ui-font-size-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.welcome-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  /* The label in the text color, readable in every theme; the icon in the accent */
+  color: var(--text-0);
+  cursor: pointer;
+  padding: 4px 6px;
+  text-align: left;
+  font: inherit;
+}
+
+.welcome-link:hover,
+.welcome-link:focus-visible {
+  background: var(--titlebar-hover);
+}
+
+.welcome-link:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.welcome-link .codicon,
+.welcome-link-icon {
+  color: var(--accent);
+}
+
+.welcome-link .codicon,
+.welcome-link-icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+}
+
+.welcome-link-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.welcome-link-label {
+  white-space: nowrap;
+}
+
+.welcome-link-hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome-note {
+  margin: 2px 6px 6px;
+  color: var(--text-1);
+}
+
+.welcome-card {
+  max-width: 980px;
+  margin-top: 12px;
+}
