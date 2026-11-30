@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
-import { filesAreStructurallyIdentical } from "./file-entity-utils";
+import { filesAreIdenticalForList, filesAreStructurallyIdentical } from "./file-entity-utils";
 
 function makeFile(overrides: Partial<FileEntity> = {}): FileEntity {
   return {
@@ -36,5 +36,34 @@ describe("filesAreStructurallyIdentical", () => {
     const next = [makeFile({ editorId: "core.graph.viewer" })];
 
     expect(filesAreStructurallyIdentical(previous, next)).toBe(false);
+  });
+});
+
+describe("filesAreIdenticalForList", () => {
+  it("ignores metadata, view state and what else a list doesn't show", () => {
+    const previous = [makeFile({ metadata: { schedule: "idle" } })];
+    expect(filesAreIdenticalForList(previous, [makeFile({ metadata: { schedule: "running", sessionId: "s1" } })])).toBe(true);
+    expect(filesAreIdenticalForList(previous, [makeFile({ runtimeViewState: { scroll: 10 } })])).toBe(true);
+    expect(filesAreIdenticalForList(previous, [makeFile({ persistentViewState: { folded: [1] } })])).toBe(true);
+    expect(filesAreIdenticalForList(previous, [makeFile({ version: 7, editorId: "core.graph.viewer", backupUri: "file:///b", hasRecoveredBackup: true })])).toBe(true);
+    expect(filesAreIdenticalForList(previous, [makeFile({ engineBinding: { engineId: "jdbc", connectionId: "pg" } })])).toBe(false);
+  });
+
+  it("compares the engine binding by value, and sees what the list shows", () => {
+    const bound = (connectionId: string) => [makeFile({ engineBinding: { engineId: "jdbc", connectionId } })];
+    expect(filesAreIdenticalForList(bound("pg"), bound("pg"))).toBe(true);
+    expect(filesAreIdenticalForList(bound("pg"), bound("mssql"))).toBe(false);
+    for (const change of [
+      { fileId: "file-2" },
+      { uri: "file:///other.sql" },
+      { mimeType: "text/plain" },
+      { dirtyVsBackend: true },
+      { dirtyVsDisk: true },
+      { diskState: "deleted" },
+      { openedAt: "2026-02-01T00:00:00.000Z" }
+    ] as Partial<FileEntity>[]) {
+      expect(filesAreIdenticalForList([makeFile()], [makeFile(change)]), JSON.stringify(change)).toBe(false);
+    }
+    expect(filesAreIdenticalForList([makeFile()], [])).toBe(false);
   });
 });

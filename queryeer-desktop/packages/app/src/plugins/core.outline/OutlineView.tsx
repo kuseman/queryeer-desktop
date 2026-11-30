@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { OutlineSymbol } from "@queryeer/api/extensions/OutlineExtension";
 import type { EditorRegistry } from "@queryeer/api/editor/EditorCapability";
 import { OutlineStore } from "./OutlineStore";
@@ -33,21 +33,27 @@ function flattenVisibleSymbols(symbols: OutlineSymbol[], expandedIds: Set<string
 
 const OUTLINE_TREE_FOCUS_ID = "outline-tree-focus-target";
 
-function OutlineSymbolNode({
+/**
+ * One symbol's row. Memoized, with its expanded and selected state as props rather than read from the store, so a
+ * re-render of the sidebar (e.g. on every query run) doesn't re-render an unchanged outline (#237).
+ */
+const OutlineSymbolNode = memo(function OutlineSymbolNode({
   symbol,
   store,
   depth = 0,
+  isExpanded,
+  isSelected,
   onFocusTarget,
   onNavigateToSymbol
 }: {
   symbol: OutlineSymbol;
   store: OutlineStore;
   depth?: number;
+  isExpanded: boolean;
+  isSelected: boolean;
   onFocusTarget: () => void;
   onNavigateToSymbol: (symbol: OutlineSymbol) => void;
 }): JSX.Element {
-  const isExpanded = store.getState().expandedSymbolIds.has(symbol.id);
-  const isSelected = store.getState().selectedSymbolId === symbol.id;
   const hasChildren = symbol.children && symbol.children.length > 0;
 
   const handleClick = useCallback(() => {
@@ -82,15 +88,20 @@ function OutlineSymbolNode({
       {symbol.detail && <span className="outline-symbol-detail">{symbol.detail}</span>}
     </div>
   );
-}
+});
 
-function OutlineSymbolTree({
+/** The visible rows; memoized on the symbols and the expanded and selected state, which the store replaces when they change. */
+const OutlineSymbolTree = memo(function OutlineSymbolTree({
   symbols,
+  expandedIds,
+  selectedId,
   store,
   onFocusTarget,
   onNavigateToSymbol
 }: {
   symbols: OutlineSymbol[];
+  expandedIds: Set<string>;
+  selectedId: string | null;
   store: OutlineStore;
   onFocusTarget: () => void;
   onNavigateToSymbol: (symbol: OutlineSymbol) => void;
@@ -98,10 +109,19 @@ function OutlineSymbolTree({
   const renderSymbols = (symbols: OutlineSymbol[], depth: number): JSX.Element[] => {
     const result: JSX.Element[] = [];
     for (const symbol of symbols) {
-      const isExpanded = store.getState().expandedSymbolIds.has(symbol.id);
+      const isExpanded = expandedIds.has(symbol.id);
       const hasChildren = symbol.children && symbol.children.length > 0;
       result.push(
-        <OutlineSymbolNode key={symbol.id} symbol={symbol} store={store} depth={depth} onFocusTarget={onFocusTarget} onNavigateToSymbol={onNavigateToSymbol} />
+        <OutlineSymbolNode
+          key={symbol.id}
+          symbol={symbol}
+          store={store}
+          depth={depth}
+          isExpanded={isExpanded}
+          isSelected={selectedId === symbol.id}
+          onFocusTarget={onFocusTarget}
+          onNavigateToSymbol={onNavigateToSymbol}
+        />
       );
       if (isExpanded && hasChildren) {
         result.push(...renderSymbols(symbol.children!, depth + 1));
@@ -111,6 +131,10 @@ function OutlineSymbolTree({
   };
 
   return <>{renderSymbols(symbols, 0)}</>;
+});
+
+function focusOutlineTree(): void {
+  document.getElementById(OUTLINE_TREE_FOCUS_ID)?.focus();
 }
 
 export function OutlineView({
@@ -184,11 +208,6 @@ export function OutlineView({
       symbolsChangeDisposableRef.current = null;
     };
   }, [editorRegistry, loadSymbols, store]);
-
-  const focusOutlineTree = () => {
-    const el = document.getElementById(OUTLINE_TREE_FOCUS_ID);
-    el?.focus();
-  };
 
   const handleTreeKeyDown = useCallback((e: React.KeyboardEvent) => {
     const state = store.getState();
@@ -276,7 +295,14 @@ export function OutlineView({
           aria-label="Document outline"
           onKeyDown={handleTreeKeyDown}
         >
-          <OutlineSymbolTree symbols={state.symbols} store={store} onFocusTarget={focusOutlineTree} onNavigateToSymbol={navigateToSymbol} />
+          <OutlineSymbolTree
+            symbols={state.symbols}
+            expandedIds={state.expandedSymbolIds}
+            selectedId={state.selectedSymbolId}
+            store={store}
+            onFocusTarget={focusOutlineTree}
+            onNavigateToSymbol={navigateToSymbol}
+          />
         </div>
       </div>
       {helpDialog}
