@@ -3,6 +3,7 @@ import type { Plugin } from "@queryeer/api/plugin/Plugin";
 import type { MarketplacePlugin, MarketplaceState } from "@queryeer/api/plugin/PluginMarketplace";
 import { getCoreSettingsService } from "../core.settings/service";
 import { marketplaceStore, pluginsWithUpdates, updatesKey, type MarketplaceStore } from "./marketplace-store";
+import { PluginsWelcome } from "./PluginsWelcome";
 
 export const PLUGIN_UPDATE_CHECK_SETTING_ID = "core.marketplace.updateCheck.enabled";
 export const CHECK_PLUGIN_UPDATES_COMMAND_ID = "core.marketplace.checkForUpdates";
@@ -137,6 +138,20 @@ export const coreMarketplacePlugin: Plugin = {
       marketplaceStore.requestTab("updates");
       context.commands.executeCommand("core.plugins.open").catch(() => undefined);
     };
+    context.layout.registerWelcome({
+      id: "core.marketplace.welcome",
+      section: "plugins",
+      order: 10,
+      render: () => (
+        <PluginsWelcome
+          show={(tab) => {
+            marketplaceStore.requestTab(tab);
+            context.commands.executeCommand("core.plugins.open").catch(() => undefined);
+          }}
+        />
+      )
+    });
+
     const notifyUpdates = createUpdateNotifier({
       notify: (notification) => context.notifications.notify(notification),
       showUpdates,
