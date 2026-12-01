@@ -1,17 +1,30 @@
 package com.queryeer.backend.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.queryeer.backend.api.BackendPlugin;
 import com.queryeer.backend.api.BackendPluginContext;
 import com.queryeer.backend.api.PluginDescriptor;
+import com.queryeer.backend.api.metadata.MetadataCache;
+import com.queryeer.backend.api.metadata.MetadataCachePolicy;
+import com.queryeer.backend.api.metadata.MetadataCrawler;
+import com.queryeer.backend.api.metadata.MetadataNode;
 import com.queryeer.backend.contract.BackendErrorCode;
+import com.queryeer.backend.core.metadata.MetadataCacheService;
 import com.queryeer.backend.core.security.SecuritySession;
 
 class PluginActionServiceTest
@@ -139,6 +152,95 @@ class PluginActionServiceTest
                 .register("late", _ -> "too late"));
         assertCode(BackendErrorCode.ACTION_NOT_FOUND, () -> runtime.actions()
                 .invoke("kafka", "late", null));
+    }
+
+    @Test
+    void aPluginCantUseTheMetadataPrefixWhichCoreReserves()
+    {
+        PluginActionService actions = new PluginActionService();
+        assertThrows(IllegalArgumentException.class, () -> actions.forPlugin("kafka")
+                .register("metadata.snapshot", _ -> "mine"));
+        actions.forCore("kafka")
+                .register("metadata.snapshot", _ -> "core's");
+        assertEquals("core's", actions.invoke("kafka", "metadata.snapshot", null));
+    }
+
+    @Test
+    void aPluginsMetadataCacheClosesBeforeThePluginDeactivates(@TempDir Path directory) throws Exception
+    {
+        BackendPlatformServices services = BackendPlatformServices.fileBased(Map.of(), new SecuritySession());
+        List<String> events = new CopyOnWriteArrayList<>();
+        AtomicReference<MetadataCache> cache = new AtomicReference<>();
+        CountDownLatch crawling = new CountDownLatch(1);
+        MetadataCrawler crawler = new MetadataCrawler()
+        {
+            @Override
+            public int formatVersion()
+            {
+                return 1;
+            }
+
+            @Override
+            public List<String> connectionIds()
+            {
+                return List.of();
+            }
+
+            @Override
+            public List<MetadataNode> crawl(String connectionId, List<String> path) throws Exception
+            {
+                crawling.countDown();
+                try
+                {
+                    Thread.sleep(30_000);
+                }
+                catch (InterruptedException e)
+                {
+                    events.add("crawl interrupted");
+                    throw e;
+                }
+                return List.of();
+            }
+        };
+        PluginDescriptor descriptor = new PluginDescriptor("kafka", "kafka", "1.0.0", List.of(), List.of(), List.of(), Map.of(), List.of());
+        BackendPlugin plugin = new BackendPlugin()
+        {
+            @Override
+            public PluginDescriptor descriptor()
+            {
+                return descriptor;
+            }
+
+            @Override
+            public void activate(BackendPluginContext context, PluginDescriptor pluginDescriptor)
+            {
+                cache.set(context.metadataCache()
+                        .register(crawler, MetadataCachePolicy.defaults()));
+            }
+
+            @Override
+            public void deactivate()
+            {
+                events.add("deactivate");
+            }
+        };
+        try (MetadataCacheService metadataCaches = new MetadataCacheService(directory, services.events(), services.logger()))
+        {
+            PluginRuntime runtime = new PluginRuntime(metadataCaches);
+            runtime.register(plugin);
+            runtime.activateAll(services.pluginContext());
+            assertNotNull(runtime.actions()
+                    .invoke("kafka", "metadata.status", Map.of()));
+
+            cache.get()
+                    .refresh("local", List.of(), false);
+            assertTrue(crawling.await(10, TimeUnit.SECONDS));
+            runtime.deactivateAll();
+
+            assertEquals(List.of("crawl interrupted", "deactivate"), events);
+            assertCode(BackendErrorCode.ACTION_NOT_FOUND, () -> runtime.actions()
+                    .invoke("kafka", "metadata.status", Map.of()));
+        }
     }
 
     @Test

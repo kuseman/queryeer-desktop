@@ -15,16 +15,30 @@ import com.queryeer.backend.api.PluginActionRegistry;
 import com.queryeer.backend.api.PluginServiceRegistry;
 import com.queryeer.backend.api.QueryEngineRegistry;
 import com.queryeer.backend.api.SchedulerService;
+import com.queryeer.backend.api.metadata.MetadataCacheRegistry;
 
 /**
  * The shared plugin context, as one plugin sees it: it knows which of that plugin's dependencies are active, registers backend actions under that plugin's id, and collects the errors the plugin logs
  * while it activates (e.g. an optional feature it skipped), for its status.
  */
-record PluginScopedContext(BackendPluginContext delegate, Set<String> activeDependencies, PluginActionRegistry pluginActions, ActivationErrors activationErrors) implements BackendPluginContext
+record PluginScopedContext(BackendPluginContext delegate, Set<String> activeDependencies, PluginActionRegistry pluginActions, MetadataCacheRegistry metadataCacheRegistry,
+        ActivationErrors activationErrors) implements BackendPluginContext
 {
     PluginScopedContext(BackendPluginContext delegate, Set<String> activeDependencies, PluginActionRegistry pluginActions)
     {
-        this(delegate, activeDependencies, pluginActions, new ActivationErrors());
+        this(delegate, activeDependencies, pluginActions, null, new ActivationErrors());
+    }
+
+    PluginScopedContext(BackendPluginContext delegate, Set<String> activeDependencies, PluginActionRegistry pluginActions, MetadataCacheRegistry metadataCacheRegistry)
+    {
+        this(delegate, activeDependencies, pluginActions, metadataCacheRegistry, new ActivationErrors());
+    }
+
+    @Override
+    public MetadataCacheRegistry metadataCache()
+    {
+        return metadataCacheRegistry != null ? metadataCacheRegistry
+                : delegate.metadataCache();
     }
 
     @Override

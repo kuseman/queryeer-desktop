@@ -26,6 +26,7 @@ import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
@@ -47,7 +48,9 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import com.queryeer.backend.api.metadata.MetadataMatch;
 import com.queryeer.backend.api.metadata.MetadataNode;
+import com.queryeer.backend.api.metadata.MetadataQuery;
 import com.queryeer.backend.core.MapperUtils;
 
 import tools.jackson.core.type.TypeReference;
@@ -73,6 +76,8 @@ final class MetadataStore implements AutoCloseable
     static final long MAX_FILE_BYTES = 100L * 1024L * 1024L;
     static final long COMPACT_ABOVE_BYTES = 20L * 1024L * 1024L;
     static final long OPEN_TIMEOUT_MS = 10_000L;
+    /** The version of the store's own tables; raise it when they change. */
+    static final int STORE_SCHEMA_VERSION = 1;
     private static final String FILE_SUFFIX = ".mv.db";
     /** The SQLState of an open that timed out, so it isn't taken for corruption. */
     private static final String OPEN_TIMEOUT_STATE = "QMOTO";
@@ -191,6 +196,74 @@ final class MetadataStore implements AutoCloseable
     Optional<LevelRecord> readLevelRecord(String connectionId, List<String> path)
     {
         return read(connectionId, connection -> readLevelRecord(connection, path));
+    }
+
+    /**
+     * Nodes matching the query, at any depth under its path: shallower first, then by name. Names match case-insensitively; a prefix uses the name index. Children aren't read, so matches have none.
+     */
+    List<MetadataMatch> find(String connectionId, MetadataQuery query)
+    {
+        return read(connectionId, connection ->
+        {
+            Meta meta = readMeta(connection);
+            if (meta != null
+                    && meta.formatVersion() != formatVersion)
+            {
+                return List.<MetadataMatch>of();
+            }
+            StringBuilder sql = new StringBuilder("select path_key, name, kind, attributes_json, crawlable from node where 1 = 1");
+            List<Object> parameters = new ArrayList<>();
+            if (!query.under()
+                    .isEmpty())
+            {
+                String prefix = MetadataPaths.descendantPrefix(MetadataPaths.key(query.under()));
+                sql.append(" and left(path_key, ?) = ?");
+                parameters.add(prefix.length());
+                parameters.add(prefix);
+            }
+            if (!query.kinds()
+                    .isEmpty())
+            {
+                sql.append(" and kind = any(?)");
+                parameters.add(query.kinds()
+                        .toArray(String[]::new));
+            }
+            if (query.name() != null)
+            {
+                if (query.namePrefix())
+                {
+                    sql.append(" and name_lower like ? escape '\\'");
+                    parameters.add(likeEscape(lower(query.name())) + "%");
+                }
+                else
+                {
+                    sql.append(" and name_lower = ?");
+                    parameters.add(lower(query.name()));
+                }
+            }
+            sql.append(" order by depth, name_lower, path_key limit ?");
+            parameters.add(query.limit());
+            List<MetadataMatch> matches = new ArrayList<>();
+            try (PreparedStatement statement = connection.prepareStatement(sql.toString()))
+            {
+                for (int i = 0; i < parameters.size(); i++)
+                {
+                    statement.setObject(i + 1, parameters.get(i));
+                }
+                try (ResultSet resultSet = statement.executeQuery())
+                {
+                    while (resultSet.next())
+                    {
+                        String json = resultSet.getString(4);
+                        Map<String, Object> attributes = json == null ? Map.of()
+                                : MapperUtils.MAPPER.readValue(json, ATTRIBUTES_TYPE);
+                        MetadataNode node = new MetadataNode(resultSet.getString(2), resultSet.getString(3), attributes, List.of(), resultSet.getBoolean(5));
+                        matches.add(new MetadataMatch(MetadataPaths.path(resultSet.getString(1)), node));
+                    }
+                }
+            }
+            return matches;
+        }).orElse(List.of());
     }
 
     /** Every level of the connection that was attempted or used, the root first. */
@@ -473,7 +546,26 @@ final class MetadataStore implements AutoCloseable
 
     private <T> Optional<T> read(Slot slot, SqlWork<T> work)
     {
-        CompletableFuture<T> future = CompletableFuture.supplyAsync(() ->
+        // A closed store reads as empty: e.g. a plugin's deactivate, or a crawler thread that outlived it
+        if (closed)
+        {
+            return Optional.empty();
+        }
+        CompletableFuture<T> future;
+        try
+        {
+            future = readAsync(slot, work);
+        }
+        catch (RejectedExecutionException e)
+        {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(await(future));
+    }
+
+    private <T> CompletableFuture<T> readAsync(Slot slot, SqlWork<T> work)
+    {
+        return CompletableFuture.supplyAsync(() ->
         {
             Lock shared = slot.lock.readLock();
             shared.lock();
@@ -492,6 +584,15 @@ final class MetadataStore implements AutoCloseable
             {
                 throw e;
             }
+            catch (SQLException e)
+            {
+                // The first write creates the file before its tables: a read in between finds nothing yet
+                if (isMissingTable(e))
+                {
+                    return null;
+                }
+                throw new MetadataStoreException("Reading the metadata of " + slot.file() + " failed: " + e.getMessage(), e);
+            }
             catch (Exception e)
             {
                 throw new MetadataStoreException("Reading the metadata of " + slot.file() + " failed: " + e.getMessage(), e);
@@ -501,7 +602,14 @@ final class MetadataStore implements AutoCloseable
                 shared.unlock();
             }
         }, pool);
-        return Optional.ofNullable(await(future));
+    }
+
+    /** H2's "table not found" (in a database with tables, and in an empty one) and "column not found": tables not created yet, or of an older store schema, rebuilt by the next write. */
+    private static boolean isMissingTable(SQLException e)
+    {
+        return e.getErrorCode() == 42102
+                || e.getErrorCode() == 42104
+                || e.getErrorCode() == 42122;
     }
 
     private <T> CompletableFuture<T> write(Slot slot, SqlWork<T> work)
@@ -685,6 +793,26 @@ final class MetadataStore implements AutoCloseable
         }
         try (Statement statement = connection.createStatement())
         {
+            // The tables' own version, apart from the crawler's format: tables of another one are dropped and created again, keeping meta (the pause)
+            statement.execute("create table if not exists store_schema(id int primary key, version int not null)");
+            int schemaVersion;
+            try (ResultSet resultSet = statement.executeQuery("select version from store_schema where id = 1"))
+            {
+                schemaVersion = resultSet.next() ? resultSet.getInt(1)
+                        : 0;
+            }
+            if (schemaVersion != STORE_SCHEMA_VERSION)
+            {
+                statement.execute("drop table if exists node");
+                statement.execute("drop table if exists level_state");
+                statement.execute("drop table if exists crawl_run");
+                statement.execute("merge into store_schema(id, version) key(id) values (1, " + STORE_SCHEMA_VERSION + ")");
+                // A meta row of an older file: its next crawl stores the fingerprint again
+                if (columnExists(connection, "META", "FINGERPRINT"))
+                {
+                    statement.execute("update meta set fingerprint = null where id = 1");
+                }
+            }
             statement.execute("""
                     create table if not exists meta(
                       id int primary key,
@@ -699,6 +827,8 @@ final class MetadataStore implements AutoCloseable
                       level_key varchar not null,
                       ord int not null,
                       name varchar not null,
+                      name_lower varchar not null,
+                      depth int not null,
                       kind varchar not null,
                       attributes_json clob,
                       crawlable boolean not null,
@@ -706,6 +836,7 @@ final class MetadataStore implements AutoCloseable
                       last_seen_run bigint not null)""");
             statement.execute("create index if not exists node_parent on node(parent_key, ord)");
             statement.execute("create index if not exists node_level on node(level_key)");
+            statement.execute("create index if not exists node_name on node(name_lower)");
             statement.execute("""
                     create table if not exists level_state(
                       path_key varchar primary key,
@@ -744,6 +875,20 @@ final class MetadataStore implements AutoCloseable
         slot.prepared = true;
     }
 
+    private static boolean columnExists(Connection connection, String table, String column) throws SQLException
+    {
+        try (PreparedStatement statement = connection.prepareStatement("select count(*) from information_schema.columns where table_schema = 'PUBLIC' and table_name = ? and column_name = ?"))
+        {
+            statement.setString(1, table);
+            statement.setString(2, column);
+            try (ResultSet resultSet = statement.executeQuery())
+            {
+                resultSet.next();
+                return resultSet.getInt(1) > 0;
+            }
+        }
+    }
+
     /** Empties the file for this store's format version, keeping its pause. */
     private void resetFormat(Connection connection) throws SQLException
     {
@@ -768,8 +913,7 @@ final class MetadataStore implements AutoCloseable
         catch (SQLException e)
         {
             // A file from before its tables exist
-            if (e.getErrorCode() == 42104
-                    || e.getErrorCode() == 42102)
+            if (isMissingTable(e))
             {
                 return null;
             }
@@ -808,7 +952,7 @@ final class MetadataStore implements AutoCloseable
             {
                 continue;
             }
-            rows.add(new Row(nodeKey, pending.parentKey(), pending.ord(), pending.node()));
+            rows.add(new Row(nodeKey, pending.parentKey(), pending.ord(), nodePath.size(), pending.node()));
             int childOrd = 0;
             // A crawlable node's children come from its own crawl
             if (!pending.node()
@@ -837,8 +981,8 @@ final class MetadataStore implements AutoCloseable
 
         boolean changed = false;
         try (PreparedStatement merge = connection.prepareStatement("""
-                merge into node(path_key, parent_key, level_key, ord, name, kind, attributes_json, crawlable, content_hash, last_seen_run)
-                key(path_key) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""))
+                merge into node(path_key, parent_key, level_key, ord, name, name_lower, depth, kind, attributes_json, crawlable, content_hash, last_seen_run)
+                key(path_key) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""))
         {
             for (Row row : rows)
             {
@@ -854,15 +998,14 @@ final class MetadataStore implements AutoCloseable
                 merge.setString(2, row.parentKey());
                 merge.setString(3, levelKey);
                 merge.setInt(4, row.ord());
-                merge.setString(5, row.node()
-                        .name());
-                merge.setString(6, row.node()
-                        .kind());
-                merge.setString(7, attributes);
-                merge.setBoolean(8, row.node()
-                        .crawlable());
-                merge.setString(9, hash);
-                merge.setLong(10, runId);
+                merge.setString(5, node.name());
+                merge.setString(6, lower(node.name()));
+                merge.setInt(7, row.depth());
+                merge.setString(8, node.kind());
+                merge.setString(9, attributes);
+                merge.setBoolean(10, node.crawlable());
+                merge.setString(11, hash);
+                merge.setLong(12, runId);
                 merge.addBatch();
             }
             merge.executeBatch();
@@ -925,7 +1068,7 @@ final class MetadataStore implements AutoCloseable
     {
     }
 
-    private record Row(String key, String parentKey, int ord, MetadataNode node)
+    private record Row(String key, String parentKey, int ord, int depth, MetadataNode node)
     {
     }
 
@@ -1015,6 +1158,19 @@ final class MetadataStore implements AutoCloseable
             nodes.add(new MetadataNode(row.name(), row.kind(), attributes, build(childrenByParent, row.key()), row.crawlable()));
         }
         return nodes;
+    }
+
+    private static String lower(String name)
+    {
+        return name.toLowerCase(Locale.ROOT);
+    }
+
+    /** Escapes LIKE's wildcards and its escape character, the backslash. */
+    private static String likeEscape(String value)
+    {
+        return value.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     private static LevelRecord readLevelRecord(Connection connection, List<String> path) throws SQLException
@@ -1335,7 +1491,7 @@ final class MetadataStore implements AutoCloseable
         }
     }
 
-    private static ThreadFactory daemonThreads(String name)
+    static ThreadFactory daemonThreads(String name)
     {
         AtomicInteger count = new AtomicInteger();
         return runnable ->

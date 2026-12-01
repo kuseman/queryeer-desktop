@@ -445,6 +445,61 @@ class MetadataStoreTest
     }
 
     @Test
+    void a_file_whose_tables_dont_exist_yet_reads_as_empty() throws Exception
+    {
+        // The first write creates the file before its tables; a read can land in between
+        String hash = java.util.HexFormat.of()
+                .formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                        .digest("c1".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        try (java.sql.Connection connection = new org.h2.Driver().connect("jdbc:h2:file:" + directory.resolve(hash)
+                .toAbsolutePath(), new java.util.Properties()))
+        {
+            assertTrue(connection.isValid(1));
+        }
+
+        assertTrue(store.readLevels("c1")
+                .isEmpty());
+        assertNull(read("c1", List.of(), 1));
+        assertTrue(store.readLevelRecord("c1", List.of())
+                .isEmpty());
+        assertTrue(store.find("c1", com.queryeer.backend.api.metadata.MetadataQuery.all())
+                .isEmpty());
+        assertTrue(problems.isEmpty(), problems.toString());
+    }
+
+    @Test
+    void rebuilds_tables_of_an_older_store_schema_and_keeps_the_pause() throws Exception
+    {
+        String hash = java.util.HexFormat.of()
+                .formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                        .digest("c1".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        try (java.sql.Connection connection = new org.h2.Driver().connect("jdbc:h2:file:" + directory.resolve(hash)
+                .toAbsolutePath(), new java.util.Properties()); java.sql.Statement statement = connection.createStatement())
+        {
+            // The tables of a build before the store had a schema version: no name_lower or depth
+            statement.execute("create table meta(id int primary key, format_version int not null, connection_id varchar not null, fingerprint varchar, paused boolean not null default false)");
+            statement.execute("insert into meta values (1, 1, 'c1', 'fp', true)");
+            statement.execute("create table node(path_key varchar primary key, parent_key varchar not null, level_key varchar not null, ord int not null, name varchar not null, "
+                              + "kind varchar not null, attributes_json clob, crawlable boolean not null, content_hash varchar not null, last_seen_run bigint not null)");
+            statement.execute("insert into node values ('[\"old\"]', '[]', '[]', 0, 'old', 'database', '{}', false, 'x', 1)");
+        }
+
+        assertTrue(store.find("c1", com.queryeer.backend.api.metadata.MetadataQuery.all())
+                .isEmpty());
+        persist("c1", List.of(), List.of(database("sales")), 100);
+
+        assertEquals(List.of("sales"), read("c1", List.of(), 1).stream()
+                .map(MetadataNode::name)
+                .toList());
+        assertEquals(1, store.find("c1", com.queryeer.backend.api.metadata.MetadataQuery.all()
+                .withNamePrefix("SA"))
+                .size());
+        assertTrue(store.readMeta("c1")
+                .orElseThrow()
+                .paused());
+    }
+
+    @Test
     void lists_its_files_with_their_connection_ids_in_clear()
     {
         persist("conn/one", List.of(), List.of(database("sales")), 100);

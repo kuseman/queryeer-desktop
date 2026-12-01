@@ -20,8 +20,26 @@ public final class PluginActionService
     /** Plugins that deactivated or failed to activate: their registries refuse later registrations. */
     private final Set<String> closedPlugins = ConcurrentHashMap.newKeySet();
 
-    /** The registry a plugin's context hands out: it registers under that plugin's id only. */
+    /** The prefix of the actions core registers for a plugin's metadata cache; plugins can't use it (since 0.26). */
+    public static final String RESERVED_PREFIX = "metadata.";
+
+    /** The registry a plugin's context hands out: it registers under that plugin's id only, and refuses the {@value #RESERVED_PREFIX} prefix. */
     public PluginActionRegistry forPlugin(String pluginId)
+    {
+        PluginActionRegistry registry = forCore(pluginId);
+        return (action, handler) ->
+        {
+            if (action != null
+                    && action.startsWith(RESERVED_PREFIX))
+            {
+                throw new IllegalArgumentException("The '" + RESERVED_PREFIX + "' prefix of backend actions is reserved for the metadata cache: '" + action + "'");
+            }
+            registry.register(action, handler);
+        };
+    }
+
+    /** Registers core's own actions under a plugin's id, e.g. its metadata cache's, which may use the reserved prefix. */
+    public PluginActionRegistry forCore(String pluginId)
     {
         requireNonNull(pluginId, "pluginId");
         return (action, handler) ->
