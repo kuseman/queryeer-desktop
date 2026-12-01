@@ -23,6 +23,7 @@ import type { NotificationService } from "../extensions/NotificationExtension.js
 import type { AssistantRegistry } from "../assistant/Assistant.js";
 import type { PluginManifest } from "./PluginManifest.js";
 import type { PluginBackend } from "./PluginBackend.js";
+import type { PluginMetadataCache } from "./MetadataCache.js";
 import type { JdbcDriverRegistry } from "../queryengine/JdbcDriverExtension.js";
 import type { JdbcDialectRegistry } from "../queryengine/JdbcDialectExtension.js";
 import type { NativeQueryEngineRegistry } from "../queryengine/NativeQueryEngineExtension.js";
@@ -63,6 +64,8 @@ export type PluginContext = {
   isDependencyActive(pluginId: string): boolean;
   /** This plugin's backend actions (`context.actions()` on the backend), for UI that isn't a query engine. Since 0.23. */
   backend: PluginBackend;
+  /** Changes of this plugin's metadata cache, which its backend registers (`context.metadataCache()`). Since 0.26. */
+  metadataCache: PluginMetadataCache;
   commands: CommandRegistry;
   filesystems: FileSystemRegistry;
   files: FilesRegistry;

@@ -667,6 +667,34 @@ describe("BackendGateway", () => {
     await gateway.stop();
   });
 
+  it("sends metadata cache changes to their own sink, not to the query events", async () => {
+    const { gateway, transport } = createGatewayWithTestTransport();
+    const events: { method: string; params: unknown }[] = [];
+    const changes: unknown[] = [];
+    gateway.setRendererSink((method, params) => events.push({ method, params }));
+    gateway.setMetadataCacheChangedSink((notification) => changes.push(notification));
+
+    await gateway.start();
+
+    const params = { pluginId: "com.example.mongodb", connectionId: "local", path: [], nodesChanged: true, revision: 1 };
+    transport.emitEnvelope({
+      protocolVersion: BACKEND_PROTOCOL_VERSION,
+      type: "notification",
+      method: "metadataCache.changed",
+      params
+    } as BackendNotificationEnvelope);
+
+    expect(changes).toEqual([params]);
+    expect(events.some((event) => event.method === "metadataCache.changed")).toBe(false);
+  });
+
+  it("refuses a metadata cache method that isn't one", async () => {
+    const { gateway } = createGatewayWithTestTransport();
+    await gateway.start();
+    const response = await gateway.requestMetadataCache("plugin.invoke" as never, {});
+    expect(response.error?.code).toBe("VALIDATION");
+  });
+
   it("completed notification forwards engineState to renderer", async () => {
     const { gateway, transport } = createGatewayWithTestTransport();
     const events: { method: string; params: unknown }[] = [];

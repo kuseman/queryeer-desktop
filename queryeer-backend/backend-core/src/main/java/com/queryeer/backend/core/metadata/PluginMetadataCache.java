@@ -351,6 +351,16 @@ final class PluginMetadataCache implements MetadataCache
                 : List.of();
     }
 
+    /** The connections that have a file, e.g. one the crawler no longer lists, within its 10 minutes of grace. */
+    List<String> storedConnectionIds()
+    {
+        return store.listFiles()
+                .stream()
+                .map(MetadataStore.Meta::connectionId)
+                .filter(id -> id != null)
+                .toList();
+    }
+
     String connectionTitle(String connectionId)
     {
         try

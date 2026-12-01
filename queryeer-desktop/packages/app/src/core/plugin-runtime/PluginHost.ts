@@ -15,6 +15,7 @@ import type { PluginDiagnostics, PluginProblem } from "./PluginDiagnostics";
 import type { PluginManifest } from "@queryeer/api/plugin/PluginManifest";
 import { PluginRegistry } from "./PluginRegistry";
 import { createPluginBackend } from "./plugin-backend";
+import { createPluginMetadataCache } from "./plugin-metadata-cache";
 import type { ContextValues } from "../../plugins/core.commands/context-values";
 import { planActivation } from "./PluginValidation";
 import { getFileStateRegistry } from "./FileStateRegistryImpl";
@@ -164,7 +165,7 @@ export class PluginHost {
     };
 
     const settingsContributions = this.extensionRegistry.createSettingsRegistry();
-    const sharedContext: Omit<PluginContext, "jdbcDrivers" | "plugin" | "isDependencyActive" | "backend"> = {
+    const sharedContext: Omit<PluginContext, "jdbcDrivers" | "plugin" | "isDependencyActive" | "backend" | "metadataCache"> = {
       commands: this.extensionRegistry.createCommandRegistry(),
       filesystems: this.extensionRegistry.createFileSystemRegistry(),
       files: this.extensionRegistry.createFilesRegistry(),
@@ -274,6 +275,8 @@ export class PluginHost {
         isDependencyActive: (dependencyId: string) => activeDependencies.has(dependencyId),
         // Only this plugin's own backend actions
         backend: createPluginBackend(pluginId),
+        // Only this plugin's own cache changes
+        metadataCache: createPluginMetadataCache(pluginId),
         // One-time task ids are per plugin
         settings: { ...sharedContext.settings, runOnce: (id, run) => runCoreSettingsOnce(`${pluginId}/${id}`, run) },
         jdbcDrivers: this.jdbcDriverRegistry.createRegistry(pluginId)

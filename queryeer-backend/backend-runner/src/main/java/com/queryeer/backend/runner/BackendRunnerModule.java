@@ -105,7 +105,7 @@ public final class BackendRunnerModule
                         .id(), BackendPlugin::descriptor));
         StdioTransportModule.RunningTransport transportServer = new StdioTransportModule().create(input, output, MapperUtils.MAPPER, services.queryEngines(), services.fileRegistryView(),
                 services.events(), () -> runtimeStatusSnapshot(runtime, discoveryFailures), startedAt, services.config(), securitySession, services.changelogRegistry(), descriptorMap::get,
-                services.largeValues(), runtime.actions());
+                services.largeValues(), runtime.actions(), metadataCaches);
         System.err.println(withCorrelation("Queryeer backend runner started (stdio mode).", null));
 
         Thread selfDestruct = new Thread(() ->

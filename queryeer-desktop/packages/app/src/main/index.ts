@@ -740,6 +740,11 @@ app.whenReady().then(async () => {
         win.webContents.send("query:event", { method, params });
       }
     });
+    backendGateway.setMetadataCacheChangedSink((notification) => {
+      if (!win.isDestroyed()) {
+        win.webContents.send("backend:metadata-cache-changed", notification);
+      }
+    });
     backendGateway.setStatusChangedSink((status) => {
       if (!win.isDestroyed()) {
         win.webContents.send("backend:status-changed", status);

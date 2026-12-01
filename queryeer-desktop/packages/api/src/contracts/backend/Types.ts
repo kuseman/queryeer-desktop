@@ -4,6 +4,7 @@ import type {
   BackendRequestMethod
 } from "./Methods.js";
 import type { GraphDocument } from "../graph/GraphDocument.js";
+import type { MetadataChangeEvent, MetadataLevelStatus } from "../plugin/MetadataCache.js";
 
 export type Capability =
   | "backend.runtimeStatus"
@@ -25,7 +26,12 @@ export type Capability =
   | "file.close"
   | "file.change"
   | "settings.module.changed"
-  | "about.pluginChangelogs";
+  | "about.pluginChangelogs"
+  | "metadataCache.list"
+  | "metadataCache.refresh"
+  | "metadataCache.clear"
+  | "metadataCache.setPaused"
+  | "metadataCache.changed";
 
 export type ClientIdentity = {
   name: string;
@@ -481,6 +487,50 @@ export type AboutPluginChangelogsResult = {
   plugins: AboutPluginChangelog[];
 };
 
+/** `metadataCache.list` (since 0.26.0): every plugin's cached connections, for the Metadata panel. */
+export type MetadataCacheListParams = {
+  pluginId?: string;
+  connectionId?: string;
+};
+
+/** A connection of a plugin's metadata cache. A plugin that isn't active (`active: false`) or isn't installed (`installed: false`) only allows Clear. */
+export type MetadataCacheEntry = {
+  pluginId: string;
+  pluginTitle: string;
+  active: boolean;
+  installed: boolean;
+  connectionId: string;
+  connectionTitle: string;
+  paused: boolean;
+  notResponding: boolean;
+  levels: MetadataLevelStatus[];
+};
+
+/** `metadataCache.refresh`: crawls the level at `path` now, or without `path` the root and every level with a usage score. */
+export type MetadataCacheRefreshParams = {
+  pluginId: string;
+  connectionId: string;
+  path?: string[];
+};
+
+/** `metadataCache.clear`: deletes a connection's cache file; an active plugin crawls it again. */
+export type MetadataCacheClearParams = {
+  pluginId: string;
+  connectionId: string;
+};
+
+/** `metadataCache.setPaused`: pauses or resumes a connection's background crawls. */
+export type MetadataCacheSetPausedParams = {
+  pluginId: string;
+  connectionId: string;
+  paused: boolean;
+};
+
+/** `metadataCache.changed`: a level of a plugin's cache changed. */
+export type MetadataCacheChangedNotification = MetadataChangeEvent & {
+  pluginId: string;
+};
+
 export type BackendMethodParamsMap = {
   "backend.handshake": HandshakeParams;
   "backend.runtimeStatus": RuntimeStatusParams;
@@ -496,6 +546,10 @@ export type BackendMethodParamsMap = {
   "file.open": FileOpenParams;
   "file.close": FileCloseParams;
   "about.pluginChangelogs": Record<string, never>;
+  "metadataCache.list": MetadataCacheListParams;
+  "metadataCache.refresh": MetadataCacheRefreshParams;
+  "metadataCache.clear": MetadataCacheClearParams;
+  "metadataCache.setPaused": MetadataCacheSetPausedParams;
 };
 
 export type BackendMethodResultMap = {
@@ -513,6 +567,10 @@ export type BackendMethodResultMap = {
   "file.open": FileOpenResult;
   "file.close": FileCloseResult;
   "about.pluginChangelogs": AboutPluginChangelogsResult;
+  "metadataCache.list": MetadataCacheEntry[];
+  "metadataCache.refresh": null;
+  "metadataCache.clear": null;
+  "metadataCache.setPaused": null;
 };
 
 export type BackendNotificationParamsMap = {
@@ -523,6 +581,7 @@ export type BackendNotificationParamsMap = {
   "queryengine.failed": QueryFailedNotification;
   "file.change": FileChangeNotification;
   "settings.module.changed": SettingsModuleChangedNotification;
+  "metadataCache.changed": MetadataCacheChangedNotification;
 };
 
 export type RequestParamsOf<TMethod extends BackendRequestMethod> =

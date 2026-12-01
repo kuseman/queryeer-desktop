@@ -16,7 +16,8 @@ import type {
   QueryExecuteParams,
   QueryExecuteResult,
   QueryLargeValueReadParams,
-  QueryLargeValueReadResult
+  QueryLargeValueReadResult,
+  MetadataCacheChangedNotification
 } from "@queryeer/api/backend/index.js";
 import type {
   FileWatcherEvent,
@@ -139,6 +140,13 @@ type AppShellApi = {
   readBackendLargeValue: (params: QueryLargeValueReadParams) => Promise<QueryLargeValueReadResult>;
   invokeBackendEngine: (params: EngineInvokeParams) => Promise<EngineInvokeResult>;
   invokeBackendPlugin: (params: PluginInvokeParams, options?: { timeoutMs?: number }) => Promise<PluginInvokeResult>;
+  /** The Metadata panel's requests (`metadataCache.*`). Since 0.26.0. */
+  requestMetadataCache: (
+    method: "metadataCache.list" | "metadataCache.refresh" | "metadataCache.clear" | "metadataCache.setPaused",
+    params?: unknown
+  ) => Promise<{ result?: unknown; error?: { code: string; message: string } }>;
+  /** `metadataCache.changed` notifications of every plugin's cache. Since 0.26.0. */
+  onMetadataCacheChanged: (listener: (notification: MetadataCacheChangedNotification) => void) => () => void;
   openBackendFile: (params: FileOpenParams) => Promise<FileOpenResult>;
   closeBackendFile: (params: FileCloseParams) => Promise<FileCloseResult>;
   notifyBackendFileChange: (params: FileChangeNotification) => Promise<void>;
@@ -386,6 +394,19 @@ const appShellApi: AppShellApi = {
   },
   invokeBackendPlugin: async (params, options) => {
     return ipcRenderer.invoke("backend:plugin-invoke", params, options);
+  },
+  requestMetadataCache: async (method, params) => {
+    return ipcRenderer.invoke("backend:metadata-cache", method, params);
+  },
+  onMetadataCacheChanged: (listener) => {
+    const channel = "backend:metadata-cache-changed";
+    const wrapped = (_event: Electron.IpcRendererEvent, payload: MetadataCacheChangedNotification): void => {
+      listener(payload);
+    };
+    ipcRenderer.on(channel, wrapped);
+    return () => {
+      ipcRenderer.off(channel, wrapped);
+    };
   },
   openBackendFile: async (params) => {
     return ipcRenderer.invoke("backend:file-open", params);

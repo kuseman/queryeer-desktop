@@ -110,6 +110,7 @@ final class MetadataStore implements AutoCloseable
     private final ExecutorService callbacks;
     private final Map<String, Slot> slots = new ConcurrentHashMap<>();
     private volatile boolean closed;
+    private final boolean keepFilesOpen;
 
     /**
      * @param directory the plugin's folder, created on the first write
@@ -118,6 +119,15 @@ final class MetadataStore implements AutoCloseable
      */
     MetadataStore(Path directory, int formatVersion, Consumer<String> problems)
     {
+        this(directory, formatVersion, problems, true);
+    }
+
+    /**
+     * @param keepFilesOpen false for a store that only lists a folder another store may work on later: it never keeps a database open, so closing it shuts nothing down
+     */
+    MetadataStore(Path directory, int formatVersion, Consumer<String> problems, boolean keepFilesOpen)
+    {
+        this.keepFilesOpen = keepFilesOpen;
         this.directory = requireNonNull(directory, "directory");
         this.formatVersion = formatVersion;
         this.problems = requireNonNull(problems, "problems");
@@ -731,8 +741,10 @@ final class MetadataStore implements AutoCloseable
      * Opens the file, within {@link #OPEN_TIMEOUT_MS}; a connection that opens late is closed when it arrives. A timeout is reported as such, not as corruption: a slow disk or a virus scan doesn't
      * cost the cache. {@code keepOpen} keeps the database open for 10 s after its last connection, for a file this store works on; a file only listed closes at once.
      */
-    private Connection open(Slot slot, boolean create, boolean keepOpen) throws SQLException
+    private Connection open(Slot slot, boolean create, boolean keepOpenAsked) throws SQLException
     {
+        boolean keepOpen = keepOpenAsked
+                && keepFilesOpen;
         if (keepOpen)
         {
             slot.opened = true;

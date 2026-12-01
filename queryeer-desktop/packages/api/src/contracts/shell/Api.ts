@@ -1,6 +1,6 @@
 import type { BackendGatewayStatus } from "../backend/index.js";
 export type { BackendGatewayStatus };
-import type { QueryExecuteOptions, QueryLargeValueReadParams, QueryLargeValueReadResult } from "../backend/Types.js";
+import type { MetadataCacheChangedNotification, QueryExecuteOptions, QueryLargeValueReadParams, QueryLargeValueReadResult } from "../backend/Types.js";
 import type { WorkspaceSnapshot } from "../workspace/WorkspaceSnapshot.js";
 import type { UserKeybindingsDocument } from "../commands/Keybindings.js";
 import type { ExternalFrontendPluginManifest } from "../plugin/ExternalFrontendPluginManifest.js";
@@ -139,6 +139,13 @@ export interface ShellApi {
     },
     options?: { timeoutMs?: number }
   ) => Promise<{ result?: unknown; error?: { code: string; message: string } }>;
+  /** The Metadata panel's requests (`metadataCache.*`). Since 0.26.0. */
+  requestMetadataCache: (
+    method: "metadataCache.list" | "metadataCache.refresh" | "metadataCache.clear" | "metadataCache.setPaused",
+    params?: unknown
+  ) => Promise<{ result?: unknown; error?: { code: string; message: string } }>;
+  /** `metadataCache.changed` notifications of every plugin's cache. Since 0.26.0. */
+  onMetadataCacheChanged: (listener: (notification: MetadataCacheChangedNotification) => void) => () => void;
   getWorkspace: () => Promise<WorkspaceSnapshot>;
   saveWorkspace: (snapshot: WorkspaceSnapshot) => Promise<{ accepted: boolean }>;
   getUserKeybindings: () => Promise<UserKeybindingsDocument>;
