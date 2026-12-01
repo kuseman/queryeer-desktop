@@ -13,7 +13,7 @@ import java.util.List;
  * @param levelIntervals the interval of a level below the root by its usage score, the highest matching {@link UsageTier#minScore()} first; a level under every tier gets the lowest tier's interval
  * @param crawlTimeout the longest one crawl of one level may run; it is then interrupted and counted as a failure
  * @param maxNodesPerCrawl the most nodes kept from one crawl, counted over the returned subtree, breadth first
- * @param maxParallelCrawls background crawls of this plugin running at once; a crawl the user asked for (an expand, a refresh) gets a slot of its own on top, so it never waits behind them
+ * @param maxParallelCrawls background crawls of this plugin running at once; a crawl the user asked for (an expand, a refresh) doesn't count against them, so it never waits behind them
  * @since 0.26.0
  */
 public record MetadataCachePolicy(Duration rootInterval, List<UsageTier> levelIntervals, Duration crawlTimeout, int maxNodesPerCrawl, int maxParallelCrawls)

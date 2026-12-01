@@ -31,6 +31,7 @@ import com.queryeer.backend.core.PluginRuntime;
 import com.queryeer.backend.core.PluginRuntimeStatus;
 import com.queryeer.backend.core.PluginValidation;
 import com.queryeer.backend.core.PluginValidationPlan;
+import com.queryeer.backend.core.metadata.MetadataCacheService;
 import com.queryeer.backend.core.security.SecuritySession;
 import com.queryeer.backend.transport.stdio.StdioTransportModule;
 
@@ -62,7 +63,8 @@ public final class BackendRunnerModule
         new NativeLibraryPreloader().preload(Path.of(appDir), runtimeContributions.nativeLibraries(), sharedLoader, services.logger());
         PluginDiscoveryService discoveryService = new PluginDiscoveryService(services, classLoaderFactory);
 
-        PluginRuntime runtime = new PluginRuntime();
+        MetadataCacheService metadataCaches = new MetadataCacheService(MetadataCacheService.directory(services.config()), services.events(), services.logger());
+        PluginRuntime runtime = new PluginRuntime(metadataCaches);
         List<DiscoveredPlugin> discoveredPlugins;
         List<PluginDiscoveryService.DiscoveryFailure> discoveryFailures;
         try
@@ -167,6 +169,7 @@ public final class BackendRunnerModule
                 services.logger()
                         .error(withCorrelation("Failed to deactivate backend plugins", null), e);
             }
+            metadataCaches.close();
             PluginResourceCloser.closeAll(discoveredPlugins, sharedLoader, services.logger());
         }
         return exitCode;
@@ -187,6 +190,7 @@ public final class BackendRunnerModule
         putIfPresent(values, "queryeer.plugins.disabledIds", System.getProperty("queryeer.plugins.disabledIds"));
         putIfPresent(values, "queryeer.jdbc.driverClasses", System.getProperty("queryeer.jdbc.driverClasses"));
         putIfPresent(values, "queryeer.plugins.devDirs", System.getProperty("queryeer.plugins.devDirs"));
+        putIfPresent(values, MetadataCacheService.DIRECTORY_KEY, System.getProperty(MetadataCacheService.DIRECTORY_KEY));
         return Map.copyOf(values);
     }
 

@@ -22,6 +22,11 @@ public interface PluginActionRegistry
      * pass them to {@link ConfigService#materializeSecrets(Object)}, which asks the frontend to unlock a locked vault and retry. The returned value is sent back as JSON. An
      * {@link IllegalArgumentException} is reported to the frontend as a validation error with its message; other exceptions as internal errors.
      * </p>
+     *
+     * <p>
+     * Since 0.26 the {@code metadata.} prefix is reserved for the actions of the plugin's metadata cache ({@link BackendPluginContext#metadataCache()}): registering a name with it throws
+     * {@link IllegalArgumentException}.
+     * </p>
      */
     void register(String action, PluginActionHandler handler);
 }

@@ -10,6 +10,8 @@ import java.util.Set;
 
 import com.queryeer.backend.api.BackendPlugin;
 import com.queryeer.backend.api.BackendPluginContext;
+import com.queryeer.backend.api.metadata.MetadataCacheRegistry;
+import com.queryeer.backend.core.metadata.MetadataCacheService;
 
 public final class PluginRuntime
 {
@@ -18,6 +20,18 @@ public final class PluginRuntime
     private final Map<String, PluginRuntimeStatus> statusByPluginId = new LinkedHashMap<>();
     private Map<String, String> warnings = Map.of();
     private final PluginActionService actions = new PluginActionService();
+    /** Null without metadata caches (tests): a plugin's {@code metadataCache()} then throws. */
+    private final MetadataCacheService metadataCaches;
+
+    public PluginRuntime()
+    {
+        this(null);
+    }
+
+    public PluginRuntime(MetadataCacheService metadataCaches)
+    {
+        this.metadataCaches = metadataCaches;
+    }
 
     /** The backend actions plugins registered while they activated ({@code plugin.invoke}). */
     public PluginActionService actions()
@@ -70,7 +84,10 @@ public final class PluginRuntime
                         .getOrDefault(pluginId, Set.of()));
                 // A dependency counts as active only once it activated: a failed one doesn't
                 dependencies.retainAll(activatedIds);
-                PluginScopedContext scopedContext = new PluginScopedContext(context, Set.copyOf(dependencies), actions.forPlugin(pluginId));
+                MetadataCacheRegistry metadataCache = metadataCaches == null ? null
+                        : metadataCaches.forPlugin(pluginId, plugin.getClass()
+                                .getClassLoader(), actions.forCore(pluginId));
+                PluginScopedContext scopedContext = new PluginScopedContext(context, Set.copyOf(dependencies), actions.forPlugin(pluginId), metadataCache);
                 List<String> activationErrors;
                 try
                 {
@@ -87,8 +104,9 @@ public final class PluginRuntime
             }
             catch (Throwable t)
             {
-                // Nothing of a plugin that failed stays callable
+                // Nothing of a plugin that failed stays callable or crawls
                 actions.removePlugin(pluginId);
+                closeMetadataCache(pluginId);
                 // A plugin loaded despite a version mismatch most likely failed because of it
                 String warning = warnings.get(pluginId);
                 String message = t.getMessage() != null ? t.getMessage()
@@ -110,6 +128,8 @@ public final class PluginRuntime
             try
             {
                 actions.removePlugin(pluginId);
+                // Before the plugin's deactivate, so a crawler may use the clients the plugin closes there
+                closeMetadataCache(pluginId);
                 plugin.deactivate();
                 statusByPluginId.put(pluginId, new PluginRuntimeStatus(pluginId, PluginRuntimeState.DEACTIVATED, "Deactivated"));
             }
@@ -119,6 +139,14 @@ public final class PluginRuntime
             }
         }
         activated.clear();
+    }
+
+    private void closeMetadataCache(String pluginId)
+    {
+        if (metadataCaches != null)
+        {
+            metadataCaches.closePlugin(pluginId);
+        }
     }
 
     /** "Activated", with what the plugin logged as errors while activating (e.g. a skipped optional feature) and the plan's warning. */

@@ -10,7 +10,8 @@ import java.util.Map;
 /**
  * A node of a plugin's metadata: a database, collection, index, topic, field... Structure only, never data: names, kinds, types, counts and sizes. Document values, distinct values, sample messages
  * and anything taken from a field's contents stay out of it, because the cache is written to disk unencrypted. Field names can be data too (documents keyed by user id or date): collapse such an
- * object into one node of kind {@code dynamicKeys} with the key count and the value types, without the keys.
+ * object into one node of kind {@code dynamicKeys} with the key count and the value types, without the keys. Values that change all the time (a busy table's row count, a topic's offsets, consumer
+ * lag) make every crawl a change: fetch them live instead.
  *
  * @param name unique among its siblings, case-sensitive; any characters, including {@code .} and {@code /}
  * @param kind the plugin's own vocabulary ({@code database}, {@code collection}, {@code index}, {@code topic}, {@code field}...); core never interprets it

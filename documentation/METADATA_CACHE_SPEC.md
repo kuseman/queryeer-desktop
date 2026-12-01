@@ -27,7 +27,9 @@ Core owns everything else: the schedule, storage, health, the vault, the actions
 
 ### Not goals
 
-- **Moving JDBC onto it in 0.26.** JDBC's store also models references (foreign keys, semantic links) and table lookup by normalised name. Those stay JDBC's. See [Phase 4](#phases).
+- **Moving JDBC onto it in 0.26.** See [Phase 4](#phases) for how it would move later.
+- **Tables of a plugin's own in the store.** The store is core's, with its own locking, resets and recovery; plugin SQL in it would break them. Relations like foreign keys are node attributes.
+- **Metadata the user writes** (descriptions, favourites, hand-made relations between collections). Resets, fingerprint changes and recovery wipe the cache, so it needs a durable store of its own if it ever comes.
 - **Caching data.** The cache holds names, kinds and types. Document values, distinct values and message contents never go in it (see [Data rule](#data-rule)).
 - **A query language over the cache, or search across plugins.** Readers get subtrees. Searching them is the plugin's business (see [Decisions](#decisions), 4).
 - **A general event channel from plugin backends to their frontends.** Only this service's change events reach plugin frontends (see [Decisions](#decisions), 1).
@@ -164,20 +166,48 @@ public interface MetadataCache
     /** The stored level at path with its subtree up to depth (1 = only the level), or empty when never crawled. Never crawls, and doesn't count as use. */
     Optional<MetadataSnapshot> snapshot(String connectionId, List<String> path, int depth);
 
+    /** Stored nodes matching the query at any depth, shallower first, then by name. Never crawls, and doesn't count as use. */
+    List<MetadataMatch> find(String connectionId, MetadataQuery query);
+
+    /** Every level of the connection that was crawled or used, the root first. */
+    List<MetadataLevelStatus> status(String connectionId);
+
     /** Records that the user used this level, e.g. a query ran on the collection. Throttled; crawls it in the background when due. */
     void recordUsage(String connectionId, List<String> path);
 
-    /** Crawls now, also on a paused connection. With wait, returns the new snapshot; without, returns at once. */
+    /** Crawls now, also on a paused connection. With wait, returns the new snapshot (or the stored one with the failure); without, returns at once. */
     Optional<MetadataSnapshot> refresh(String connectionId, List<String> path, boolean wait);
 
     /** Forgets a connection's cache. The next tick crawls it again. Rarely needed: see connectionFingerprint. */
     void invalidate(String connectionId);
+
+    /** Hears about every change until removed or the plugin deactivates; called on a core thread, in order. */
+    void addListener(MetadataChangeListener listener);
+
+    void removeListener(MetadataChangeListener listener);
 }
 
 public record MetadataSnapshot(List<MetadataNode> nodes, long revision, Instant crawledAt, MetadataLevelStatus status)
 {
 }
+
+/** Kinds (empty: any) and a name, matched case-insensitively as a prefix or exactly, at any depth under a path. Built from MetadataQuery.all() with with... methods. */
+public record MetadataQuery(List<String> under, Set<String> kinds, String name, boolean namePrefix, int limit)
+{
+}
+
+public record MetadataMatch(List<String> path, MetadataNode node) // the node without its children
+{
+}
+
+/** nodesChanged: the stored nodes at and below path may have changed (a crawl that changed them, a clear, a reset). */
+public record MetadataChange(String connectionId, List<String> path, boolean nodesChanged, MetadataLevelStatus status)
+{
+}
 ```
+
+- **`find`** is for lookups by name: completion of what was typed, or the table a query names. It searches the stored nodes with an index on the lower-cased name. It's not a query language: kinds, a name (prefix or exact) and a path to search under, nothing more.
+- **Listeners** let a plugin keep something of its own in step with the cache, e.g. MongoDB's payloadbuilder catalog or an in-memory index. They hear the same changes the frontends get.
 
 - **Only levels in use get refreshed.** Every tick keeps each connection's root level fresh. Below the root, only levels with a usage score are refreshed: those given to `recordUsage`, `metadata.usage`, or a `metadata.snapshot` with `crawlIfMissing` (an explicit expand). Reading a snapshot doesn't count, so completion that reads every collection's fields doesn't make every collection hot. A MongoDB cluster with 2,000 collections then samples only the few the user works with.
 - **The plugin backend reads the cache too.** For example, payloadbuilder's catalog completion can read field names without a crawl.
@@ -187,7 +217,7 @@ public record MetadataSnapshot(List<MetadataNode> nodes, long revision, Instant 
 
 - **Time:** a crawl running longer than `crawlTimeout` is interrupted and counted as a failure ("timed out after 60 s"). Its slot is freed at once, and whatever it returns later is discarded. That level isn't crawled again until the crawl's thread ends.
 - **Abandoned threads:** a connection with a crawl thread that ignored an interrupt is marked "not responding". It gets no background crawls until that thread ends, while the plugin's other connections keep crawling. A level is never recrawled while its own previous thread runs, so abandoned threads can't outnumber levels. The panel shows "not responding" on the connection. Crawlers must set I/O timeouts shorter than `crawlTimeout`, for example MongoDB's `socketTimeoutMS`, whose default 0 means never. `DEVELOPMENT-PLUGIN.md` says so.
-- **Explicit crawls go first:** a crawl the user asked for (`crawlIfMissing`, a refresh) is never queued behind background crawls. They get a slot of their own on top of the `maxParallelCrawls` background slots, so a waiting call ends within `crawlTimeout` and fits in `METADATA_CRAWL_WAIT_MS`, and a policy with one background slot still crawls in the background.
+- **Explicit crawls go first:** a crawl the user asked for (`crawlIfMissing`, a refresh) is never queued behind background crawls. It doesn't count against the `maxParallelCrawls` background slots, so a waiting call ends within `crawlTimeout` and fits in `METADATA_CRAWL_WAIT_MS`, and background crawling goes on meanwhile. A level is still never crawled twice at once: an explicit crawl of a level that is being crawled waits for that crawl.
 - **Size:** when a crawl returns more than `maxNodesPerCrawl` nodes, counted over the whole returned subtree, the store keeps the first nodes in the order returned, breadth first, up to the limit. The level's status gets `truncated: true`, the panel shows "cut off at 20,000 nodes", and the crawl counts as a success. A crawler that can rank (most frequent fields first) should return nodes in that order. A truncated crawl never marks nodes deleted (see [Storage](#storage)).
 
 ### Requiring 0.26
@@ -221,6 +251,7 @@ A plugin that also wants to run on older versions without the cache must:
 | `metadata.refresh` | `{ connectionId, path?, wait? }` | as `snapshot` when `wait`, else `null` |
 | `metadata.usage` | `{ connectionId, path }` | `null` |
 | `metadata.status` | `{ connectionId? }` | `MetadataLevelStatus[]` |
+| `metadata.find` | `{ connectionId, under?, kinds?, name?, prefix?, limit? }` | `[{ path, node }]`. `prefix` defaults to true; `limit` to 100, at most 1,000 |
 
 - **Reserved prefix:** the `metadata.` prefix is reserved from 0.26. `PluginActionRegistry.register` rejects it with `IllegalArgumentException`, and the 0.26 Javadoc says so. Core registers these actions through its own internal path, not that method.
 - **Waiting for a crawl:** `invoke` gives up after 10 s by default, which is shorter than a crawl may take. A call that crawls (`crawlIfMissing`, or `refresh` with `wait`) passes `{ timeoutMs: METADATA_CRAWL_WAIT_MS }`. That constant is exported by `@queryeer/api` and equals the default `crawlTimeout` plus 15 s. Alternatively a view calls without waiting and updates from `onChanged`.
@@ -234,7 +265,7 @@ A plugin that also wants to run on older versions without the cache must:
 
 `state` is one of `fresh`, `due`, `crawling`, `failed`, `vaultLocked`, `unhealthy` or `paused`. Pausing applies to the whole connection, so every level of a paused connection reports `paused`.
 
-**Change events.** The frontend context gets `context.metadataCache.onChanged(listener): Disposable` (since 0.26.0). It receives the `metadataCache.changed` notifications (see [The Metadata panel](#the-metadata-panel)) for the plugin's own cache only, without `pluginId`. So an explorer or a completion list updates when a background crawl finishes, without polling. It calls the listener with `{ connectionId, path, revision, status }`.
+**Change events.** The frontend context gets `context.metadataCache.onChanged(listener): Disposable` (since 0.26.0). It receives the `metadataCache.changed` notifications (see [The Metadata panel](#the-metadata-panel)) for the plugin's own cache only, without `pluginId`. So an explorer or a completion list updates when a background crawl finishes, without polling. It calls the listener with `{ connectionId, path, nodesChanged, revision, status }`.
 
 `@queryeer/api` gets `plugin/MetadataCache.ts` with:
 
@@ -283,6 +314,8 @@ Several crawls of one connection run at once (different levels), and files get r
 
 The cache is written to disk unencrypted and may sit there for weeks. Nodes and attributes carry structure only: names, kinds, types, counts and sizes. Document values, distinct values, sample messages and anything taken from a field's contents stay out of it. MongoDB's value suggestions remain an in-memory frontend cache. The `MetadataNode` Javadoc says so, and `DEVELOPMENT-PLUGIN.md` repeats it.
 
+**Cache structure, fetch stats live.** Values that change all the time (a busy table's row count, a topic's offsets, consumer lag) make every crawl a change and churn the store. They are fetched live, not cached.
+
 **Field names can be data.** A document keyed by user id or date (`{ "u_48213": {...}, "u_48214": {...} }`) makes values into field names. A crawler collapses such objects: past a limit of distinct keys, it records the object as one node of kind `dynamicKeys`, with the key count and the value types, but not the keys. MongoDB's sampler already stops listing an object's children at 200 (`FIELD_SAMPLE_MAX_CHILDREN`) and uses that as its limit.
 
 Connection ids are hashed in file names, and kept in clear in the `meta` table. Names of databases, collections and indices are stored in clear, as JDBC's are today.
@@ -295,7 +328,7 @@ Connection ids are hashed in file names, and kept in clear in the `meta` table. 
 - **A locked vault when the user asked:** `crawlIfMissing`, `refresh` with `wait`, and the panel's Refresh let the exception through. `invoke` then asks the user to unlock the vault and calls again, as for any plugin action.
 - **Failures are per level.** A level that fails backs off on its own (×2…×16). So one collection that keeps timing out never stops the root or the other collections.
 - **Health:** only failures of the root level count toward the connection's health.
-  - After 2 root failures in a row, the connection is unhealthy until the root's next attempt (its backed-off `nextDueAt`). Only a root success makes it healthy again. While it's unhealthy, no other level of it is crawled in the background. This is not JDBC's 60 s cooldown. JDBC forgets the failures once the cooldown ends, so with root backoff a dead server's hot levels would fail through most of each gap.
+  - After 2 root failures in a row, the connection is unhealthy until a root crawl succeeds. The root is still attempted at its backed-off `nextDueAt`. While it's unhealthy, no other level of it is crawled in the background. This is not JDBC's 60 s cooldown. JDBC forgets the failures once the cooldown ends, so with root backoff a dead server's hot levels would fail through most of each gap.
   - An explicit refresh still runs on an unhealthy connection, so the user sees the error.
 - **Errors:** a failed crawl keeps the previous snapshot and records the error and its time in the level's `level_state`. `snapshot` returns the stale nodes with that status, so a view can show "couldn't refresh: …" above the old data instead of an empty tree.
 
@@ -382,7 +415,9 @@ The four methods and the notification go in the handshake's capability lists (BA
 3. **Elasticsearch, then Kafka:**
    - **Elasticsearch:** the root holds aliases, data streams and indices (hidden ones left out). Level `[index]` holds mapping fields, which feed completion for `es#_doc` and the Query/Discover editors. `indices.list` is replaced by the root snapshot; `connection.test` stays live. The fingerprint covers the endpoint and username;
    - **Kafka:** the root holds topics, replacing `topics.list`.
-4. **JDBC, optional:** JDBC's store becomes the generic store plus its reference and lookup tables, the coordinator and policy are deleted, and the JDBC panel's "Schema Cache" subtab is removed in favour of the Metadata panel. Only if phases 2 and 3 didn't change the API much.
+4. **JDBC, optional:** JDBC's crawler returns the root (databases) and level `[database]` (schemas, tables, views, procedures, columns, keys and indexes, nested in one crawl), with a policy whose node limit fits large databases. Its store, coordinator and policy are deleted, and the JDBC panel's "Schema Cache" subtab is removed in favour of the Metadata panel. Checked on 2026-12-01 against `JdbcSchemaStore`:
+   - **References:** foreign keys stay `foreign_key` nodes with `column`, `referencesTable` and `referencesColumn` attributes, which is what the SQL semantic handler and the assistant tools already read. The `object_reference` edge table is dropped: only a store test reads it;
+   - **Lookups:** `entriesForCompletion`, `findSymbol`, `objectDetail`, `columnDetail` and `columnNamesForTables` become `find` calls (kinds, a name prefix or exact name, under the selected database), plus `snapshot` for a table's columns.
 
 ## Decisions
 
