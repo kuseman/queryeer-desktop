@@ -52,6 +52,7 @@ function createContext(providers: QuickCommandProvider[]): PluginContext {
     plugin: { id: "test.plugin", name: "Test plugin", version: "0.0.0" },
     isDependencyActive: () => false,
     backend: { invoke: async () => undefined as never },
+    metadataCache: { onChanged: () => ({ dispose: () => undefined }) },
     commands: {
       registerCommand: vi.fn(),
       executeCommand: vi.fn(async () => ({ commandId: "noop", executed: true })),

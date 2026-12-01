@@ -35,9 +35,14 @@ import {
   type QueryExecuteResult,
   type QueryLargeValueReadParams,
   type QueryLargeValueReadResult,
-  type AboutPluginChangelogsResult
+  type AboutPluginChangelogsResult,
+  type MetadataCacheChangedNotification
 } from "@queryeer/api/backend/index.js";
 import { BackendExecutionStore } from "./backend-execution-store.js";
+
+/** The Metadata panel's requests (since 0.26). */
+export const METADATA_CACHE_METHODS = ["metadataCache.list", "metadataCache.refresh", "metadataCache.clear", "metadataCache.setPaused"] as const;
+export type MetadataCacheMethod = (typeof METADATA_CACHE_METHODS)[number];
 import { BackendLogBuffer } from "./backend-log-buffer.js";
 import { redactErrorMessage, redactLogMessage } from "./backend-log-redaction.js";
 import { BackendPendingRequestMap } from "./backend-request-pending-map.js";
@@ -80,6 +85,7 @@ export class BackendGateway {
   private pingIntervalHandle: NodeJS.Timeout | null = null;
   private rendererSink: ((method: string, params: unknown) => void) | null = null;
   private statusChangedSink: ((status: BackendGatewayStatus) => void) | null = null;
+  private metadataCacheChangedSink: ((notification: MetadataCacheChangedNotification) => void) | null = null;
   private transportDiedHook: (() => void | Promise<void>) | null = null;
   /** Executions whose execute request hasn't been answered yet. */
   private readonly executeRequestsInFlight = new Set<string>();
@@ -146,6 +152,11 @@ export class BackendGateway {
     this.rendererSink = sink;
   }
 
+  /** Where `metadataCache.changed` notifications go: the window, for the Metadata panel and the plugins' `context.metadataCache.onChanged`. */
+  public setMetadataCacheChangedSink(sink: ((notification: MetadataCacheChangedNotification) => void) | null): void {
+    this.metadataCacheChangedSink = sink;
+  }
+
   public setStatusChangedSink(sink: ((status: BackendGatewayStatus) => void) | null): void {
     this.statusChangedSink = sink;
   }
@@ -194,6 +205,9 @@ export class BackendGateway {
     });
     ipcMain.handle("backend:fetch-plugin-changelogs", async () => {
       return this.fetchPluginChangelogs();
+    });
+    ipcMain.handle("backend:metadata-cache", async (_event, method: MetadataCacheMethod, params: unknown) => {
+      return this.requestMetadataCache(method, params);
     });
   }
 
@@ -485,6 +499,31 @@ export class BackendGateway {
     }
   }
 
+  /**
+   * One of the Metadata panel's `metadataCache.*` requests. Resolves to `{ result }` or `{ error }`; a backend without
+   * the methods (before 0.26) answers with an error, which the panel shows.
+   */
+  public async requestMetadataCache(method: MetadataCacheMethod, params: unknown): Promise<{ result?: unknown; error?: { code: string; message: string } }> {
+    if (!METADATA_CACHE_METHODS.includes(method)) {
+      return { error: { code: "VALIDATION", message: `Unknown metadata cache method '${String(method)}'` } };
+    }
+    await this.waitUntilHealthy(30_000);
+    if (this.statusStore.get().state !== "healthy") {
+      return { error: { code: "BACKEND_NOT_READY", message: this.statusStore.get().error ?? "Backend is not healthy yet" } };
+    }
+    const envelope = this.createRequest(method, params ?? {});
+    this.appendLog("debug", "gateway", `Sending request ${envelope.id} ${method}`);
+    try {
+      const response = await this.sendRequest(envelope, 30_000);
+      return { result: response.result ?? null };
+    } catch (e) {
+      if (e instanceof BackendResponseError) {
+        return { error: { code: e.code, message: e.originalMessage } };
+      }
+      return { error: { code: "INVOKE_ERROR", message: e instanceof Error ? e.message : String(e) } };
+    }
+  }
+
   private startPingLoop(): void {
     if (this.pingIntervalHandle) {
       clearInterval(this.pingIntervalHandle);
@@ -682,7 +721,8 @@ export class BackendGateway {
       | "plugin.invoke"
       | "file.open"
       | "file.close"
-      | "about.pluginChangelogs",
+      | "about.pluginChangelogs"
+      | MetadataCacheMethod,
     TParams
   >(
     method: TMethod,
@@ -783,6 +823,11 @@ export class BackendGateway {
   }
 
   private handleNotification(envelope: BackendNotificationEnvelope): void {
+    if (envelope.method === "metadataCache.changed") {
+      this.metadataCacheChangedSink?.(envelope.params as MetadataCacheChangedNotification);
+      return;
+    }
+
     if (envelope.method === "queryengine.progress") {
       const params = envelope.params as {
         queryExecutionId: string;

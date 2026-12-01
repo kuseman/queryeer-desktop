@@ -12,7 +12,11 @@ export const BACKEND_REQUEST_CAPABILITIES: ReadonlyArray<Capability> = [
   "queryengine.invoke",
   "plugin.invoke",
   "file.open",
-  "file.close"
+  "file.close",
+  "metadataCache.list",
+  "metadataCache.refresh",
+  "metadataCache.clear",
+  "metadataCache.setPaused"
 ];
 
 export const BACKEND_NOTIFICATION_CAPABILITIES: ReadonlyArray<Capability> = [
@@ -22,7 +26,8 @@ export const BACKEND_NOTIFICATION_CAPABILITIES: ReadonlyArray<Capability> = [
   "queryengine.completed",
   "queryengine.failed",
   "file.change",
-  "settings.module.changed"
+  "settings.module.changed",
+  "metadataCache.changed"
 ];
 
 export const BACKEND_DEFAULT_REQUESTED_CAPABILITIES: ReadonlyArray<Capability> = [

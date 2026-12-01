@@ -392,6 +392,70 @@ class PluginMetadataCacheTest
     }
 
     @Test
+    void lists_and_clears_the_cache_of_a_plugin_that_is_no_longer_active()
+    {
+        crawler.connections("c1");
+        crawler.answer("c1", List.of(), () -> List.of(database("sales")));
+        start(MetadataCachePolicy.defaults());
+        tickAndWait();
+        List<Map<String, Object>> active = service.list(null, null, pluginId -> "Test plugin");
+        assertEquals(true, active.get(0)
+                .get("active"));
+
+        service.closePlugin("test.plugin");
+        List<Map<String, Object>> inactive = service.list(null, null, pluginId -> null);
+        assertEquals(1, inactive.size());
+        assertEquals(false, inactive.get(0)
+                .get("active"));
+        assertEquals(false, inactive.get(0)
+                .get("installed"));
+        assertEquals("c1", inactive.get(0)
+                .get("connectionId"));
+        assertEquals(1, ((List<?>) inactive.get(0)
+                .get("levels")).size());
+        assertThrows(IllegalArgumentException.class, () -> service.setPaused("test.plugin", "c1", true));
+
+        service.clear("test.plugin", "c1");
+        assertTrue(service.list(null, null, pluginId -> null)
+                .isEmpty());
+    }
+
+    @Test
+    void lists_an_inactive_hashed_folder_under_its_plugins_id_and_never_opens_a_busy_one()
+    {
+        crawler.connections("c1");
+        crawler.answer("c1", List.of(), () -> List.of(database("sales")));
+        start(MetadataCachePolicy.defaults());
+        PluginMetadataCache odd = (PluginMetadataCache) service.forPlugin("Odd plugin/1", null, (action, handler) ->
+        {
+        })
+                .register(crawler, MetadataCachePolicy.defaults());
+        odd.tick();
+        waitFor(odd::idle);
+        assertTrue(java.nio.file.Files.exists(service.pluginDirectory("Odd plugin/1")
+                .resolve("plugin-id.txt")));
+
+        service.closePlugin("Odd plugin/1");
+        List<Map<String, Object>> entries = service.list(null, null, pluginId -> "Odd plugin/1".equals(pluginId) ? "Odd"
+                : null);
+        Map<String, Object> inactive = entries.stream()
+                .filter(entry -> Boolean.FALSE.equals(entry.get("active")))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("Odd plugin/1", inactive.get("pluginId"));
+        assertEquals("Odd", inactive.get("pluginTitle"));
+        assertEquals(true, inactive.get("installed"));
+        // The active plugin's folder is listed from its cache only, never opened from outside
+        assertEquals(1, entries.stream()
+                .filter(entry -> "test.plugin".equals(entry.get("pluginId")))
+                .count());
+        assertThrows(IllegalArgumentException.class, () -> service.setPaused("Odd plugin/1", "c1", true));
+        service.clear("Odd plugin/1", "c1");
+        assertTrue(service.list("Odd plugin/1", null, pluginId -> null)
+                .isEmpty());
+    }
+
+    @Test
     void a_changed_fingerprint_empties_the_connections_cache()
     {
         crawler.connections("c1");

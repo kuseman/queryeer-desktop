@@ -2,12 +2,20 @@ package com.queryeer.backend.core.metadata;
 
 import static java.util.Objects.requireNonNull;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -16,7 +24,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import com.queryeer.backend.api.ConfigService;
 import com.queryeer.backend.api.EventBus;
@@ -28,6 +38,8 @@ import com.queryeer.backend.api.metadata.MetadataCachePolicy;
 import com.queryeer.backend.api.metadata.MetadataCacheRegistry;
 import com.queryeer.backend.api.metadata.MetadataChange;
 import com.queryeer.backend.api.metadata.MetadataCrawler;
+import com.queryeer.backend.api.metadata.MetadataLevelState;
+import com.queryeer.backend.api.metadata.MetadataLevelStatus;
 
 /**
  * Every plugin's metadata cache (METADATA_CACHE_SPEC.md): hands each plugin its {@link MetadataCacheRegistry}, closes a plugin's cache before the plugin deactivates, and passes changes on to the
@@ -39,6 +51,8 @@ public final class MetadataCacheService implements AutoCloseable
     public static final String DIRECTORY_KEY = "queryeer.metadataCache.dir";
     private static final String APP_DIR_KEY = "queryeer.app.dir";
     /** Plugin ids used as folder names as they are; anything else is hashed. */
+    /** In a hashed plugin folder: the plugin's id. */
+    private static final String PLUGIN_ID_FILE = "plugin-id.txt";
     private static final Pattern PLAIN_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
 
     private final Path directory;
@@ -122,9 +136,17 @@ public final class MetadataCacheService implements AutoCloseable
             closedPlugins.add(pluginId);
             cache = caches.remove(pluginId);
         }
-        if (cache != null)
+        try
         {
-            cache.close();
+            if (cache != null)
+            {
+                cache.close();
+            }
+        }
+        finally
+        {
+            // Its folder is free for the panel's own reads only once the cache has closed its files
+            registered.remove(pluginId);
         }
     }
 
@@ -143,6 +165,242 @@ public final class MetadataCacheService implements AutoCloseable
     Optional<PluginMetadataCache> pluginCache(String pluginId)
     {
         return Optional.ofNullable(caches.get(pluginId));
+    }
+
+    // The Metadata panel (metadataCache.* protocol methods)
+
+    /**
+     * Every connection of every cache, for the Metadata panel: {@code [{ pluginId, pluginTitle, active, installed, connectionId, connectionTitle, paused, notResponding, levels }]}. Caches of plugins
+     * that aren't active (disabled, failed) or not installed are read from their folders, with Clear as their only action. {@code pluginTitles} gives an installed plugin's title, null for one that
+     * isn't installed.
+     */
+    public List<Map<String, Object>> list(String pluginIdFilter, String connectionIdFilter, Function<String, String> pluginTitles)
+    {
+        List<Map<String, Object>> entries = new ArrayList<>();
+        // Folders a cache works on, also while it registers or closes: never opened from here
+        Set<String> busyFolders = new HashSet<>();
+        for (String pluginId : Set.copyOf(registered))
+        {
+            busyFolders.add(pluginDirectory(pluginId).getFileName()
+                    .toString());
+        }
+        for (PluginMetadataCache cache : List.copyOf(caches.values()))
+        {
+            String pluginId = cache.pluginId();
+            if (pluginIdFilter != null
+                    && !pluginIdFilter.equals(pluginId))
+            {
+                continue;
+            }
+            Set<String> connectionIds = new LinkedHashSet<>(cache.connectionIds());
+            connectionIds.addAll(cache.storedConnectionIds());
+            for (String connectionId : connectionIds)
+            {
+                if (connectionIdFilter != null
+                        && !connectionIdFilter.equals(connectionId))
+                {
+                    continue;
+                }
+                entries.add(entry(pluginId, title(pluginTitles, pluginId), true, true, connectionId, cache.connectionTitle(connectionId), cache.paused(connectionId), cache.notResponding(connectionId),
+                        cache.status(connectionId)));
+            }
+        }
+        for (Path folder : folders())
+        {
+            String folderName = folder.getFileName()
+                    .toString();
+            String pluginId = folderPluginId(folder);
+            if (busyFolders.contains(folderName)
+                    || (pluginIdFilter != null
+                            && !pluginIdFilter.equals(pluginId)))
+            {
+                continue;
+            }
+            String pluginTitle = pluginTitles.apply(pluginId);
+            try (MetadataStore store = new MetadataStore(folder, 0, problem -> logger.warn("Metadata cache of " + pluginId + ": " + problem), false))
+            {
+                for (MetadataStore.Meta meta : store.listFiles())
+                {
+                    if (meta.connectionId() == null
+                            || (connectionIdFilter != null
+                                    && !connectionIdFilter.equals(meta.connectionId())))
+                    {
+                        continue;
+                    }
+                    Instant now = clock.instant();
+                    List<MetadataLevelStatus> levels = store.readLevels(meta.connectionId())
+                            .stream()
+                            .map(level -> storedStatus(meta.connectionId(), level, meta.paused(), now))
+                            .toList();
+                    entries.add(entry(pluginId, pluginTitle != null ? pluginTitle
+                            : pluginId, false, pluginTitle != null, meta.connectionId(), meta.connectionId(), meta.paused(), false, levels));
+                }
+            }
+            catch (RuntimeException e)
+            {
+                logger.warn("Listing the metadata cache folder " + folder + " failed: " + e.getMessage());
+            }
+        }
+        return entries;
+    }
+
+    /** Crawls now: the level at {@code path}, or without a path the connection's root and every level with a usage score. Only for an active plugin's cache. */
+    public void refresh(String pluginId, String connectionId, List<String> path)
+    {
+        PluginMetadataCache cache = activeCache(pluginId);
+        if (path == null)
+        {
+            cache.refreshConnection(connectionId);
+        }
+        else
+        {
+            cache.refresh(connectionId, path, false);
+        }
+    }
+
+    /** Deletes a connection's file; for an inactive or uninstalled plugin too. The next tick of an active plugin crawls it again. */
+    public void clear(String pluginId, String connectionId)
+    {
+        PluginMetadataCache cache = caches.get(pluginId);
+        if (cache != null)
+        {
+            cache.clearConnection(connectionId)
+                    .join();
+            return;
+        }
+        // Under the lock, so the plugin can't start registering its cache on the folder meanwhile
+        synchronized (this)
+        {
+            if (registered.contains(pluginId))
+            {
+                throw new IllegalArgumentException("The metadata cache of plugin '" + pluginId + "' is starting or closing; try again");
+            }
+            Path folder = pluginDirectory(pluginId);
+            if (!Files.isDirectory(folder))
+            {
+                throw new IllegalArgumentException("Plugin '" + pluginId + "' has no metadata cache");
+            }
+            try (MetadataStore store = new MetadataStore(folder, 0, problem -> logger.warn("Metadata cache of " + pluginId + ": " + problem), false))
+            {
+                store.clear(connectionId)
+                        .join();
+            }
+        }
+    }
+
+    /** The plugin a folder belongs to: its name, or for a hashed one the id written next to the files. */
+    private String folderPluginId(Path folder)
+    {
+        String name = folder.getFileName()
+                .toString();
+        Path marker = folder.resolve(PLUGIN_ID_FILE);
+        if (Files.isRegularFile(marker))
+        {
+            try
+            {
+                String pluginId = Files.readString(marker, StandardCharsets.UTF_8)
+                        .trim();
+                if (!pluginId.isEmpty()
+                        && pluginDirectory(pluginId).getFileName()
+                                .toString()
+                                .equals(name))
+                {
+                    return pluginId;
+                }
+            }
+            catch (IOException e)
+            {
+                // The folder's name, then
+            }
+        }
+        return name;
+    }
+
+    /** Pauses or resumes a connection's background crawls. Only for an active plugin's cache. */
+    public void setPaused(String pluginId, String connectionId, boolean paused)
+    {
+        activeCache(pluginId).setPaused(connectionId, paused)
+                .join();
+    }
+
+    private PluginMetadataCache activeCache(String pluginId)
+    {
+        PluginMetadataCache cache = pluginId == null ? null
+                : caches.get(pluginId);
+        if (cache == null)
+        {
+            throw new IllegalArgumentException("Plugin '" + pluginId + "' has no active metadata cache");
+        }
+        return cache;
+    }
+
+    private List<Path> folders()
+    {
+        if (!Files.isDirectory(directory))
+        {
+            return List.of();
+        }
+        try (Stream<Path> children = Files.list(directory))
+        {
+            return children.filter(Files::isDirectory)
+                    .sorted()
+                    .toList();
+        }
+        catch (IOException e)
+        {
+            logger.warn("Listing " + directory + " failed: " + e.getMessage());
+            return List.of();
+        }
+    }
+
+    private static String title(Function<String, String> pluginTitles, String pluginId)
+    {
+        String title = pluginTitles.apply(pluginId);
+        return title != null ? title
+                : pluginId;
+    }
+
+    private static Map<String, Object> entry(String pluginId, String pluginTitle, boolean active, boolean installed, String connectionId, String connectionTitle, boolean paused, boolean notResponding,
+            List<MetadataLevelStatus> levels)
+    {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("pluginId", pluginId);
+        entry.put("pluginTitle", pluginTitle);
+        entry.put("active", active);
+        entry.put("installed", installed);
+        entry.put("connectionId", connectionId);
+        entry.put("connectionTitle", connectionTitle);
+        entry.put("paused", paused);
+        entry.put("notResponding", notResponding);
+        entry.put("levels", MetadataJson.statuses(levels));
+        return entry;
+    }
+
+    /** A level of a cache whose plugin isn't active: what is stored, without crawls in progress or the vault. */
+    private static MetadataLevelStatus storedStatus(String connectionId, LevelRecord level, boolean paused, Instant now)
+    {
+        MetadataLevelState state;
+        if (paused)
+        {
+            state = MetadataLevelState.PAUSED;
+        }
+        else if (level.consecutiveFailures() > 0)
+        {
+            state = MetadataLevelState.FAILED;
+        }
+        else if (level.lastSuccessAt() == null
+                || level.nextDueAt() == null
+                || !level.nextDueAt()
+                        .isAfter(now))
+        {
+            state = MetadataLevelState.DUE;
+        }
+        else
+        {
+            state = MetadataLevelState.FRESH;
+        }
+        return new MetadataLevelStatus(connectionId, level.path(), state, level.lastSuccessAt(), level.lastAttemptAt(), level.lastFailureAt(), level.nextDueAt(), level.consecutiveFailures(),
+                MetadataSchedule.decay(level.usageScore(), level.lastUsedAt(), now), level.nodeCount(), level.truncated(), level.revision(), level.lastError());
     }
 
     @Override
@@ -182,7 +440,23 @@ public final class MetadataCacheService implements AutoCloseable
         }
         // Plugin code and file work, outside the lock
         int formatVersion = formatVersion(crawler, pluginLoader);
-        MetadataStore store = new MetadataStore(pluginDirectory(pluginId), formatVersion, problem -> logger.warn("Metadata cache of " + pluginId + ": " + problem));
+        Path folder = pluginDirectory(pluginId);
+        if (!folder.getFileName()
+                .toString()
+                .equals(pluginId))
+        {
+            // A hashed folder: the panel finds the plugin by this file
+            try
+            {
+                Files.createDirectories(folder);
+                Files.writeString(folder.resolve(PLUGIN_ID_FILE), pluginId, StandardCharsets.UTF_8);
+            }
+            catch (IOException e)
+            {
+                logger.warn("Writing the plugin id of the metadata cache folder " + folder + " failed: " + e.getMessage());
+            }
+        }
+        MetadataStore store = new MetadataStore(folder, formatVersion, problem -> logger.warn("Metadata cache of " + pluginId + ": " + problem));
         PluginMetadataCache cache;
         try
         {

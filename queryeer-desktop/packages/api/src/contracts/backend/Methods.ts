@@ -12,7 +12,11 @@ export type BackendRequestMethod =
   | "plugin.invoke"
   | "file.open"
   | "file.close"
-  | "about.pluginChangelogs";
+  | "about.pluginChangelogs"
+  | "metadataCache.list"
+  | "metadataCache.refresh"
+  | "metadataCache.clear"
+  | "metadataCache.setPaused";
 
 export type BackendNotificationMethod =
   | "queryengine.progress"
@@ -21,4 +25,5 @@ export type BackendNotificationMethod =
   | "queryengine.completed"
   | "queryengine.failed"
   | "file.change"
-  | "settings.module.changed";
+  | "settings.module.changed"
+  | "metadataCache.changed";

@@ -471,6 +471,23 @@ Success result:
 
 `queryengine.execute` params require `fileId`. Backends use `fileId` to bind execution to the open file session and reuse file-scoped state where available.
 
+## 5.7 `metadataCache.*` (since 0.26)
+
+Core's own methods over every plugin's metadata cache, for the Metadata panel (`documentation/METADATA_CACHE_SPEC.md`). They aren't plugin actions: a plugin's frontend reads its own cache with `plugin.invoke` and the `metadata.*` actions core registers for it. A backend before 0.26 doesn't list these capabilities, and answers them with `METHOD_NOT_FOUND`.
+
+| Method | Params | Result |
+|---|---|---|
+| `metadataCache.list` | `{ pluginId?, connectionId? }` | `[{ pluginId, pluginTitle, active, installed, connectionId, connectionTitle, paused, notResponding, levels }]` |
+| `metadataCache.refresh` | `{ pluginId, connectionId, path? }` | `null`. Without `path`: the root and every level with a usage score |
+| `metadataCache.clear` | `{ pluginId, connectionId }` | `null` |
+| `metadataCache.setPaused` | `{ pluginId, connectionId, paused }` | `null` |
+
+Rules:
+
+- `levels` are level statuses: `{ connectionId, path, state, lastSuccessAt, lastAttemptAt, lastFailureAt, nextDueAt, consecutiveFailures, usageScore, nodeCount, truncated, revision, lastError }`, times as ISO-8601 strings, `state` one of `fresh`, `due`, `crawling`, `failed`, `vaultLocked`, `unhealthy`, `paused`. The root (`path: []`) is listed first, also before its first crawl.
+- `active: false` is a cache of an installed plugin that isn't active (disabled, failed); `installed: false` a folder of a plugin that isn't installed. Both only allow `metadataCache.clear`; `refresh` and `setPaused` answer them with `VALIDATION`.
+- A missing or malformed param is a `VALIDATION` error.
+
 ## 6. Notifications (v1)
 
 ## 6.1a `queryengine.chunkStart`
@@ -907,6 +924,26 @@ Rules:
 - `version` is a monotonic change counter incremented by the frontend on every modification.
 - Backend MUST remove the cached module entry for `moduleId`; the next `ConfigService.getModule()` call re-reads from disk.
 - Backend MUST NOT reject or drop the notification for an unknown `moduleId`.
+
+## 6.4c `metadataCache.changed` (since 0.26)
+
+Backend → renderer notification: a level of a plugin's metadata cache changed. Sent when a crawl starts, finishes or fails, and on clear, reset, pause and resume.
+
+```json
+{
+  "pluginId": "com.queryeer.mongodb",
+  "connectionId": "local",
+  "path": ["sales", "orders"],
+  "nodesChanged": true,
+  "revision": 4,
+  "status": { "connectionId": "local", "path": ["sales", "orders"], "state": "fresh", "nodeCount": 12, "...": "..." }
+}
+```
+
+Rules:
+
+- `nodesChanged` is true when the stored nodes at and below `path` may have changed (a crawl that changed them, a clear, a reset). A change of the whole connection has `path: []`.
+- The renderer passes each plugin's changes to its frontend as `context.metadataCache.onChanged`, without `pluginId`, and all of them to the Metadata panel.
 
 ## 6.4 `queryengine.failed`
 
