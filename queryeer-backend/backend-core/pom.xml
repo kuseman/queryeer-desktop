@@ -30,6 +30,13 @@
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
+        <!-- The metadata cache's store (com.queryeer.backend.core.metadata). Plugin class loaders are child-first, so a plugin's own H2 wins there; the shared driver loader is
+             parent-first, so an H2 driver a user adds there resolves to this one (accepted, see METADATA_CACHE_SPEC.md) -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>${h2.version}</version>
+        </dependency>
         <!-- Test -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
