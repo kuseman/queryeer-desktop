@@ -52,6 +52,8 @@ JDBC's cache is a single-threaded loop with no timeouts and no shutdown. A share
 
 H2 becomes a dependency of the backend runtime, not of any plugin (today it's the JDBC plugin's; backend-core has it only for tests). Plugins see only `backend-api` types, and no plugin bundles H2.
 
+Known limit, accepted for now: the shared driver class loader (`libShared`) is parent-first, so an H2 driver a user adds there (say 1.4.200, to open old databases) resolves to the host's H2, and `jdbc:h2:` URLs open with the host's version. H2 is rarely used as a connection driver. If someone needs another H2, the store's H2 moves to a class loader of its own or is shaded under another package.
+
 ## Model
 
 ```java
@@ -185,7 +187,7 @@ public record MetadataSnapshot(List<MetadataNode> nodes, long revision, Instant 
 
 - **Time:** a crawl running longer than `crawlTimeout` is interrupted and counted as a failure ("timed out after 60 s"). Its slot is freed at once, and whatever it returns later is discarded. That level isn't crawled again until the crawl's thread ends.
 - **Abandoned threads:** a connection with a crawl thread that ignored an interrupt is marked "not responding". It gets no background crawls until that thread ends, while the plugin's other connections keep crawling. A level is never recrawled while its own previous thread runs, so abandoned threads can't outnumber levels. The panel shows "not responding" on the connection. Crawlers must set I/O timeouts shorter than `crawlTimeout`, for example MongoDB's `socketTimeoutMS`, whose default 0 means never. `DEVELOPMENT-PLUGIN.md` says so.
-- **Explicit crawls go first:** a crawl the user asked for (`crawlIfMissing`, a refresh) is never queued behind background crawls. One of the `maxParallelCrawls` slots is kept for them, so a waiting call ends within `crawlTimeout` and fits in `METADATA_CRAWL_WAIT_MS`.
+- **Explicit crawls go first:** a crawl the user asked for (`crawlIfMissing`, a refresh) is never queued behind background crawls. They get a slot of their own on top of the `maxParallelCrawls` background slots, so a waiting call ends within `crawlTimeout` and fits in `METADATA_CRAWL_WAIT_MS`, and a policy with one background slot still crawls in the background.
 - **Size:** when a crawl returns more than `maxNodesPerCrawl` nodes, counted over the whole returned subtree, the store keeps the first nodes in the order returned, breadth first, up to the limit. The level's status gets `truncated: true`, the panel shows "cut off at 20,000 nodes", and the crawl counts as a success. A crawler that can rank (most frequent fields first) should return nodes in that order. A truncated crawl never marks nodes deleted (see [Storage](#storage)).
 
 ### Requiring 0.26

@@ -1,5 +1,7 @@
 package com.queryeer.backend.api;
 
+import com.queryeer.backend.api.metadata.MetadataCacheRegistry;
+
 public interface BackendPluginContext
 {
     LoggerService logger();
@@ -28,6 +30,17 @@ public interface BackendPluginContext
     default PluginActionRegistry actions()
     {
         throw new UnsupportedOperationException("Backend actions belong to a plugin: register them from the context a plugin gets in activate");
+    }
+
+    /**
+     * This plugin's metadata cache: core keeps the plugin's metadata (databases, collections, fields...) fresh in the background and on disk, from a crawler the plugin registers. The default throws:
+     * a context that isn't a plugin's own, e.g. a test's, has none.
+     *
+     * @since 0.26.0
+     */
+    default MetadataCacheRegistry metadataCache()
+    {
+        throw new UnsupportedOperationException("A metadata cache belongs to a plugin: register it from the context a plugin gets in activate");
     }
 
     /**
