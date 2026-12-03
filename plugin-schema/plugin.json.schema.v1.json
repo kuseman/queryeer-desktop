@@ -138,6 +138,10 @@
         },
         "minJavaVersion": {
           "type": "string"
+        },
+        "apiVersion": {
+          "type": "string",
+          "description": "The Queryeer versions the backend runs on, a SemVer range in npm syntax (e.g. >=0.26.0 <1.0.0), as frontend.apiVersion is for the frontend. Checked since Queryeer 0.26: a release skips a backend outside the range, with the reason. Older versions ignore it."
         }
       }
     },
@@ -160,7 +164,8 @@
           ]
         },
         "apiVersion": {
-          "type": "string"
+          "type": "string",
+          "description": "The Queryeer versions the frontend runs on, a SemVer range in npm syntax (e.g. >=0.26.0 <1.0.0). Checked since Queryeer 0.24: a release skips a frontend outside the range, with the reason."
         }
       }
     },

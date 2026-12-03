@@ -19,9 +19,15 @@ final class PluginDiscoveryService
 
     PluginDiscoveryService(PluginHostServices hostServices, PluginClassLoaderFactory classLoaderFactory)
     {
+        this(hostServices, classLoaderFactory, BackendVersion.get());
+    }
+
+    /** @param backendVersion Queryeer's version, which {@code backend.apiVersion} is checked against; null checks nothing */
+    PluginDiscoveryService(PluginHostServices hostServices, PluginClassLoaderFactory classLoaderFactory, String backendVersion)
+    {
         this.sourceExplorer = new PluginSourceExplorer();
         this.manifestLoader = new PluginManifestLoader();
-        this.backendResolver = new ManifestBackendPluginResolver(classLoaderFactory, new PluginFactory(), hostServices);
+        this.backendResolver = new ManifestBackendPluginResolver(classLoaderFactory, new PluginFactory(), hostServices, backendVersion);
         this.frontendResolver = new ManifestFrontendPluginResolver();
     }
 

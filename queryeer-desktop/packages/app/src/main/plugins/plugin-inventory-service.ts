@@ -22,6 +22,7 @@ import {
   planBundledPlugin
 } from "./bundled-plugins.js";
 import { checkZipEntries, extractZip, loadZip, readZipFile, readZipManifest } from "./safe-zip.js";
+import { metadataCacheFolderPath } from "./plugin-paths.js";
 
 type PluginManifestV1 = {
   schemaVersion?: number;
@@ -103,6 +104,8 @@ export class PluginInventoryService {
       lockfilePath: string;
       isSafeMode: () => boolean;
       now?: () => Date;
+      /** Where the backend keeps plugins' metadata caches: an uninstall deletes the plugin's cache too. */
+      metadataCacheDir?: string;
     }
   ) {
     this.now = options.now ?? (() => new Date());
@@ -587,6 +590,14 @@ export class PluginInventoryService {
       }
 
       if (fullyRemoved) {
+        // Its metadata cache too, before the backend opens it. Best effort: a folder left behind shows in the Metadata panel with Clear
+        if (this.options.metadataCacheDir) {
+          try {
+            rmSync(metadataCacheFolderPath(this.options.metadataCacheDir, lockEntry.id), { recursive: true, force: true });
+          } catch (error) {
+            console.warn(`[plugins] The metadata cache of the uninstalled plugin ${lockEntry.id} was not deleted`, error);
+          }
+        }
         continue;
       }
 

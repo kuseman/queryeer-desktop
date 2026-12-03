@@ -28,7 +28,7 @@ export type CatalogManifest = {
   categories?: unknown;
   dependencies?: unknown;
   frontend?: { apiVersion?: unknown };
-  backend?: { minJavaVersion?: unknown };
+  backend?: { minJavaVersion?: unknown; apiVersion?: unknown };
 };
 
 export type CatalogPlugin = {
@@ -97,9 +97,11 @@ export function versionProblem(entry: CatalogVersion, target: CatalogTarget, dep
     }
   };
   try {
-    const apiVersion = manifest.frontend?.apiVersion;
-    if (target.appVersion && typeof apiVersion === "string" && apiVersion.trim() !== "" && !inRange(target.appVersion, apiVersion)) {
-      return `needs Queryeer ${apiVersion}, not ${target.appVersion}`;
+    // Each half's range on Queryeer's version (backend.apiVersion since 0.26): a release skips a half outside its range
+    for (const apiVersion of [manifest.frontend?.apiVersion, manifest.backend?.apiVersion]) {
+      if (target.appVersion && typeof apiVersion === "string" && apiVersion.trim() !== "" && !inRange(target.appVersion, apiVersion)) {
+        return `needs Queryeer ${apiVersion}, not ${target.appVersion}`;
+      }
     }
     const minJavaVersion = manifest.backend?.minJavaVersion;
     if (typeof minJavaVersion === "string" && minJavaVersion.trim() !== "") {

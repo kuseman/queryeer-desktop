@@ -50,9 +50,9 @@ public final class MetadataCacheService implements AutoCloseable
     /** Overrides where the caches live. */
     public static final String DIRECTORY_KEY = "queryeer.metadataCache.dir";
     private static final String APP_DIR_KEY = "queryeer.app.dir";
-    /** Plugin ids used as folder names as they are; anything else is hashed. */
     /** In a hashed plugin folder: the plugin's id. */
     private static final String PLUGIN_ID_FILE = "plugin-id.txt";
+    /** Plugin ids used as folder names as they are; anything else is hashed. In step with the app, whose uninstall deletes the folder (plugin-paths.ts). */
     private static final Pattern PLAIN_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
 
     private final Path directory;

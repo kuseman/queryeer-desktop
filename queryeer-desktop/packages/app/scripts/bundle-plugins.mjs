@@ -9,10 +9,10 @@
  * The release picks the versions once and every platform build copies that bundle (QUERYEER_BUNDLED_PLUGINS_FROM), so
  * all platforms ship the same versions even when a plugin is released during the run.
  *
- * Compatibility is read from each version's manifest in the catalog, with the app's rules: frontend.apiVersion and the
- * version ranges of required dependencies (a bundled plugin's version, otherwise the release version, as core's plugins
- * carry it), checked only when QUERYEER_RELEASE_VERSION is set; backend.minJavaVersion against the Java the release
- * ships. requiredCapabilities are not checked.
+ * Compatibility is read from each version's manifest in the catalog, with the app's rules: frontend.apiVersion,
+ * backend.apiVersion and the version ranges of required dependencies (a bundled plugin's version, otherwise the release
+ * version, as core's plugins carry it), checked only when QUERYEER_RELEASE_VERSION is set; backend.minJavaVersion
+ * against the Java the release ships. requiredCapabilities are not checked.
  *
  * The catalog is trusted only when its signature (list.json.sig) verifies with a key in catalog-signature.ts.
  * QUERYEER_UNSIGNED_PLUGIN_CATALOG=true reads an unsigned one, e.g. a local test catalog; a release refuses it.

@@ -434,6 +434,10 @@ class PluginMetadataCacheTest
         waitFor(odd::idle);
         assertTrue(java.nio.file.Files.exists(service.pluginDirectory("Odd plugin/1")
                 .resolve("plugin-id.txt")));
+        // The same name the app's uninstall deletes (plugin-inventory-service.test.ts)
+        assertEquals("4476c01a23e6186a05fced05089f00e5e006812b83096b6e36cda520d96d3d5e", service.pluginDirectory("Odd plugin/1")
+                .getFileName()
+                .toString());
 
         service.closePlugin("Odd plugin/1");
         List<Map<String, Object>> entries = service.list(null, null, pluginId -> "Odd plugin/1".equals(pluginId) ? "Odd"
