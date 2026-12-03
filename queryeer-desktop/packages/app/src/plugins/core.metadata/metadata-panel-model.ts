@@ -11,8 +11,6 @@ export type MetadataPluginGroup = {
 };
 
 export type MetadataPanelFilter = {
-  /** Matched case-insensitively against the plugin, the connection and the level paths. */
-  text: string;
   /** Only connections with a failed level, and only those levels. */
   failuresOnly: boolean;
 };
@@ -34,9 +32,23 @@ function isFailure(level: MetadataLevelStatus): boolean {
   return level.state === "failed" || level.consecutiveFailures > 0;
 }
 
+/** The levels of a connection that failed their last crawl. */
+export function failedLevelCount(entry: MetadataCacheEntry): number {
+  return entry.levels.filter(isFailure).length;
+}
+
+/** The connections of a plugin with a failed level: the count on its tab. */
+export function failingConnectionCount(group: MetadataPluginGroup): number {
+  return group.connections.filter((entry) => failedLevelCount(entry) > 0).length;
+}
+
+/** The plugin whose tab is selected: the one chosen while it's listed, else the first. */
+export function selectedGroup(groups: readonly MetadataPluginGroup[], pluginId: string | null): MetadataPluginGroup | undefined {
+  return groups.find((group) => group.pluginId === pluginId) ?? groups[0];
+}
+
 /** Filters the entries and groups them by plugin, active plugins first, each sorted by title. */
 export function groupEntries(entries: readonly MetadataCacheEntry[], filter: MetadataPanelFilter): MetadataPluginGroup[] {
-  const text = filter.text.trim().toLowerCase();
   const groups = new Map<string, MetadataPluginGroup>();
   for (const entry of entries) {
     let levels = entry.levels;
@@ -44,15 +56,6 @@ export function groupEntries(entries: readonly MetadataCacheEntry[], filter: Met
       levels = levels.filter(isFailure);
       if (levels.length === 0) {
         continue;
-      }
-    }
-    if (text.length > 0) {
-      const connectionMatches = [entry.pluginTitle, entry.pluginId, entry.connectionTitle, entry.connectionId].some((value) => value.toLowerCase().includes(text));
-      if (!connectionMatches) {
-        levels = levels.filter((level) => formatPath(level.path).toLowerCase().includes(text));
-        if (levels.length === 0) {
-          continue;
-        }
       }
     }
     const group = groups.get(entry.pluginId) ?? {

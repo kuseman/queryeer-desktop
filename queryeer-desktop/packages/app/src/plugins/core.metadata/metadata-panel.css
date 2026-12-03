@@ -17,15 +17,54 @@
   flex: none;
 }
 
-.metadata-panel__filter {
-  width: 260px;
-  max-width: 40%;
-  padding: 2px 6px;
+/* A tab per plugin with a cache, like the Plugin Manager's tabs */
+.metadata-panel__tabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.metadata-panel__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-1);
+  cursor: pointer;
+  padding: 2px 8px;
   font-size: var(--ui-font-size-xs);
-  background: var(--bg-1);
+  white-space: nowrap;
+}
+
+.metadata-panel__tab--selected {
+  border-bottom-color: var(--accent);
   color: var(--text-0);
-  border: 1px solid var(--border);
-  border-radius: 3px;
+}
+
+.metadata-panel__tab--inactive {
+  font-style: italic;
+}
+
+.metadata-panel__count {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--surface-overlay-soft);
+  color: var(--text-1);
+}
+
+.metadata-panel__count--failing {
+  background: none;
+  border: 1px solid var(--error);
+  color: var(--error);
+}
+
+.metadata-panel__note {
+  padding: 4px 8px;
+  color: var(--text-1);
+  border-bottom: 1px solid var(--border);
 }
 
 .metadata-panel__toggle {
@@ -95,12 +134,6 @@
   background: var(--surface-overlay-weak);
 }
 
-.metadata-panel__plugin td {
-  font-weight: 600;
-  background: var(--bg-2);
-}
-
-.metadata-panel__plugin--inactive td,
 .metadata-panel__connection--inactive td {
   color: var(--text-1);
 }
@@ -138,6 +171,16 @@
   color: var(--warning, #c08a00);
 }
 
+.metadata-panel__badge--error {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.metadata-panel__twisty:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
 .metadata-panel__state {
   display: inline-flex;
   align-items: center;
@@ -148,6 +191,31 @@
 .metadata-panel__state--unhealthy,
 .metadata-panel__failures {
   color: var(--error);
+}
+
+/* Usage is how often a level is used, not its health: one color in three strengths, not the status colors */
+.metadata-panel__usage {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.metadata-panel__usage--hot {
+  background: var(--accent);
+}
+
+.metadata-panel__usage--warm {
+  background: var(--accent);
+  opacity: 0.5;
+}
+
+.metadata-panel__usage--cold {
+  border-color: var(--text-2);
 }
 
 .metadata-panel__state--vaultLocked,

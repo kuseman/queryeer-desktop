@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MetadataCacheChangedNotification, MetadataCacheEntry } from "@queryeer/api/backend/Types";
 import type { MetadataLevelStatus } from "@queryeer/api/plugin/MetadataCache";
-import { applyChange, formatPath, formatRelative, groupEntries, usageLabel } from "./metadata-panel-model";
+import { applyChange, failedLevelCount, failingConnectionCount, formatPath, formatRelative, groupEntries, selectedGroup, usageLabel } from "./metadata-panel-model";
 
 function level(path: string[], overrides: Partial<MetadataLevelStatus> = {}): MetadataLevelStatus {
   return {
@@ -51,19 +51,27 @@ describe("metadata panel model", () => {
         entry({ connectionTitle: "Local" }),
         entry({ pluginId: "queryeer.kafka", pluginTitle: "Kafka" })
       ],
-      { text: "", failuresOnly: false }
+      { failuresOnly: false }
     );
     expect(groups.map((group) => group.pluginTitle)).toEqual(["Kafka", "MongoDB", "Old"]);
     expect(groups[1]!.connections.map((connection) => connection.connectionTitle)).toEqual(["Local", "Prod"]);
   });
 
-  it("filters by connection or by level path, and to failures only", () => {
+  it("filters to failures only, and counts the failing connections for a plugin's tab", () => {
     const entries = [entry(), entry({ connectionId: "c2", connectionTitle: "Prod", levels: [level([]), level(["hr"], { state: "failed", consecutiveFailures: 2 })] })];
-    expect(groupEntries(entries, { text: "prod", failuresOnly: false })[0]!.connections.map((c) => c.connectionId)).toEqual(["c2"]);
-    const byPath = groupEntries(entries, { text: "orders", failuresOnly: false })[0]!.connections;
-    expect(byPath.map((c) => c.levels.map((l) => formatPath(l.path)))).toEqual([["sales / orders"]]);
-    const failures = groupEntries(entries, { text: "", failuresOnly: true })[0]!.connections;
+    const failures = groupEntries(entries, { failuresOnly: true })[0]!.connections;
     expect(failures.map((c) => [c.connectionId, c.levels.length])).toEqual([["c2", 1]]);
+    const all = groupEntries(entries, { failuresOnly: false })[0]!;
+    expect(failingConnectionCount(all)).toBe(1);
+    expect(all.connections.map(failedLevelCount)).toEqual([0, 1]);
+  });
+
+  it("selects the chosen plugin's tab while it's listed, else the first", () => {
+    const groups = groupEntries([entry(), entry({ pluginId: "queryeer.kafka", pluginTitle: "Kafka" })], { failuresOnly: false });
+    expect(selectedGroup(groups, "queryeer.mongodb")?.pluginTitle).toBe("MongoDB");
+    expect(selectedGroup(groups, "gone.plugin")?.pluginTitle).toBe("Kafka");
+    expect(selectedGroup(groups, null)?.pluginTitle).toBe("Kafka");
+    expect(selectedGroup([], null)).toBeUndefined();
   });
 
   it("patches a level from a change, adds a new level, and asks for a reload for an unknown connection or a root reset", () => {
