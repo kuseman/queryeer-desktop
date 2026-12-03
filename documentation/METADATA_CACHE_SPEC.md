@@ -336,20 +336,21 @@ Connection ids are hashed in file names, and kept in clear in the `meta` table. 
 
 A core bottom panel, a tab next to Console registered with `context.layout.registerPanel`. It lists every crawl of every plugin in one place, and is where crawls are managed. It is modelled on JDBC's "Schema Cache" subtab (`JdbcSchemaCachePanel.tsx`), which it replaces in phase 4.
 
-- **Grouped by plugin, then by connection**, with the connection's title (`MetadataCrawler.connectionTitle`). It expands into the connection's levels: the root, then each crawled path, e.g. `sales / orders`.
+- **A tab per plugin** in the toolbar, with its number of connections and of failing connections. The tab shown stays until the user picks another or its plugin's cache goes away.
+- **A row per connection**, with the connection's title (`MetadataCrawler.connectionTitle`), the root's node count and last success, and how many levels failed. Collapsed at first; it expands into the connection's levels: the root, then each crawled path, e.g. `sales / orders`.
 - **Columns, per level:** nodes, last success, next due, failures, usage, and the state. A truncated level shows "cut off at N nodes".
 - **A failed level** shows its error inline, with the time of the last attempt.
 - **Actions:**
-  - **Refresh**, per level, per connection (the root and every level with a usage score) and for all;
+  - **Refresh**, per level, per connection (the root and every level with a usage score) and for all of the tab's connections;
   - **Clear**, per connection: deletes its file, and the next tick crawls it again;
   - **Pause and resume**, per connection, for a cluster that mustn't be sampled during the day. A paused connection gets no background crawls, also for levels crawled for the first time after the pause, and keeps its stored data. An explicit refresh still runs. Paused is stored in the file's `meta`, so it survives restarts and is cleared by Clear.
 - **A crawl in progress** shows as a spinner on its row. Refresh is disabled on a row that is already crawling.
 - **Connection rows** show "not responding" while a crawl thread of theirs ignores an interrupt.
 - **Inactive plugins:**
-  - caches of a disabled plugin, or one that failed to activate, are listed greyed out as "inactive";
-  - a folder of a plugin that isn't installed is listed as "unknown plugin";
+  - caches of a disabled plugin, or one that failed to activate, get a tab marked "inactive";
+  - a folder of a plugin that isn't installed gets a tab marked "not installed";
   - both have Clear as the only action, and their connection titles fall back to the id from `meta`.
-- **A toolbar filter** narrows by plugin, connection or path text, and a toggle shows only failures.
+- **A "Failures only" toggle** narrows the tab to connections with a failed level, opened to those levels. There is no text filter: with connections collapsed there is little to search.
 - **Updates live while visible**, from the `metadataCache.changed` notification.
 
 Core backs it with new protocol methods of its own, not with any plugin's actions. Core knows every registered cache, so this needs no plugin code:
