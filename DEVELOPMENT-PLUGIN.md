@@ -68,7 +68,7 @@ Frontend plugins depend on the [`@queryeer/api`](https://www.npmjs.com/package/@
 }
 ```
 
-Use `^` plus the host's minor version (`^0.<minor>.0` for Queryeer 0.<minor>.x), both here and in the manifest's `frontend.apiVersion`. For 0.x versions npm's `^` stays within that minor version. The snippets in this guide and the example plugins are updated to the new version as part of each release.
+Build against the minor version you target: `^0.<minor>.0` for Queryeer 0.<minor>.x (for 0.x versions npm's `^` stays within that minor version). The manifest's `frontend.apiVersion` and `backend.apiVersion` are different: they say which Queryeer versions the plugin runs on, and Queryeer skips a half outside its range. Use `>=0.<minor>.0 <1.0.0` there, so the plugin keeps loading on later minor versions; `^0.<minor>.0` would skip it on the next one. The snippets in this guide and the example plugins are updated to the new version as part of each release.
 
 The API package exports types for:
 - Plugin core: `Plugin`, `PluginContext`, `PluginManifest`, `PluginModule`, and for external plugins `ExternalPlugin`, `ExternalPluginModule`, `ExternalPluginManifest`
@@ -97,12 +97,13 @@ Every plugin **must** have a `plugin.json` file at its root. The schema is versi
     "classpath": {
       "root": ".",
       "include": ["target/classes", "@target/queryeer-plugin-deps.txt"]
-    }
+    },
+    "apiVersion": ">=0.25.0 <1.0.0"
   },
   "frontend": {
     "entryModule": "./module.js",
     "moduleFormat": "esm",
-    "apiVersion": "^0.25.0"
+    "apiVersion": ">=0.25.0 <1.0.0"
   },
   "packaging": {
     "layout": {
@@ -117,8 +118,10 @@ Backend plugins may use `backend.factoryClass` instead of `backend.entrypointCla
 
 Since 0.24 the compatibility fields are checked when plugins are discovered, and a half that doesn't fit is skipped with the reason, in a notification and in Observability:
 - `frontend.apiVersion` is a range on Queryeer's version, in npm syntax as for `dependencies` (e.g. `">=0.24.0 <1.0.0"`). Only a release build enforces it: a development run or a locally packaged app reports the last release's version, so it only warns.
+- `backend.apiVersion` (since 0.26) is the same range for the backend, checked by the backend against its own version. Only a release enforces it: a development build (`-SNAPSHOT`) only warns, in the backend log. Queryeer 0.25 and older ignore it.
 - `backend.minJavaVersion` is the lowest Java feature version the backend needs (e.g. `"25"`), compared with the Java Queryeer's backend runs on.
-- Each half is checked on its own: declare ranges that agree, such as `apiVersion` and the range on `queryengine.jdbc`, so both halves load or neither does.
+- Each half is checked on its own: declare ranges that agree, such as the two `apiVersion`s and the range on `queryengine.jdbc`, so both halves load or neither does.
+- The Plugin Manager and the release's bundling read the same fields from the plugin catalog, so neither offers a version this Queryeer would skip.
 
 | Property | Required | Description |
 |----------|----------|-------------|
@@ -650,6 +653,7 @@ public final class MyPluginFactory implements BackendPluginFactory
 | `ChangelogRegistry` | `context.changelogs()` | Plugin changelogs |
 | `Logger` | `context.logger()` | Plugin-scoped logger |
 | `PluginActionRegistry` | `context.actions()` | The plugin's own backend actions, which its frontend calls with `context.backend.invoke` (since 0.23, §5.5.1) |
+| `MetadataCacheRegistry` | `context.metadataCache()` | The plugin's metadata cache, which core keeps fresh from the plugin's crawler (since 0.26, §5.5.2) |
 
 #### 5.5.1 Backend actions (since 0.23)
 
@@ -677,6 +681,87 @@ const { topics } = await context.backend.invoke<{ topics: string[] }>("topics.li
 - **Threads:** handlers run on request threads, possibly several at once.
 - **Versions:** since 0.23. A plugin whose `apiVersion` also allows older Queryeer versions checks that `context.backend` exists.
 - **Versus `queryEngines.invoke`:** use that for calls tied to a query engine and a file (completion, a file's connection). Use backend actions for everything else, so the feature works without being an engine. Over the stdio protocol the request is `plugin.invoke` with `{ pluginId, action, payload }`, answered with `{ "result": <value> }`.
+- **Reserved names:** since 0.26 the `metadata.` prefix belongs to core (§5.5.2), and `register` rejects it with `IllegalArgumentException`.
+
+#### 5.5.2 Metadata cache (since 0.26)
+
+A plugin whose source has a structure to browse and complete (databases, collections, fields, indices, topics) gives core a crawler, and core keeps that structure fresh in the background and on disk: on a schedule, with timeouts, backoff, per-level errors, the vault, pause and the Metadata panel (a bottom-panel tab that lists every plugin's cache, with Refresh, Pause and Clear). The plugin reads the cache instead of calling its source for every expand or completion.
+
+**The crawler** crawls one level at a time: the root for an empty path, else the children of a *crawlable* node. A node is `MetadataNode(name, kind, attributes, children, crawlable)`; `kind` and the attributes are the plugin's own vocabulary. Children returned with a node belong to the same level; a crawlable node's children come from a crawl of their own, e.g. a collection's sampled fields.
+
+```java
+@Override
+public void activate(BackendPluginContext context, PluginDescriptor descriptor)
+{
+    // Early in activate, before extensions that read it (e.g. a payloadbuilder catalog's state)
+    MetadataCache cache = context.metadataCache()
+            .register(new MongoCrawler(clients), MetadataCachePolicy.defaults());
+}
+
+final class MongoCrawler implements MetadataCrawler
+{
+    @Override public int formatVersion() { return 1; }                  // raise it when the nodes' shape changes: stored caches are emptied
+    @Override public List<String> connectionIds() { return settings.connectionIds(); }
+    @Override public String connectionTitle(String id) { return settings.name(id); }
+    @Override public String connectionFingerprint(String id) { return sha256(settings.uri(id) + settings.username(id)); }
+
+    @Override
+    public List<MetadataNode> crawl(String connectionId, List<String> path) throws Exception
+    {
+        if (path.isEmpty())
+        {
+            // The root: databases with their collections; a collection is crawlable, its fields are its own level
+            return databases(connectionId).stream()
+                    .map(db -> new MetadataNode(db.name(), "database", Map.of(), collections(db), false))
+                    .toList();
+        }
+        return sampleFields(connectionId, path.get(0), path.get(1));   // level [database, collection]
+    }
+}
+```
+
+- **What is refreshed:** each connection's root, on `rootInterval`. Below it only levels in use, at an interval by their usage score: a level gets a score from `cache.recordUsage`, the `metadata.usage` action, or a first expand (`metadata.snapshot` with `crawlIfMissing`); scores halve after a week without use. Reading a snapshot doesn't count, so completion over every collection doesn't make them all hot.
+- **The policy:** `MetadataCachePolicy.defaults()` crawls the root every 2 minutes, levels every 5 minutes to every day by usage, allows 60 s and 20,000 nodes per crawl and 2 background crawls at once; change what your source needs with the `with...` methods. A crawl the user asked for never waits for the background ones.
+- **Crawl threads:** a crawl runs on a core thread whose context class loader is the plugin's, never twice at once for the same level. When it runs past `crawlTimeout` the thread is interrupted and the crawl counts as failed. **Set your client's I/O timeouts shorter than `crawlTimeout`** (MongoDB's `socketTimeoutMS` defaults to never): a crawl that ignores the interrupt marks its connection "not responding", and that connection gets no background crawls until the thread ends.
+- **The vault:** a crawl that needs a secret while the vault is locked throws `SecuritySessionClosedException` (as `materializeSecrets` does). In the background that isn't a failure: the level waits until the vault opens. An explicit call lets it through, so the user is asked to unlock.
+- **Connections:** `connectionIds()` and `connectionFingerprint()` are read every tick, so keep them cheap and off the network. A connection missing from the list for 10 minutes has its cache deleted. List only the connections you can crawl now: one that needs something that isn't there yet, such as a driver or dialect another plugin registers when it activates after yours, is left out until it is. Listed, its crawls would fail and back off, and the panel would show it failed. A changed fingerprint (e.g. a hash of the endpoint and username) empties the connection's cache, so a changed endpoint never shows the old cluster's collections.
+- **Errors and health:** a level that fails keeps its last nodes and backs off on its own; the error is in its status. Two root failures in a row make the connection unhealthy, and only its root is tried until it succeeds.
+- **Structure, never data.** The cache is written to disk unencrypted. Store names, kinds, types, counts and sizes; never document values, distinct values or sample messages. Field names can be data too (documents keyed by user id or date): collapse such an object into one node of kind `dynamicKeys` with the key count and value types, without the keys. Values that change all the time (a busy table's row count, a topic's offsets, consumer lag) make every crawl a change: fetch those live.
+- **Deactivation:** the cache closes before the plugin's `deactivate` runs, so a crawler may use clients that `deactivate` closes.
+
+**Reading it in the backend:** the `MetadataCache` that `register` returns has `snapshot(connectionId, path, depth)` (the stored level, never crawling), `find(connectionId, MetadataQuery)` (stored nodes by kind and case-insensitive name prefix or exact name, at any depth under a path, e.g. for completion), `status`, `recordUsage`, `refresh(connectionId, path, wait)`, `invalidate`, and `addListener` for changes, e.g. to keep an in-memory index in step. It is safe on any thread, including one that may be interrupted.
+
+**Reading it in the frontend:** `register` also adds the `metadata.*` actions to the plugin's backend actions (§5.5.1); `@queryeer/api/plugin/MetadataCache` has their names (`METADATA_ACTIONS`), payload and result types:
+
+| Action | Payload | Result |
+|---|---|---|
+| `metadata.snapshot` | `{ connectionId, path?, depth?, crawlIfMissing? }` | `{ nodes, revision, crawledAt, status }`, or `undefined` when never crawled. `crawlIfMissing` crawls a level never crawled, and gives it a usage score: a first expand |
+| `metadata.refresh` | `{ connectionId, path?, wait? }` | as `snapshot` with `wait`, else `undefined` at once |
+| `metadata.usage` | `{ connectionId, path }` | `undefined` |
+| `metadata.status` | `{ connectionId? }` | the levels' `MetadataLevelStatus[]` |
+| `metadata.find` | `{ connectionId, under?, kinds?, name?, prefix?, limit? }` | `[{ path, node }]`; `prefix` defaults to true, `limit` to 100 (at most 1,000) |
+
+```ts
+import { METADATA_ACTIONS, METADATA_CRAWL_WAIT_MS, type MetadataSnapshot } from "@queryeer/api/plugin/MetadataCache";
+
+// Expanding a collection: crawled the first time, read from the cache after that
+const snapshot = await context.backend.invoke<MetadataSnapshot | undefined>(
+  METADATA_ACTIONS.snapshot,
+  { connectionId, path: [database, collection], crawlIfMissing: true },
+  { timeoutMs: METADATA_CRAWL_WAIT_MS }   // a call that may crawl waits longer than invoke's 10 s
+);
+
+// Views update when a background crawl changes what they show
+const subscription = context.metadataCache.onChanged((event) => {
+  if (event.connectionId === connectionId && event.nodesChanged) reload(event.path);
+});
+```
+
+`onChanged` gets the plugin's own changes, `{ connectionId, path, nodesChanged, revision, status }`, when a crawl starts, finishes or fails and when a connection is cleared, reset, paused or resumed. `nodesChanged` says the stored nodes at and below `path` may have changed.
+
+- **Storage:** `<appDir>/metadata-cache/<pluginId>/`, one H2 file per connection. Uninstalling the plugin in the Plugin Manager deletes the folder. The backend's H2 (2.3.232) loads before a plugin's own copy, so a plugin that needs another H2 version for its own databases can't load it.
+- **Requiring 0.26:** declare the range `>=0.26.0 <1.0.0` as both `frontend.apiVersion` and `backend.apiVersion` (§2). Queryeer 0.25 ignores `backend.apiVersion`, so there the backend loads and fails with `NoClassDefFoundError` when it loads its crawler. A plugin that also runs without the cache loads its crawler class only after checking that the context has `metadataCache`, and checks `context.metadataCache` in the frontend.
+- **Testing:** the crawler is a plain function from a connection and a path to nodes: test it directly. Code that reads the cache takes a `MetadataCache`, an interface a test fakes. The `metadata-cache` example plugin has a fake crawler whose connections work, fail, time out, need the vault and go away, for trying the Metadata panel.
 
 ### 5.6 Building & Packaging
 
@@ -1829,6 +1914,11 @@ Frontend:
 
   Queryeer 0.25 ignores `section` and shows the entry as a card, an empty one when it renders `null`, and without the `welcome-link` style.
 
+Both:
+
+- **Metadata cache** (§5.5.2): a plugin with a structure to browse and complete can hand its crawling to core, which keeps the cache fresh, shows it in the Metadata panel, and serves it to the frontend through the `metadata.*` actions and `context.metadataCache.onChanged`. The `metadata.` action prefix is now reserved: a plugin that registers such an action fails to activate on 0.26, so rename it.
+- **`backend.apiVersion`** (§2): the backend's range on Queryeer's version, checked like `frontend.apiVersion`. Declare both as `>=0.<minor>.0 <1.0.0`, not `^0.<minor>.0`, which skips the plugin on the next minor version.
+
 ## Reference: Example Plugins
 
 The [`plugins-examples/`](./plugins-examples/) directory in this repository contains complete, working example plugins:
@@ -1840,6 +1930,7 @@ The [`plugins-examples/`](./plugins-examples/) directory in this repository cont
 | `csv-exporter` | Frontend-only | `npm install && npm run package` → `dist/` | Table output context menu |
 | `payloadbuilder-catalog` | Full-stack | `npm install && npm run package` (builds frontend + backend) → `dist/` | Payloadbuilder catalog, `BackendPlugin`, catalog panel |
 | `jdbc-dialect` | Backend-only | `npm run package` (runs `mvn clean package`) → `dist/` | `BackendPlugin`, `JdbcDialect`, dialect registration, connection setup |
+| `metadata-cache` | Full-stack | `npm install && npm run package` (builds frontend + backend) → `dist/` | `MetadataCrawler` with failing, slow, vault-locked, truncated and vanishing connections; a view using `metadata.snapshot`, `metadata.find` and `onChanged` |
 
 Each example's `npm run package` produces `dist/<plugin-folder>/` — copy that subfolder to Queryeer's managed plugins directory and restart Queryeer.
 

@@ -88,7 +88,7 @@ export const METADATA_ACTIONS = {
  */
 export const METADATA_CRAWL_WAIT_MS = 75_000;
 
-/** `metadata.snapshot`: the stored level, or `null` when never crawled. With `crawlIfMissing`, a level never crawled is crawled first and gets a usage score (a first expand). */
+/** `metadata.snapshot`: the stored level, or nothing (`undefined` from `invoke`) when never crawled. With `crawlIfMissing`, a level never crawled is crawled first and gets a usage score (a first expand). */
 export type MetadataSnapshotPayload = {
   connectionId: string;
   path?: string[];
@@ -97,7 +97,7 @@ export type MetadataSnapshotPayload = {
   crawlIfMissing?: boolean;
 };
 
-/** `metadata.refresh`: crawls now; with `wait` resolves to the new snapshot, else to `null` at once. */
+/** `metadata.refresh`: crawls now; with `wait` resolves to the new snapshot, else to `undefined` at once. */
 export type MetadataRefreshPayload = {
   connectionId: string;
   path?: string[];

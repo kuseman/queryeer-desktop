@@ -232,9 +232,9 @@ So a plugin that uses the cache and declares `frontend.apiVersion: ">=0.26.0 <1.
 - its frontend is skipped, with "Needs Queryeer >=0.26.0 <1.0.0";
 - its backend loads and fails as soon as it loads a class that implements `MetadataCrawler`, with `NoClassDefFoundError`, because `com.queryeer.backend.api` loads from the host first. That shows in its runtime status and in Observability.
 
-**0.26 adds `backend.apiVersion`**, checked by the backend as `frontend.apiVersion` is by the app: the same npm-style ranges (`semver`, ported from the backend's `SemVer`), enforced in release builds, the backend skipping the plugin's backend with the same reason. The manifest schema gets the field: `plugin.json.schema.v1.json`'s `backend` object has `additionalProperties: false`, and 0.25's manifest mapper ignores unknown keys, so declaring it is harmless there. From 0.26 on, later requirements skip cleanly. On 0.25 the failure above is accepted, once: the plugins' READMEs say "needs Queryeer 0.26".
+**0.26 adds `backend.apiVersion`**, checked by the backend as `frontend.apiVersion` is by the app: the same npm-style ranges (the backend's `SemVer`), against the backend's own version (`BackendVersion`), the backend skipping the plugin's backend with the same reason. Enforced on a release version; a `-SNAPSHOT` backend only logs a warning, and one that doesn't know its version checks nothing. The catalog's compatibility check (Plugin Manager updates, release bundling) reads it too. The manifest schema gets the field: `plugin.json.schema.v1.json`'s `backend` object has `additionalProperties: false`, and 0.25's manifest mapper ignores unknown keys, so declaring it is harmless there. From 0.26 on, later requirements skip cleanly. On 0.25 the failure above is accepted, once: the plugins' READMEs say "needs Queryeer 0.26".
 
-**The guide's range advice is wrong today:** `DEVELOPMENT-PLUGIN.md` §2 still tells authors to declare `^0.<minor>.0`, which for 0.x excludes the next minor. Since the whole range is enforced, a plugin following that advice is skipped on every minor release. The guide changes to `>=0.<minor>.0 <1.0.0` in 0.26, as this repository's plugins already declare, and its snippets with it.
+**The guide's range advice was wrong before 0.26:** `DEVELOPMENT-PLUGIN.md` §2 told authors to declare `^0.<minor>.0`, which for 0.x excludes the next minor. Since the whole range is enforced, a plugin following that advice is skipped on every minor release. The guide now says `>=0.<minor>.0 <1.0.0` for both `apiVersion`s, as the plugins repository's plugins already declare, and the release workflow bumps its snippets in that form.
 
 A plugin that also wants to run on older versions without the cache must:
 
@@ -296,7 +296,7 @@ So plugins don't redeclare them.
     - a file over 100 MB.
 - **Compaction:** files are compacted after a persist when they're over 20 MB, as JDBC does today.
 - **Removed connections:** an id that has been missing from `connectionIds()` for 10 minutes has its file deleted. That's a grace period, so a settings save racing a tick doesn't wipe a connection. The clock starts at the first tick after a start, so a restart never removes anything at once.
-- **Uninstalled plugins:** the Plugin Manager's uninstall deletes the plugin's `<pluginId>` folder. Core never infers an uninstall from a plugin being absent at startup. Safe mode, development folders, disabled plugins and failed discovery all make a plugin absent without it being uninstalled. Folders of plugins that aren't installed any more (e.g. one removed by hand) show in the panel as "unknown plugin", with Clear.
+- **Uninstalled plugins:** the Plugin Manager's uninstall deletes the plugin's `<pluginId>` folder (or its hashed folder), at the start that removes the plugin's files, before the backend runs. The app names the folder as the backend does (`plugin-paths.ts`, in step with `MetadataCacheService.PLAIN_ID`). A folder moved with `queryeer.metadataCache.dir` isn't deleted. Core never infers an uninstall from a plugin being absent at startup. Safe mode, development folders, disabled plugins and failed discovery all make a plugin absent without it being uninstalled. Folders of plugins that aren't installed any more (e.g. one removed by hand) show in the panel as "unknown plugin", with Clear.
 
 ## Concurrency
 
@@ -375,11 +375,11 @@ The four methods and the notification go in the handshake's capability lists (BA
 
 1. **Core 0.26:**
    - **the service:** the API, and the implementation as described in [What comes from JDBC, and what is new](#what-comes-from-jdbc-and-what-is-new). It's mostly new code: the scheduler, timeouts, the single writer and file locks, per-level errors, pause, and the fingerprint. JDBC keeps its own copy until phase 4;
-   - **the plugin APIs:** the `@queryeer/api` types, `context.metadataCache.onChanged`, and §7.x in `DEVELOPMENT-PLUGIN.md`;
+   - **the plugin APIs:** the `@queryeer/api` types, `context.metadataCache.onChanged`, and §5.5.2 in `DEVELOPMENT-PLUGIN.md`;
    - **the Metadata panel:** its `metadataCache.*` methods and the `metadataCache.changed` notification, with the contracts on both sides, the handshake capabilities and `BACKEND_PROTOCOL.md`;
    - **the Plugin Manager's uninstall** deletes the plugin's cache folder;
    - **`backend.apiVersion`** (see [Requiring 0.26](#requiring-026)): checked by the backend like `frontend.apiVersion`, in the manifest schema, and the guide's range advice changed to `>=0.<minor>.0 <1.0.0` in `DEVELOPMENT-PLUGIN.md` §2 and §3;
-   - **a test plugin** with a fake crawler;
+   - **a test plugin** with a fake crawler: `plugins-examples/metadata-cache`, whose connections work, fail, time out, need the vault, are truncated and go away, with a view that browses, searches and follows changes;
    - **tests:**
      - the policy, and the tick with a fake clock;
      - path keys with `.`, `/` and case;
@@ -417,7 +417,8 @@ The four methods and the notification go in the handshake's capability lists (BA
    - **Kafka:** the root holds topics, replacing `topics.list`.
 4. **JDBC, optional:** JDBC's crawler returns the root (databases) and level `[database]` (schemas, tables, views, procedures, columns, keys and indexes, nested in one crawl), with a policy whose node limit fits large databases. Its store, coordinator and policy are deleted, and the JDBC panel's "Schema Cache" subtab is removed in favour of the Metadata panel. Checked on 2026-12-01 against `JdbcSchemaStore`:
    - **References:** foreign keys stay `foreign_key` nodes with `column`, `referencesTable` and `referencesColumn` attributes, which is what the SQL semantic handler and the assistant tools already read. The `object_reference` edge table is dropped: only a store test reads it;
-   - **Lookups:** `entriesForCompletion`, `findSymbol`, `objectDetail`, `columnDetail` and `columnNamesForTables` become `find` calls (kinds, a name prefix or exact name, under the selected database), plus `snapshot` for a table's columns.
+   - **Lookups:** `entriesForCompletion`, `findSymbol`, `objectDetail`, `columnDetail` and `columnNamesForTables` become `find` calls (kinds, a name prefix or exact name, under the selected database), plus `snapshot` for a table's columns;
+   - **Dialects from other plugins:** `connectionIds()` lists only connections whose dialect is registered. The dialect plugins (SQL Server, SQLite and others) activate after core JDBC, so at startup a listed connection's first crawls would fail and back off: today's loop logs "No JDBC dialect 'sqlserver' is registered" at every start and skips the rest of that pass. Left out, the connection is crawled on the first tick after its dialect registers, and its cache is only deleted if the dialect stays missing for 10 minutes (the plugin disabled or uninstalled). The fingerprint must not depend on the dialect being registered, or a late dialect would empty the cache.
 
 ## Decisions
 

@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { PluginInventoryService } from "./plugin-inventory-service.js";
+import { metadataCacheFolderPath } from "./plugin-paths.js";
 
 let root: string;
 let pluginsDir: string;
@@ -311,6 +312,39 @@ describe("PluginInventoryService", () => {
     const restarted = createService();
     await restarted.initialize();
     expect((await restarted.getInventory()).plugins).toEqual([]);
+  });
+
+  it("deletes an uninstalled plugin's metadata cache at the restart that removes it, and no other's", async () => {
+    const metadataCacheDir = join(root, "metadata-cache");
+    const removedCache = metadataCacheFolderPath(metadataCacheDir, "external.remove");
+    const otherCache = metadataCacheFolderPath(metadataCacheDir, "external.other");
+    for (const folder of [removedCache, otherCache]) {
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "metadata.mv.db"), "x");
+    }
+    const zipPath = join(root, "remove-me.zip");
+    await writeZipPlugin(zipPath, {
+      "plugin.json": JSON.stringify({ schemaVersion: 1, id: "external.remove", name: "External Remove", version: "1.0.0", backend: { entrypointClass: "com.example.Remove" } })
+    });
+    const withCache = () => new PluginInventoryService({ pluginsDir, lockfilePath, isSafeMode: () => false, metadataCacheDir });
+    const service = withCache();
+    await service.initialize();
+    await service.installFromZip(zipPath);
+    await service.uninstall("external.remove");
+    // Still in use until the restart
+    expect(existsSync(removedCache)).toBe(true);
+
+    await withCache().initialize();
+    expect(existsSync(removedCache)).toBe(false);
+    expect(existsSync(otherCache)).toBe(true);
+  });
+
+  it("names a cache folder as the backend does: a plain id as it is, anything else hashed", () => {
+    expect(metadataCacheFolderPath("cache", "com.queryeer.mongodb")).toBe(join("cache", "com.queryeer.mongodb"));
+    // The same name PluginMetadataCacheTest expects from the backend
+    expect(metadataCacheFolderPath("cache", "Odd plugin/1")).toBe(join("cache", "4476c01a23e6186a05fced05089f00e5e006812b83096b6e36cda520d96d3d5e"));
+    expect(metadataCacheFolderPath("cache", ".hidden")).toMatch(/[\\/][0-9a-f]{64}$/);
+    expect(metadataCacheFolderPath("cache", "a".repeat(101))).toMatch(/[\\/][0-9a-f]{64}$/);
   });
 
   it("applies pending install on restart when staging directory exists", async () => {

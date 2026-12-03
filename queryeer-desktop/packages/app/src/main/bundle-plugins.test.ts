@@ -44,6 +44,7 @@ describe("versionProblem", () => {
     expect(versionProblem(version("1.0.0"), target)).toBeUndefined();
     expect(versionProblem(version("1.0.0", {}, true), target)).toBe("a prerelease");
     expect(versionProblem(version("1.0.0", { frontend: { apiVersion: ">=0.25.0" } }), target)).toBe("needs Queryeer >=0.25.0, not 0.24.0");
+    expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "25", apiVersion: ">=0.25.0" } }), target)).toBe("needs Queryeer >=0.25.0, not 0.24.0");
     expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "26" } }), target)).toBe("needs Java 26, not 25");
     expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "java25" } }), target)).toContain("must be a Java version");
     expect(versionProblem(version("1.0.0", { dependencies: [{ id: "queryengine.jdbc", version: ">=0.25.0" }] }), target)).toBe(

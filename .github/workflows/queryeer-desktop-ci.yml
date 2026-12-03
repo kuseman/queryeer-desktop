@@ -134,7 +134,7 @@ jobs:
 
       - name: Build backend example plugins
         run: |
-          for dir in jdbc-dialect payloadbuilder-catalog; do
+          for dir in jdbc-dialect payloadbuilder-catalog metadata-cache; do
             echo "::group::Building $dir"
             cd "${{ github.workspace }}/plugins-examples/$dir"
             chmod +x backend/mvnw

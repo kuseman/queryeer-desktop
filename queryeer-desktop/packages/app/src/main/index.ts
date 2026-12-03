@@ -50,7 +50,7 @@ import { defaultSecurityDirPath, VaultStore } from "./security/vault-store.js";
 import { AssistantHttpService } from "./assistant/assistant-http-service.js";
 import { createBeforeQuitHandler } from "./app-shutdown.js";
 import { wireExpressionEvaluatorIpc } from "./expressions/expression-evaluator.js";
-import { defaultPluginsDirPath } from "./plugins/plugin-paths.js";
+import { defaultMetadataCacheDirPath, defaultPluginsDirPath } from "./plugins/plugin-paths.js";
 import { defaultPluginsLockfilePath, PluginInventoryService } from "./plugins/plugin-inventory-service.js";
 import { backendJavaFeatureVersion, installZipByHand, MarketplaceService } from "./plugins/marketplace-service.js";
 import bundledPluginsConfig from "../../bundled-plugins.json";
@@ -517,7 +517,8 @@ app.whenReady().then(async () => {
   pluginInventoryService = new PluginInventoryService({
     pluginsDir: pluginsDirPath,
     lockfilePath: defaultPluginsLockfilePath(settingsDirPath),
-    isSafeMode: isPluginSafeMode
+    isSafeMode: isPluginSafeMode,
+    metadataCacheDir: defaultMetadataCacheDirPath(appDataDir)
   });
   await pluginInventoryService.initialize();
   // Before the backend starts and the frontends load, so the bundled versions are the ones that run

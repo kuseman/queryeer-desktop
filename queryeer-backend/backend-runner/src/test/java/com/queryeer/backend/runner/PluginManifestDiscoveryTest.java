@@ -395,6 +395,52 @@ class PluginManifestDiscoveryTest
     }
 
     @Test
+    void skipsABackendForAnotherQueryeerInARelease_andOnlyWarnsInADevelopmentBuild() throws IOException
+    {
+        Path pluginsDir = tempDir.resolve("plugins");
+        Path later = pluginsDir.resolve("later-plugin");
+        Files.createDirectories(later);
+        Files.writeString(later.resolve("plugin.json"), """
+                {
+                  "schemaVersion": 1,
+                  "id": "later.plugin",
+                  "name": "Later",
+                  "version": "1.0.0",
+                  "backend": { "entrypointClass": "com.example.Plugin", "apiVersion": ">=0.27.0 <1.0.0" }
+                }
+                """, StandardCharsets.UTF_8);
+
+        PluginClassLoaderFactory classLoaderFactory = new PluginClassLoaderFactory(new SharedClassLoader(List.of(), getClass().getClassLoader()));
+        PluginDiscoveryService.DiscoveryResult release = new PluginDiscoveryService(BackendPlatformServices.fileBased(Map.of(), new SecuritySession()), classLoaderFactory, "0.26.0")
+                .discoverFromPath(pluginsDir.toString());
+        Assertions.assertEquals(List.of(), release.backendPlugins());
+        Assertions.assertEquals(List.of("Needs Queryeer >=0.27.0 <1.0.0, but this is 0.26.0"), release.failures()
+                .stream()
+                .map(PluginDiscoveryService.DiscoveryFailure::reason)
+                .toList());
+
+        PluginDiscoveryService.DiscoveryResult development = new PluginDiscoveryService(BackendPlatformServices.fileBased(Map.of(), new SecuritySession()), classLoaderFactory, "0.26.0-SNAPSHOT")
+                .discoverFromPath(pluginsDir.toString());
+        Assertions.assertEquals(List.of(), development.failures());
+        Assertions.assertEquals(1, development.backendPlugins()
+                .size());
+    }
+
+    @Test
+    void apiVersionProblemChecksTheRangeAgainstQueryeersVersion()
+    {
+        Assertions.assertNull(ManifestBackendPluginResolver.apiVersionProblem(null, "0.26.0"));
+        Assertions.assertNull(ManifestBackendPluginResolver.apiVersionProblem(" ", "0.26.0"));
+        Assertions.assertNull(ManifestBackendPluginResolver.apiVersionProblem(">=0.26.0 <1.0.0", null));
+        Assertions.assertNull(ManifestBackendPluginResolver.apiVersionProblem(">=0.26.0 <1.0.0", "0.26.1"));
+        // A development build counts as the release it becomes
+        Assertions.assertNull(ManifestBackendPluginResolver.apiVersionProblem(">=0.26.0 <1.0.0", "0.26.0-SNAPSHOT"));
+        Assertions.assertEquals("Needs Queryeer >=0.26.0 <1.0.0, but this is 0.25.0", ManifestBackendPluginResolver.apiVersionProblem(">=0.26.0 <1.0.0", "0.25.0"));
+        Assertions.assertTrue(ManifestBackendPluginResolver.apiVersionProblem("not a range", "0.26.0")
+                .startsWith("Cannot check backend.apiVersion 'not a range': "));
+    }
+
+    @Test
     void javaVersionProblemComparesFeatureVersions()
     {
         Assertions.assertNull(ManifestBackendPluginResolver.javaVersionProblem(null, 25));

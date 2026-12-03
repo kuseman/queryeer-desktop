@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "example.metadata-cache",
+  "name": "Fake Metadata Cache",
+  "version": "0.1.0",
+  "description": "A metadata cache example: a fake crawler with connections that work, fail, time out, need the vault, are too big or go away, and a panel that browses and searches the cache",
+  "backend": {
+    "entrypointClass": "com.queryeer.example.metadata.FakeMetadataBackendPlugin",
+    "apiVersion": ">=0.26.0 <1.0.0"
+  },
+  "frontend": {
+    "entryModule": "./dist/plugin.js",
+    "apiVersion": ">=0.26.0 <1.0.0"
+  }
+}

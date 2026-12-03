@@ -1,0 +1,52 @@
+.metadata-example {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 6px 8px;
+  overflow: auto;
+  font-size: var(--ui-font-size-sm);
+  color: var(--text-0);
+}
+
+.metadata-example select,
+.metadata-example input {
+  width: 100%;
+  padding: 2px 6px;
+  background: var(--bg-1);
+  color: var(--text-0);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.metadata-example h4 {
+  margin: 6px 0 2px;
+  font-size: var(--ui-font-size-xs);
+  color: var(--text-1);
+  text-transform: uppercase;
+}
+
+.metadata-example ul {
+  margin: 0;
+  padding-left: 14px;
+  list-style: none;
+}
+
+.metadata-example__node {
+  cursor: default;
+  white-space: nowrap;
+}
+
+.metadata-example__node--crawlable {
+  cursor: pointer;
+}
+
+.metadata-example__kind,
+.metadata-example__muted {
+  color: var(--text-1);
+  font-size: var(--ui-font-size-xs);
+}
+
+.metadata-example__error {
+  color: var(--error, #d9534f);
+}

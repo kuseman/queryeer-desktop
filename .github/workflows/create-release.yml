@@ -119,13 +119,14 @@ jobs:
         shell: bash
         run: |
           NEW_RANGE="^${{ steps.versions.outputs.NEW_VERSION }}"
-          # Example plugins list @queryeer/api twice (peerDependencies and devDependencies); the
-          # plugin guide's JSON snippets use the same range for the dependency and the manifest apiVersion.
+          NEW_API_RANGE=">=${{ steps.versions.outputs.NEW_VERSION }} <1.0.0"
+          # Example plugins list @queryeer/api twice (peerDependencies and devDependencies), as ^<version>; the
+          # plugin guide's JSON snippets use that for the dependency and >=<version> <1.0.0 for the manifest's apiVersions.
           FILES=(plugins-examples/*/package.json DEVELOPMENT-PLUGIN.md)
           KEY='"(@queryeer/api|apiVersion)": "'
-          EXPECTED=$(cat "${FILES[@]}" | grep -cE "${KEY}[~^]?[0-9]+\.[0-9]+\.[0-9]+\"")
-          sed -i -E "s#(${KEY})\^[0-9]+\.[0-9]+\.[0-9]+\"#\1${NEW_RANGE}\"#g" "${FILES[@]}"
-          UPDATED=$(cat "${FILES[@]}" | grep -cF -e "\"@queryeer/api\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_RANGE}\"")
+          EXPECTED=$(cat "${FILES[@]}" | grep -cE "${KEY}([~^]?[0-9]+\.[0-9]+\.[0-9]+|>=[0-9]+\.[0-9]+\.[0-9]+ <1\.0\.0)\"")
+          sed -i -E -e "s#(${KEY})\^[0-9]+\.[0-9]+\.[0-9]+\"#\1${NEW_RANGE}\"#g" -e "s#(${KEY})>=[0-9]+\.[0-9]+\.[0-9]+ <1\.0\.0\"#\1${NEW_API_RANGE}\"#g" "${FILES[@]}"
+          UPDATED=$(cat "${FILES[@]}" | grep -cF -e "\"@queryeer/api\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_API_RANGE}\"")
           if [ "${EXPECTED}" -eq 0 ] || [ "${UPDATED}" -ne "${EXPECTED}" ]; then
             grep -nE "${KEY}" "${FILES[@]}" || true
             echo "::error::Expected ${EXPECTED} @queryeer/api ranges to become ${NEW_RANGE}, found ${UPDATED}"
@@ -157,7 +158,8 @@ jobs:
         run: |
           sed -i "s|<queryeer.version>[0-9.]\\+-SNAPSHOT</queryeer.version>|<queryeer.version>${{ steps.versions.outputs.NEXT_SNAPSHOT }}</queryeer.version>|g" \
             plugins-examples/jdbc-dialect/backend/pom.xml \
-            plugins-examples/payloadbuilder-catalog/backend/pom.xml
+            plugins-examples/payloadbuilder-catalog/backend/pom.xml \
+            plugins-examples/metadata-cache/backend/pom.xml
 
       - name: Reset SCM tag back to HEAD
         shell: bash

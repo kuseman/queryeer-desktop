@@ -26,7 +26,10 @@ function createZipFromDirectory(sourceDir, outputZipPath) {
     f.rmSync(outputZipPath, { force: true });
   }
   if (process.platform === "win32") {
-    execFileSync("powershell", ["-NoProfile", "-Command", `Compress-Archive -Path * -DestinationPath '${absoluteZipPath.replace(/'/g, "''")}' -Force`], {
+    // Windows' own tar (bsdtar) writes "/" in entry names; Windows PowerShell's Compress-Archive writes "\", which
+    // Queryeer refuses to install. Entries are named one by one: "." would prefix them with "./".
+    const tar = p.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+    execFileSync(tar, ["-a", "-c", "-f", absoluteZipPath, ...f.readdirSync(sourceDir)], {
       cwd: sourceDir,
       stdio: "inherit"
     });

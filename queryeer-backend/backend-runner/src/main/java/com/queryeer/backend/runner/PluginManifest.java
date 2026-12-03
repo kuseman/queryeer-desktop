@@ -137,17 +137,18 @@ record PluginManifest(int schemaVersion, String id, String name, String version,
     /**
      * @param exports package prefixes (ending in {@code .}) that plugins declaring a dependency on this one load from this plugin's own jars, e.g. {@code com.queryeer.backend.queryengine.jdbc.}
      * @param minJavaVersion the lowest Java feature version the backend needs, e.g. {@code "25"}; checked at discovery since 0.24
+     * @param apiVersion the Queryeer versions the backend runs on, an npm-style range such as {@code ">=0.26.0 <1.0.0"}; checked at discovery since 0.26
      */
-    record BackendTarget(String entrypointClass, String factoryClass, Classpath classpath, List<String> exports, String minJavaVersion)
+    record BackendTarget(String entrypointClass, String factoryClass, Classpath classpath, List<String> exports, String minJavaVersion, String apiVersion)
     {
         BackendTarget(String entrypointClass, String factoryClass, Classpath classpath)
         {
-            this(entrypointClass, factoryClass, classpath, null, null);
+            this(entrypointClass, factoryClass, classpath, null, null, null);
         }
 
         BackendTarget(String entrypointClass, String factoryClass, Classpath classpath, List<String> exports)
         {
-            this(entrypointClass, factoryClass, classpath, exports, null);
+            this(entrypointClass, factoryClass, classpath, exports, null, null);
         }
 
         List<String> exportsOrEmpty()
