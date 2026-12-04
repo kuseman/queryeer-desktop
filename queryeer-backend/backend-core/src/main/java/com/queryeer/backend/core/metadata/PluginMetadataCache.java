@@ -395,6 +395,12 @@ final class PluginMetadataCache implements MetadataCache
                         && !now.isBefore(crawl.timedOutAt.plus(NOT_RESPONDING_AFTER)));
     }
 
+    /** The size of the connection's file on disk, 0 without one. */
+    long diskBytes(String connectionId)
+    {
+        return store.fileSize(connectionId);
+    }
+
     /** Pauses or resumes a connection's background crawls; kept in the file, so it survives restarts. */
     CompletableFuture<Void> setPaused(String connectionId, boolean paused)
     {

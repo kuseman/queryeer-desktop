@@ -477,7 +477,7 @@ Core's own methods over every plugin's metadata cache, for the Metadata panel (`
 
 | Method | Params | Result |
 |---|---|---|
-| `metadataCache.list` | `{ pluginId?, connectionId? }` | `[{ pluginId, pluginTitle, active, installed, connectionId, connectionTitle, paused, notResponding, levels }]` |
+| `metadataCache.list` | `{ pluginId?, connectionId? }` | `[{ pluginId, pluginTitle, active, installed, connectionId, connectionTitle, paused, notResponding, diskBytes, levels }]`. `diskBytes`: the size of the connection's cache file, 0 without one |
 | `metadataCache.refresh` | `{ pluginId, connectionId, path? }` | `null`. Without `path`: the root and every level with a usage score |
 | `metadataCache.clear` | `{ pluginId, connectionId }` | `null` |
 | `metadataCache.setPaused` | `{ pluginId, connectionId, paused }` | `null` |

@@ -401,6 +401,8 @@ class PluginMetadataCacheTest
         List<Map<String, Object>> active = service.list(null, null, pluginId -> "Test plugin");
         assertEquals(true, active.get(0)
                 .get("active"));
+        assertTrue((long) active.get(0)
+                .get("diskBytes") > 0, "the file's size on disk");
 
         service.closePlugin("test.plugin");
         List<Map<String, Object>> inactive = service.list(null, null, pluginId -> null);
@@ -413,6 +415,8 @@ class PluginMetadataCacheTest
                 .get("connectionId"));
         assertEquals(1, ((List<?>) inactive.get(0)
                 .get("levels")).size());
+        assertTrue((long) inactive.get(0)
+                .get("diskBytes") > 0, "read from the folder too");
         assertThrows(IllegalArgumentException.class, () -> service.setPaused("test.plugin", "c1", true));
 
         service.clear("test.plugin", "c1");

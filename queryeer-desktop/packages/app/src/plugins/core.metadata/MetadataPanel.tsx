@@ -7,12 +7,14 @@ import {
   entryKey,
   failedLevelCount,
   failingConnectionCount,
+  formatDiskSize,
   formatPath,
   formatRelative,
   groupEntries,
   levelKey,
   selectedGroup,
   STATE_LABELS,
+  totalDiskBytes,
   usageLabel,
   type MetadataPluginGroup
 } from "./metadata-panel-model";
@@ -211,6 +213,11 @@ export function MetadataPanel() {
           ))}
         </div>
         <span className="metadata-panel__spacer" />
+        {tab === undefined ? null : (
+          <span className="metadata-panel__disk" title={`Every plugin's metadata cache together: ${formatDiskSize(totalDiskBytes(entries))} on disk`}>
+            {formatDiskSize(totalDiskBytes(tab.connections))} on disk
+          </span>
+        )}
         <label className="metadata-panel__toggle">
           <input type="checkbox" checked={failuresOnly} onChange={(event) => setFailuresOnly(event.target.checked)} />
           Failures only
@@ -259,6 +266,7 @@ export function MetadataPanel() {
                   <th>Connection / level</th>
                   <th>State</th>
                   <th>Nodes</th>
+                  <th>On disk</th>
                   <th>Last success</th>
                   <th>Next due</th>
                   <th>Failures</th>
@@ -359,6 +367,7 @@ function ConnectionRows({ entry, levels, isExpanded, canCollapse, now, onToggle,
         </td>
         <td>{crawling ? <span className="codicon codicon-loading codicon-modifier-spin" title="Crawling" /> : null}</td>
         <td>{root ? root.nodeCount.toLocaleString() : "–"}</td>
+        <td title={`${entry.diskBytes.toLocaleString()} bytes`}>{formatDiskSize(entry.diskBytes)}</td>
         <td>{formatRelative(root?.lastSuccessAt ?? null, now)}</td>
         <td />
         <td />
@@ -426,6 +435,7 @@ function LevelRow({ entry, level, now, onRun }: LevelRowProps) {
           {level.nodeCount.toLocaleString()}
           {level.truncated ? <span className="metadata-panel__badge metadata-panel__badge--warning">cut off at {level.nodeCount.toLocaleString()} nodes</span> : null}
         </td>
+        <td />
         <td title={level.lastSuccessAt ?? undefined}>{formatRelative(level.lastSuccessAt, now)}</td>
         <td title={level.nextDueAt ?? undefined}>{entry.paused ? "–" : formatRelative(level.nextDueAt, now)}</td>
         <td className={level.consecutiveFailures > 0 ? "metadata-panel__failures" : undefined}>{level.consecutiveFailures > 0 ? level.consecutiveFailures : "–"}</td>
@@ -446,7 +456,7 @@ function LevelRow({ entry, level, now, onRun }: LevelRowProps) {
       </tr>
       {level.lastError !== null && level.consecutiveFailures > 0 ? (
         <tr className="metadata-panel__error-row">
-          <td colSpan={8}>
+          <td colSpan={9}>
             <span className="codicon codicon-error" /> {level.lastError}
             {level.lastAttemptAt !== null ? <span className="metadata-panel__muted"> ({formatRelative(level.lastAttemptAt, now)})</span> : null}
           </td>

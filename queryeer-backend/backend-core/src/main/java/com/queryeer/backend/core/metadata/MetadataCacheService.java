@@ -170,9 +170,9 @@ public final class MetadataCacheService implements AutoCloseable
     // The Metadata panel (metadataCache.* protocol methods)
 
     /**
-     * Every connection of every cache, for the Metadata panel: {@code [{ pluginId, pluginTitle, active, installed, connectionId, connectionTitle, paused, notResponding, levels }]}. Caches of plugins
-     * that aren't active (disabled, failed) or not installed are read from their folders, with Clear as their only action. {@code pluginTitles} gives an installed plugin's title, null for one that
-     * isn't installed.
+     * Every connection of every cache, for the Metadata panel: {@code [{ pluginId, pluginTitle, active, installed, connectionId, connectionTitle, paused, notResponding, diskBytes, levels }]}. Caches
+     * of plugins that aren't active (disabled, failed) or not installed are read from their folders, with Clear as their only action. {@code pluginTitles} gives an installed plugin's title, null for
+     * one that isn't installed.
      */
     public List<Map<String, Object>> list(String pluginIdFilter, String connectionIdFilter, Function<String, String> pluginTitles)
     {
@@ -202,7 +202,7 @@ public final class MetadataCacheService implements AutoCloseable
                     continue;
                 }
                 entries.add(entry(pluginId, title(pluginTitles, pluginId), true, true, connectionId, cache.connectionTitle(connectionId), cache.paused(connectionId), cache.notResponding(connectionId),
-                        cache.status(connectionId)));
+                        cache.diskBytes(connectionId), cache.status(connectionId)));
             }
         }
         for (Path folder : folders())
@@ -233,7 +233,7 @@ public final class MetadataCacheService implements AutoCloseable
                             .map(level -> storedStatus(meta.connectionId(), level, meta.paused(), now))
                             .toList();
                     entries.add(entry(pluginId, pluginTitle != null ? pluginTitle
-                            : pluginId, false, pluginTitle != null, meta.connectionId(), meta.connectionId(), meta.paused(), false, levels));
+                            : pluginId, false, pluginTitle != null, meta.connectionId(), meta.connectionId(), meta.paused(), false, store.fileSize(meta.connectionId()), levels));
                 }
             }
             catch (RuntimeException e)
@@ -361,7 +361,7 @@ public final class MetadataCacheService implements AutoCloseable
     }
 
     private static Map<String, Object> entry(String pluginId, String pluginTitle, boolean active, boolean installed, String connectionId, String connectionTitle, boolean paused, boolean notResponding,
-            List<MetadataLevelStatus> levels)
+            long diskBytes, List<MetadataLevelStatus> levels)
     {
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("pluginId", pluginId);
@@ -372,6 +372,7 @@ public final class MetadataCacheService implements AutoCloseable
         entry.put("connectionTitle", connectionTitle);
         entry.put("paused", paused);
         entry.put("notResponding", notResponding);
+        entry.put("diskBytes", diskBytes);
         entry.put("levels", MetadataJson.statuses(levels));
         return entry;
     }

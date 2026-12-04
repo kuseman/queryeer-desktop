@@ -337,7 +337,8 @@ Connection ids are hashed in file names, and kept in clear in the `meta` table. 
 A core bottom panel, a tab next to Console registered with `context.layout.registerPanel`. It lists every crawl of every plugin in one place, and is where crawls are managed. It is modelled on JDBC's "Schema Cache" subtab (`JdbcSchemaCachePanel.tsx`), which it replaces in phase 4.
 
 - **A tab per plugin** in the toolbar, with its number of connections and of failing connections. The tab shown stays until the user picks another or its plugin's cache goes away.
-- **A row per connection**, with the connection's title (`MetadataCrawler.connectionTitle`), the root's node count and last success, and how many levels failed. Collapsed at first; it expands into the connection's levels: the root, then each crawled path, e.g. `sales / orders`.
+- **Disk size:** each connection row shows the size of its cache file, and the toolbar shows the selected plugin's total; its tooltip gives every plugin's caches together.
+- **A row per connection**, with the connection's title (`MetadataCrawler.connectionTitle`), the root's node count, its file's size on disk and last success, and how many levels failed. Collapsed at first; it expands into the connection's levels: the root, then each crawled path, e.g. `sales / orders`.
 - **Columns, per level:** nodes, last success, next due, failures, usage, and the state. A truncated level shows "cut off at N nodes".
 - **A failed level** shows its error inline, with the time of the last attempt.
 - **Actions:**
@@ -357,7 +358,7 @@ Core backs it with new protocol methods of its own, not with any plugin's action
 
 | Method | Payload | Result |
 |---|---|---|
-| `metadataCache.list` | `{ pluginId?, connectionId? }` | `[{ pluginId, pluginTitle, active, connectionId, connectionTitle, paused, notResponding, levels: MetadataLevelStatus[] }]` |
+| `metadataCache.list` | `{ pluginId?, connectionId? }` | `[{ pluginId, pluginTitle, active, connectionId, connectionTitle, paused, notResponding, diskBytes, levels: MetadataLevelStatus[] }]` |
 | `metadataCache.refresh` | `{ pluginId, connectionId, path? }` | `null`; without `path`, the root and every level with a usage score |
 | `metadataCache.clear` | `{ pluginId, connectionId }` | `null` |
 | `metadataCache.setPaused` | `{ pluginId, connectionId, paused }` | `null` |

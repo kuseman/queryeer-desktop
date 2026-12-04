@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MetadataCacheChangedNotification, MetadataCacheEntry } from "@queryeer/api/backend/Types";
 import type { MetadataLevelStatus } from "@queryeer/api/plugin/MetadataCache";
-import { applyChange, failedLevelCount, failingConnectionCount, formatPath, formatRelative, groupEntries, selectedGroup, usageLabel } from "./metadata-panel-model";
+import { applyChange, failedLevelCount, failingConnectionCount, formatDiskSize, formatPath, formatRelative, groupEntries, selectedGroup, totalDiskBytes, usageLabel } from "./metadata-panel-model";
 
 function level(path: string[], overrides: Partial<MetadataLevelStatus> = {}): MetadataLevelStatus {
   return {
@@ -32,6 +32,7 @@ function entry(overrides: Partial<MetadataCacheEntry> = {}): MetadataCacheEntry 
     connectionTitle: "Local",
     paused: false,
     notResponding: false,
+    diskBytes: 40_960,
     levels: [level([]), level(["sales", "orders"], { usageScore: 0.6 })],
     ...overrides
   };
@@ -104,5 +105,16 @@ describe("metadata panel model", () => {
     expect(usageLabel(0.9)).toBe("hot");
     expect(usageLabel(0.3)).toBe("cold");
     expect(usageLabel(0)).toBe("–");
+  });
+
+  it("formats disk sizes and adds them up", () => {
+    expect(formatDiskSize(0)).toBe("–");
+    expect(formatDiskSize(512)).toBe("512 B");
+    expect(formatDiskSize(40_960)).toBe("40 KB");
+    expect(formatDiskSize(5 * 1024 * 1024 + 300 * 1024)).toBe("5.3 MB");
+    expect(formatDiskSize(3 * 1024 * 1024 * 1024)).toBe("3.0 GB");
+    expect(formatDiskSize(1023.6 * 1024), "rounded before the unit is picked").toBe("1.0 MB");
+    expect(formatDiskSize(9.96 * 1024)).toBe("10 KB");
+    expect(totalDiskBytes([entry(), entry({ connectionId: "c2", diskBytes: 1024 })])).toBe(41_984);
   });
 });
