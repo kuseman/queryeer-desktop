@@ -416,7 +416,7 @@ export function ShellApp({
     return subscribeOpenPanelRequests((request) => {
       const isPanelVisible = visibleZonesRef.current.has("panel");
       const isSameTab = request.tabId ? activePanelTabRef.current === request.tabId : false;
-      if (request.toggle && isPanelVisible && isSameTab) {
+      if (request.toggle && isPanelVisible && (isSameTab || request.toggleFromAnyTab)) {
         setVisibleZones((previous) => {
           const next = new Set(previous);
           next.delete("panel");

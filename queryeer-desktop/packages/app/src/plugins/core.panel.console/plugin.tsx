@@ -108,7 +108,9 @@ export const corePanelConsolePlugin: Plugin = {
       id: "core.panel.console.open",
       title: "Toggle Console Panel",
       handler: () => {
-        requestOpenPanel({ tabId: CONSOLE_PANEL_TAB_ID, toggle: true });
+        // Hides the panel whichever tab it shows, but new errors are a reason to switch to the console
+        const unseenErrors = getConsoleNotificationState().unseenErrorCount > 0;
+        requestOpenPanel({ tabId: CONSOLE_PANEL_TAB_ID, toggle: !unseenErrors, toggleFromAnyTab: true });
       }
     });
 
@@ -144,7 +146,7 @@ function ConsoleStatusItemComponent() {
 
   const showBadge = !snapshot.panelVisible && snapshot.unseenCount > 0;
   return (
-    <span>
+    <span title={showBadge ? "Show the new errors in the console" : "Show or hide the console panel"}>
       Console
       {showBadge && (
         <span className="console-status-error-badge">{snapshot.unseenCount > 99 ? "99+" : snapshot.unseenCount}</span>

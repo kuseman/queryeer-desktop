@@ -1,6 +1,9 @@
 export type OpenPanelRequest = {
   tabId?: string;
+  /** Closes the panel instead when it already shows `tabId`. */
   toggle?: boolean;
+  /** With `toggle`, closes the panel whichever tab it shows. */
+  toggleFromAnyTab?: boolean;
 };
 
 const OPEN_PANEL_EVENT = "queryeer:layout:open-panel";
