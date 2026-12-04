@@ -149,6 +149,31 @@ export const STATE_LABELS: Record<MetadataLevelStatus["state"], string> = {
   paused: "Paused"
 };
 
+/** A cache's size on disk: "–" without a file, else B, KB, MB or GB. */
+export function formatDiskSize(bytes: number): string {
+  if (bytes <= 0) {
+    return "–";
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  // Rounded before moving up a unit, so 1023.6 KB shows as 1.0 MB, not 1024 KB
+  while (Math.round(value) >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const oneDecimal = value.toFixed(1);
+  return `${Number(oneDecimal) < 10 ? oneDecimal : Math.round(value)} ${units[unit]}`;
+}
+
+/** The disk size of connections' caches together. */
+export function totalDiskBytes(entries: readonly MetadataCacheEntry[]): number {
+  return entries.reduce((sum, entry) => sum + entry.diskBytes, 0);
+}
+
 /** Usage as the panel shows it: hot, warm, cold, or nothing for an unused level. */
 export function usageLabel(score: number): string {
   if (score >= 0.8) {

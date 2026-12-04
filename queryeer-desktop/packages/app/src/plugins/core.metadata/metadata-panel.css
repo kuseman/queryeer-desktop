@@ -75,6 +75,12 @@
   color: var(--text-1);
 }
 
+.metadata-panel__disk {
+  font-size: var(--ui-font-size-xs);
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
 .metadata-panel__spacer {
   flex: 1;
 }

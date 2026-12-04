@@ -503,6 +503,8 @@ export type MetadataCacheEntry = {
   connectionTitle: string;
   paused: boolean;
   notResponding: boolean;
+  /** The size of the connection's cache file on disk; 0 without one. */
+  diskBytes: number;
   levels: MetadataLevelStatus[];
 };
 

@@ -2,6 +2,7 @@ package com.queryeer.backend.core.metadata;
 
 import static java.util.Objects.requireNonNull;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -420,6 +421,20 @@ final class MetadataStore implements AutoCloseable
             slot.prepared = false;
             return null;
         });
+    }
+
+    /** The size of the connection's file on disk, 0 without one. Read from the file system, so it doesn't open the file. */
+    long fileSize(String connectionId)
+    {
+        requireNonNull(connectionId, "connectionId");
+        try
+        {
+            return Files.size(directory.resolve(sha256(connectionId) + FILE_SUFFIX));
+        }
+        catch (IOException e)
+        {
+            return 0;
+        }
     }
 
     /** The connection ids of the plugin's files, from their {@code meta}, e.g. for files of connections the plugin no longer lists. */
