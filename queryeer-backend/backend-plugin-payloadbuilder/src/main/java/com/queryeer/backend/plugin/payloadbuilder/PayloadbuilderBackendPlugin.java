@@ -1,6 +1,7 @@
 package com.queryeer.backend.plugin.payloadbuilder;
 
 import java.io.IOException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 import org.apache.commons.io.IOUtils;
@@ -47,11 +48,17 @@ public final class PayloadbuilderBackendPlugin implements BackendPlugin
         }
     }
 
+    /** Payloadbuilder's changelog, or null when its jar has none: only its release build generates one, a locally built snapshot doesn't. */
     private String getPayloadbuilderChangeLog()
     {
+        URL changelog = Payloadbuilder.class.getResource("/CHANGELOG.md");
+        if (changelog == null)
+        {
+            return null;
+        }
         try
         {
-            return IOUtils.toString(Payloadbuilder.class.getResource("/CHANGELOG.md"), StandardCharsets.UTF_8);
+            return IOUtils.toString(changelog, StandardCharsets.UTF_8);
         }
         catch (IOException e)
         {

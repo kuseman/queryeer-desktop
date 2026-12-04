@@ -1,24 +1,32 @@
 package com.queryeer.backend.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import com.queryeer.backend.api.BackendPlugin;
 import com.queryeer.backend.api.BackendPluginContext;
+import com.queryeer.backend.api.LoggerService;
 import com.queryeer.backend.api.metadata.MetadataCacheRegistry;
 import com.queryeer.backend.core.metadata.MetadataCacheService;
 
 public final class PluginRuntime
 {
+    /** Frames of these packages throw on behalf of their caller (e.g. {@code Objects.requireNonNull}). */
+    private static final Pattern JDK_PACKAGES = Pattern.compile("(java|javax|jdk|sun|com\\.sun)\\.");
+
     private final List<BackendPlugin> plugins = new ArrayList<>();
     private final List<BackendPlugin> activated = new ArrayList<>();
     private final Map<String, PluginRuntimeStatus> statusByPluginId = new LinkedHashMap<>();
     private Map<String, String> warnings = Map.of();
+    /** Where failures are logged with their stack trace; the activation context's, so deactivation failures are logged too. */
+    private volatile LoggerService logger;
     private final PluginActionService actions = new PluginActionService();
     /** Null without metadata caches (tests): a plugin's {@code metadataCache()} then throws. */
     private final MetadataCacheService metadataCaches;
@@ -62,6 +70,7 @@ public final class PluginRuntime
     public void activateAll(BackendPluginContext context, PluginValidationPlan plan) throws Exception
     {
         warnings = Map.copyOf(plan.warnings());
+        logger = context.logger();
         Set<String> activatedIds = new HashSet<>();
 
         for (Map.Entry<String, PluginRuntimeState> entry : plan.preActivationStates()
@@ -109,10 +118,10 @@ public final class PluginRuntime
                 closeMetadataCache(pluginId);
                 // A plugin loaded despite a version mismatch most likely failed because of it
                 String warning = warnings.get(pluginId);
-                String message = t.getMessage() != null ? t.getMessage()
-                        : t.toString();
+                String message = failureMessage(t);
                 statusByPluginId.put(pluginId, new PluginRuntimeStatus(pluginId, PluginRuntimeState.FAILED, warning == null ? message
                         : message + ". " + warning));
+                logFailure("Plugin " + pluginId + " failed to activate", t);
             }
         }
     }
@@ -135,10 +144,52 @@ public final class PluginRuntime
             }
             catch (Throwable t)
             {
-                statusByPluginId.put(pluginId, new PluginRuntimeStatus(pluginId, PluginRuntimeState.FAILED, t.getMessage()));
+                statusByPluginId.put(pluginId, new PluginRuntimeStatus(pluginId, PluginRuntimeState.FAILED, failureMessage(t)));
+                logFailure("Plugin " + pluginId + " failed to deactivate", t);
             }
         }
         activated.clear();
+    }
+
+    /**
+     * The error's message; for one without (a NullPointerException), its class and where it was thrown, so the status says more than "java.lang.NullPointerException". Where: the first frame outside
+     * the JDK, since e.g. {@code Objects.requireNonNull} throws on behalf of its caller.
+     */
+    static String failureMessage(Throwable error)
+    {
+        if (error.getMessage() != null)
+        {
+            return error.getMessage();
+        }
+        StackTraceElement[] stack = error.getStackTrace();
+        if (stack.length == 0)
+        {
+            return error.toString();
+        }
+        StackTraceElement where = Arrays.stream(stack)
+                .filter(frame -> !JDK_PACKAGES.matcher(frame.getClassName())
+                        .lookingAt())
+                .findFirst()
+                .orElse(stack[0]);
+        return error + " at " + where;
+    }
+
+    /** The whole stack trace to the Console (the status only has room for the message); never fails the activation of the plugins after it. */
+    private void logFailure(String message, Throwable error)
+    {
+        LoggerService current = logger;
+        if (current == null)
+        {
+            return;
+        }
+        try
+        {
+            current.error(message, error);
+        }
+        catch (RuntimeException e)
+        {
+            // Nowhere else to report it
+        }
     }
 
     private void closeMetadataCache(String pluginId)
