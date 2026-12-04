@@ -114,6 +114,20 @@ class PluginRuntimeArchitectureTest
     }
 
     @Test
+    void aFailureWithoutAMessageSaysWhereItWasThrown()
+    {
+        NullPointerException npe = new NullPointerException();
+        npe.setStackTrace(new StackTraceElement[] { new StackTraceElement("com.example.Plugin", "changelog", "Plugin.java", 54) });
+        Assertions.assertEquals("java.lang.NullPointerException at com.example.Plugin.changelog(Plugin.java:54)", PluginRuntime.failureMessage(npe));
+        Assertions.assertEquals("Boom", PluginRuntime.failureMessage(new IllegalStateException("Boom")));
+
+        // Thrown by the JDK on behalf of its caller, as Objects.requireNonNull does: the caller is named
+        npe.setStackTrace(new StackTraceElement[] {
+                new StackTraceElement("java.util.Objects", "requireNonNull", "Objects.java", 233), new StackTraceElement("org.apache.commons.io.IOUtils", "toString", "IOUtils.java", 3000) });
+        Assertions.assertEquals("java.lang.NullPointerException at org.apache.commons.io.IOUtils.toString(IOUtils.java:3000)", PluginRuntime.failureMessage(npe));
+    }
+
+    @Test
     void skipsPluginsInADependencyCycleAndActivatesTheOthers() throws Exception
     {
         // A cycle in an installed plugin must not stop the backend

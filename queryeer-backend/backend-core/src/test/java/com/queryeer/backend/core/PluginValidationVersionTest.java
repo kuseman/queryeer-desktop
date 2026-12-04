@@ -106,7 +106,11 @@ class PluginValidationVersionTest
                 .findFirst()
                 .orElseThrow();
         assertEquals(PluginRuntimeState.FAILED, status.state());
-        assertEquals("java.lang.NoSuchMethodError. Needs jdbc ^0.20.0, but 0.21.0-SNAPSHOT is a development build; the range isn't enforced", status.reason());
+        // A failure without a message says where it was thrown
+        assertTrue(status.reason()
+                .startsWith("java.lang.NoSuchMethodError at com.queryeer.backend.core.PluginValidationVersionTest$FailingPlugin.activate("), status.reason());
+        assertTrue(status.reason()
+                .endsWith(". Needs jdbc ^0.20.0, but 0.21.0-SNAPSHOT is a development build; the range isn't enforced"), status.reason());
     }
 
     @Test
