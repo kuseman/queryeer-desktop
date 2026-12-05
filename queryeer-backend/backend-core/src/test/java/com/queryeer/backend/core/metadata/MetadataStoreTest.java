@@ -2,6 +2,7 @@ package com.queryeer.backend.core.metadata;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -251,6 +252,53 @@ class MetadataStoreTest
         assertTrue(meta.paused());
         assertTrue(store.readLevels("c1")
                 .isEmpty());
+    }
+
+    @Test
+    void records_usage_only_of_the_root_and_levels_a_crawl_lists_as_crawlable()
+    {
+        // Nothing crawled yet: only the root
+        assertNull(store.recordUsageIfListed("c1", List.of("sales", "orders"), T0)
+                .join());
+        assertNotNull(store.recordUsageIfListed("c1", List.of(), T0)
+                .join());
+
+        persist("c1", List.of(), List.of(database("sales", collection("orders", true), collection("logs", false))), 100);
+        assertNotNull(store.recordUsageIfListed("c1", List.of("sales", "orders"), T0)
+                .join());
+        // A typo, a node that isn't crawlable, and a database that isn't a level
+        assertNull(store.recordUsageIfListed("c1", List.of("sales", "ordrs"), T0)
+                .join());
+        assertNull(store.recordUsageIfListed("c1", List.of("sales", "logs"), T0)
+                .join());
+        assertNull(store.recordUsageIfListed("c1", List.of("sales"), T0)
+                .join());
+        assertEquals(java.util.Set.of(List.of(), List.of("sales", "orders")), store.readLevels("c1")
+                .stream()
+                .map(LevelRecord::path)
+                .collect(java.util.stream.Collectors.toSet()));
+    }
+
+    @Test
+    void records_usage_below_a_level_not_crawled_yet_or_past_a_truncated_crawl()
+    {
+        // Root -> databases (crawlable) -> tables: a table's use counts before its database is crawled
+        persist("c1", List.of(), List.of(new MetadataNode("sales", "database", Map.of(), List.of(), true)), 100);
+        assertNotNull(store.recordUsageIfListed("c1", List.of("sales", "orders"), T0)
+                .join());
+        // A database the root doesn't list is still a typo
+        assertNull(store.recordUsageIfListed("c1", List.of("sails", "orders"), T0)
+                .join());
+
+        // Once the database is crawled, a table it doesn't list doesn't count
+        persist("c1", List.of("sales"), List.of(collection("orders", true)), 100);
+        assertNull(store.recordUsageIfListed("c1", List.of("sales", "ordrs"), T0)
+                .join());
+
+        // Past a truncated crawl nothing is known: it counts
+        persist("c2", List.of(), List.of(database("sales", collection("a", true), collection("b", true))), 2);
+        assertNotNull(store.recordUsageIfListed("c2", List.of("sales", "c"), T0)
+                .join());
     }
 
     @Test

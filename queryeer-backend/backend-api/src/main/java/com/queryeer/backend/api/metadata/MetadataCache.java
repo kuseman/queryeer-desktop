@@ -25,7 +25,11 @@ public interface MetadataCache
     /** Every level of the connection that was crawled or used, the root first; the root is listed also before its first crawl. */
     List<MetadataLevelStatus> status(String connectionId);
 
-    /** Records that the user used this level, e.g. a query ran on the collection. Throttled; the level is crawled in the background when due. */
+    /**
+     * Records that the user used this level, e.g. a query ran on the collection. Throttled; the level is crawled in the background when due. Ignored when the cache knows the path isn't a level: a
+     * stored node that isn't crawlable, a name the level that would list it doesn't have after a complete crawl (a typo in a query), or any level before the connection's first root crawl. So the
+     * caller needn't check the name. A level below one never crawled (a table under a database not expanded yet) counts.
+     */
     void recordUsage(String connectionId, List<String> path);
 
     /**

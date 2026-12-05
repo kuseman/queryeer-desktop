@@ -8,7 +8,8 @@ import java.util.List;
  *
  * @param connectionId the connection
  * @param path the level: empty for the root, else the crawlable node's path
- * @param state where it stands
+ * @param state where it stands, the connection's state (paused, an unhealthy root) outranking the level's own
+ * @param lastCrawl how the level's own last crawl went, whatever the state: whether it failed, read here rather than from the state
  * @param lastSuccessAt the last successful crawl, null when never
  * @param lastAttemptAt the last crawl, successful or not, null when never
  * @param lastFailureAt the last failed crawl, null when never or when it succeeded since
@@ -21,12 +22,14 @@ import java.util.List;
  * @param lastError the last failure's message, null when it succeeded since
  * @since 0.26.0
  */
-public record MetadataLevelStatus(String connectionId, List<String> path, MetadataLevelState state, Instant lastSuccessAt, Instant lastAttemptAt, Instant lastFailureAt, Instant nextDueAt,
-        int consecutiveFailures, double usageScore, int nodeCount, boolean truncated, long revision, String lastError)
+public record MetadataLevelStatus(String connectionId, List<String> path, MetadataLevelState state, MetadataCrawlOutcome lastCrawl, Instant lastSuccessAt, Instant lastAttemptAt, Instant lastFailureAt,
+        Instant nextDueAt, int consecutiveFailures, double usageScore, int nodeCount, boolean truncated, long revision, String lastError)
 {
     public MetadataLevelStatus
     {
         path = path == null ? List.of()
                 : List.copyOf(path);
+        lastCrawl = lastCrawl == null ? MetadataCrawlOutcome.NONE
+                : lastCrawl;
     }
 }

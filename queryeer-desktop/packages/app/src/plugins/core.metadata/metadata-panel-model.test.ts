@@ -8,6 +8,7 @@ function level(path: string[], overrides: Partial<MetadataLevelStatus> = {}): Me
     connectionId: "c1",
     path,
     state: "fresh",
+    lastCrawl: "succeeded",
     lastSuccessAt: "2026-12-01T10:00:00Z",
     lastAttemptAt: "2026-12-01T10:00:00Z",
     lastFailureAt: null,

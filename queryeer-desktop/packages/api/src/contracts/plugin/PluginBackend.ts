@@ -26,7 +26,7 @@ export type PluginBackend = {
    * handler resolves them with `ConfigService.materializeSecrets`, and when the vault is locked this asks the user to
    * unlock it and calls again (not with `silent`). Rejects with a {@link PluginBackendError} when the handler throws,
    * the action doesn't exist, the call times out, or the backend isn't running yet (`BackendNotReadyError`, without
-   * waiting for it to start).
+   * waiting for it to start; since 0.26.0 its code is `BACKEND_NOT_READY`, which `isBackendNotReadyError` checks).
    */
   invoke: <TResult = unknown>(action: string, payload?: unknown, options?: PluginBackendInvokeOptions) => Promise<TResult>;
 };

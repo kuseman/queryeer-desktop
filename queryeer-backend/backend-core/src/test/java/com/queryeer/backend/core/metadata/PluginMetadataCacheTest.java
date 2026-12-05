@@ -35,6 +35,7 @@ import com.queryeer.backend.api.SecuritySessionClosedException;
 import com.queryeer.backend.api.metadata.MetadataCache;
 import com.queryeer.backend.api.metadata.MetadataCachePolicy;
 import com.queryeer.backend.api.metadata.MetadataChange;
+import com.queryeer.backend.api.metadata.MetadataCrawlOutcome;
 import com.queryeer.backend.api.metadata.MetadataCrawler;
 import com.queryeer.backend.api.metadata.MetadataLevelState;
 import com.queryeer.backend.api.metadata.MetadataLevelStatus;
@@ -120,6 +121,28 @@ class PluginMetadataCacheTest
     }
 
     @Test
+    void ignores_the_use_of_a_level_the_cache_doesnt_list()
+    {
+        crawler.connections("c1");
+        crawler.answer("c1", List.of(), () -> List.of(database("sales", collection("orders"))));
+        crawler.answer("c1", List.of("sales", "orders"), () -> List.of(field("id")));
+        start(MetadataCachePolicy.defaults());
+
+        // Before the root lists it: ignored, and not throttled, so the use after the root's crawl counts
+        cache.recordUsage("c1", List.of("sales", "orders"));
+        tickAndWait();
+        cache.recordUsage("c1", List.of("sales", "ordrs"));
+        cache.recordUsage("c1", List.of("sales", "orders"));
+        // Uses of a file are stored in order, so the typo was handled once orders shows
+        waitFor(() -> cache.status("c1")
+                .size() == 2);
+        assertEquals(List.of(List.of(), List.of("sales", "orders")), cache.status("c1")
+                .stream()
+                .map(MetadataLevelStatus::path)
+                .toList());
+    }
+
+    @Test
     void backs_off_failures_and_crawls_only_the_root_of_an_unhealthy_connection()
     {
         crawler.connections("c1");
@@ -165,6 +188,13 @@ class PluginMetadataCacheTest
         assertEquals(MetadataLevelState.UNHEALTHY, cache.status("c1")
                 .get(1)
                 .state());
+        // The state is the connection's; the level's own last crawl still succeeded
+        assertEquals(MetadataCrawlOutcome.SUCCEEDED, cache.status("c1")
+                .get(1)
+                .lastCrawl());
+        assertEquals(MetadataCrawlOutcome.FAILED, cache.status("c1")
+                .get(0)
+                .lastCrawl());
 
         // Also once the root's next attempt comes, and the used level is due as well
         clock.advance(Duration.ofHours(7));
@@ -292,6 +322,7 @@ class PluginMetadataCacheTest
         MetadataLevelStatus root = cache.status("c1")
                 .get(0);
         assertEquals(MetadataLevelState.VAULT_LOCKED, root.state());
+        assertEquals(MetadataCrawlOutcome.VAULT_LOCKED, root.lastCrawl());
         assertEquals(0, root.consecutiveFailures());
         tickAndWait();
         assertEquals(1, crawler.calls("c1", List.of()));
@@ -304,6 +335,9 @@ class PluginMetadataCacheTest
         assertEquals(List.of("sales"), names(cache.snapshot("c1", List.of(), 1)
                 .orElseThrow()
                 .nodes()));
+        assertEquals(MetadataCrawlOutcome.SUCCEEDED, cache.status("c1")
+                .get(0)
+                .lastCrawl());
     }
 
     @Test
@@ -319,11 +353,17 @@ class PluginMetadataCacheTest
         assertEquals(MetadataLevelState.PAUSED, cache.status("c1")
                 .get(0)
                 .state());
+        assertEquals(MetadataCrawlOutcome.NONE, cache.status("c1")
+                .get(0)
+                .lastCrawl());
 
         // An explicit refresh still runs
         assertEquals(List.of("sales"), names(cache.refresh("c1", List.of(), true)
                 .orElseThrow()
                 .nodes()));
+        assertEquals(MetadataCrawlOutcome.SUCCEEDED, cache.status("c1")
+                .get(0)
+                .lastCrawl());
 
         service.close();
         start(MetadataCachePolicy.defaults());
@@ -588,6 +628,8 @@ class PluginMetadataCacheTest
         crawler.answer("c1", List.of(), () -> List.of(database("sales", collection("orders"))));
         crawler.answer("c1", List.of("sales", "orders"), () -> List.of(field("id")));
         start(MetadataCachePolicy.defaults());
+        // The root lists the collection, as when the user expands it in a view
+        tickAndWait();
 
         Object snapshot = actions.get("metadata.snapshot")
                 .invoke(Map.of("connectionId", "c1", "path", List.of("sales", "orders"), "crawlIfMissing", true));

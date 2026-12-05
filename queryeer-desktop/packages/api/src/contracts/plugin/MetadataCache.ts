@@ -23,11 +23,20 @@ export type MetadataNode = {
 
 export type MetadataLevelState = "fresh" | "due" | "crawling" | "failed" | "vaultLocked" | "unhealthy" | "paused";
 
+/**
+ * How a level's own last crawl went: never crawled, stored, failed (`lastError` says why), or needed the locked vault
+ * (not a failure: it is crawled once the vault opens).
+ */
+export type MetadataCrawlOutcome = "none" | "succeeded" | "failed" | "vaultLocked";
+
 /** One level of a connection's cache: the root (empty path) or the children of a crawlable node. Times are ISO-8601. */
 export type MetadataLevelStatus = {
   connectionId: string;
   path: string[];
+  /** Where it stands; the connection's state (paused, an unhealthy root) outranks the level's own. */
   state: MetadataLevelState;
+  /** How the level's own last crawl went, whatever `state` says: whether it failed is read here. */
+  lastCrawl: MetadataCrawlOutcome;
   lastSuccessAt: string | null;
   lastAttemptAt: string | null;
   lastFailureAt: string | null;

@@ -37,6 +37,7 @@ import com.queryeer.backend.api.metadata.MetadataCache;
 import com.queryeer.backend.api.metadata.MetadataCachePolicy;
 import com.queryeer.backend.api.metadata.MetadataCacheRegistry;
 import com.queryeer.backend.api.metadata.MetadataChange;
+import com.queryeer.backend.api.metadata.MetadataCrawlOutcome;
 import com.queryeer.backend.api.metadata.MetadataCrawler;
 import com.queryeer.backend.api.metadata.MetadataLevelState;
 import com.queryeer.backend.api.metadata.MetadataLevelStatus;
@@ -377,6 +378,17 @@ public final class MetadataCacheService implements AutoCloseable
         return entry;
     }
 
+    /** How the level's last crawl went by what is stored; the vault isn't stored, so a vault-locked crawl is the caller's to tell. */
+    static MetadataCrawlOutcome storedOutcome(LevelRecord level)
+    {
+        if (level.consecutiveFailures() > 0)
+        {
+            return MetadataCrawlOutcome.FAILED;
+        }
+        return level.lastSuccessAt() == null ? MetadataCrawlOutcome.NONE
+                : MetadataCrawlOutcome.SUCCEEDED;
+    }
+
     /** A level of a cache whose plugin isn't active: what is stored, without crawls in progress or the vault. */
     private static MetadataLevelStatus storedStatus(String connectionId, LevelRecord level, boolean paused, Instant now)
     {
@@ -400,8 +412,8 @@ public final class MetadataCacheService implements AutoCloseable
         {
             state = MetadataLevelState.FRESH;
         }
-        return new MetadataLevelStatus(connectionId, level.path(), state, level.lastSuccessAt(), level.lastAttemptAt(), level.lastFailureAt(), level.nextDueAt(), level.consecutiveFailures(),
-                MetadataSchedule.decay(level.usageScore(), level.lastUsedAt(), now), level.nodeCount(), level.truncated(), level.revision(), level.lastError());
+        return new MetadataLevelStatus(connectionId, level.path(), state, storedOutcome(level), level.lastSuccessAt(), level.lastAttemptAt(), level.lastFailureAt(), level.nextDueAt(),
+                level.consecutiveFailures(), MetadataSchedule.decay(level.usageScore(), level.lastUsedAt(), now), level.nodeCount(), level.truncated(), level.revision(), level.lastError());
     }
 
     @Override

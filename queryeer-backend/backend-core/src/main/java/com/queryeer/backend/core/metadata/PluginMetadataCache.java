@@ -37,6 +37,7 @@ import com.queryeer.backend.api.metadata.MetadataCache;
 import com.queryeer.backend.api.metadata.MetadataCachePolicy;
 import com.queryeer.backend.api.metadata.MetadataChange;
 import com.queryeer.backend.api.metadata.MetadataChangeListener;
+import com.queryeer.backend.api.metadata.MetadataCrawlOutcome;
 import com.queryeer.backend.api.metadata.MetadataCrawler;
 import com.queryeer.backend.api.metadata.MetadataLevelState;
 import com.queryeer.backend.api.metadata.MetadataLevelStatus;
@@ -278,12 +279,17 @@ final class PluginMetadataCache implements MetadataCache
         {
             return;
         }
-        store.recordUsage(connectionId, levelPath, now)
+        store.recordUsageIfListed(connectionId, levelPath, now)
                 .whenComplete((level, error) ->
                 {
                     if (error != null)
                     {
                         warn("Recording the use of " + describe(connectionId, levelPath) + " failed", error);
+                    }
+                    else if (level == null)
+                    {
+                        // Not a level the cache lists: not throttled, so a use right after the crawl that lists it counts
+                        state.lastUsage.remove(key, now);
                     }
                     else if (level.lastAttemptAt() == null)
                     {
@@ -1008,8 +1014,10 @@ final class PluginMetadataCache implements MetadataCache
             levelState = MetadataLevelState.FRESH;
         }
         double usage = MetadataSchedule.decay(level.usageScore(), level.lastUsedAt(), now);
-        return new MetadataLevelStatus(connectionId, level.path(), levelState, level.lastSuccessAt(), level.lastAttemptAt(), level.lastFailureAt(), level.nextDueAt(), level.consecutiveFailures(),
-                usage, level.nodeCount(), level.truncated(), level.revision(), level.lastError());
+        MetadataCrawlOutcome lastCrawl = state.vaultLocked.contains(key) ? MetadataCrawlOutcome.VAULT_LOCKED
+                : MetadataCacheService.storedOutcome(level);
+        return new MetadataLevelStatus(connectionId, level.path(), levelState, lastCrawl, level.lastSuccessAt(), level.lastAttemptAt(), level.lastFailureAt(), level.nextDueAt(),
+                level.consecutiveFailures(), usage, level.nodeCount(), level.truncated(), level.revision(), level.lastError());
     }
 
     // Changes

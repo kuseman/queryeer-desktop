@@ -56,6 +56,8 @@ public final class MetadataJson
         json.put("path", status.path());
         json.put("state", status.state()
                 .jsonName());
+        json.put("lastCrawl", status.lastCrawl()
+                .jsonName());
         json.put("lastSuccessAt", time(status.lastSuccessAt()));
         json.put("lastAttemptAt", time(status.lastAttemptAt()));
         json.put("lastFailureAt", time(status.lastFailureAt()));

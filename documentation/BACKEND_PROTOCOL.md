@@ -484,7 +484,7 @@ Core's own methods over every plugin's metadata cache, for the Metadata panel (`
 
 Rules:
 
-- `levels` are level statuses: `{ connectionId, path, state, lastSuccessAt, lastAttemptAt, lastFailureAt, nextDueAt, consecutiveFailures, usageScore, nodeCount, truncated, revision, lastError }`, times as ISO-8601 strings, `state` one of `fresh`, `due`, `crawling`, `failed`, `vaultLocked`, `unhealthy`, `paused`. The root (`path: []`) is listed first, also before its first crawl.
+- `levels` are level statuses: `{ connectionId, path, state, lastCrawl, lastSuccessAt, lastAttemptAt, lastFailureAt, nextDueAt, consecutiveFailures, usageScore, nodeCount, truncated, revision, lastError }`, times as ISO-8601 strings, `state` one of `fresh`, `due`, `crawling`, `failed`, `vaultLocked`, `unhealthy`, `paused` (the connection's state outranks the level's), `lastCrawl` how the level's own last crawl went whatever the state: `none`, `succeeded`, `failed` or `vaultLocked`. The root (`path: []`) is listed first, also before its first crawl.
 - `active: false` is a cache of an installed plugin that isn't active (disabled, failed); `installed: false` a folder of a plugin that isn't installed. Both only allow `metadataCache.clear`; `refresh` and `setPaused` answer them with `VALIDATION`.
 - A missing or malformed param is a `VALIDATION` error.
 

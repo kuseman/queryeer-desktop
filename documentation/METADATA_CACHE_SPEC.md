@@ -172,7 +172,7 @@ public interface MetadataCache
     /** Every level of the connection that was crawled or used, the root first. */
     List<MetadataLevelStatus> status(String connectionId);
 
-    /** Records that the user used this level, e.g. a query ran on the collection. Throttled; crawls it in the background when due. */
+    /** Records that the user used this level, e.g. a query ran on the collection. Throttled; crawls it in the background when due. Ignored when the cache knows the path isn't a level (see below). */
     void recordUsage(String connectionId, List<String> path);
 
     /** Crawls now, also on a paused connection. With wait, returns the new snapshot (or the stored one with the failure); without, returns at once. */
@@ -209,7 +209,7 @@ public record MetadataChange(String connectionId, List<String> path, boolean nod
 - **`find`** is for lookups by name: completion of what was typed, or the table a query names. It searches the stored nodes with an index on the lower-cased name. It's not a query language: kinds, a name (prefix or exact) and a path to search under, nothing more.
 - **Listeners** let a plugin keep something of its own in step with the cache, e.g. MongoDB's payloadbuilder catalog or an in-memory index. They hear the same changes the frontends get.
 
-- **Only levels in use get refreshed.** Every tick keeps each connection's root level fresh. Below the root, only levels with a usage score are refreshed: those given to `recordUsage`, `metadata.usage`, or a `metadata.snapshot` with `crawlIfMissing` (an explicit expand). Reading a snapshot doesn't count, so completion that reads every collection's fields doesn't make every collection hot. A MongoDB cluster with 2,000 collections then samples only the few the user works with.
+- **Only levels in use get refreshed.** Every tick keeps each connection's root level fresh. Below the root, only levels with a usage score are refreshed: those given to `recordUsage`, `metadata.usage`, or a `metadata.snapshot` with `crawlIfMissing` (an explicit expand). Reading a snapshot doesn't count, so completion that reads every collection's fields doesn't make every collection hot. A MongoDB cluster with 2,000 collections then samples only the few the user works with. A use is ignored when the cache knows the path isn't a level: a stored node that isn't crawlable, a name that the level which would list it doesn't have after a complete (not truncated) crawl, or any level before the connection's first root crawl. A name that isn't a level (a typo in a query) would otherwise become a level that is crawled and fails for days. A level below one never crawled (a table under a database not expanded yet) or past a truncated crawl counts, since it can't be known yet. Found by the MongoDB pilot, which checked names itself before.
 - **The plugin backend reads the cache too.** For example, payloadbuilder's catalog completion can read field names without a crawl.
 - **Register before extensions.** A plugin registers its cache early in `activate`, and hands it to its `DependencyExtension` (e.g. the payloadbuilder catalog) as part of the extension's state.
 
@@ -260,10 +260,10 @@ A plugin that also wants to run on older versions without the cache must:
 `MetadataLevelStatus` replaces JDBC's `JdbcSchemaCrawlStatus` with generic names:
 
 ```
-{ connectionId, path, state, lastSuccessAt, lastAttemptAt, lastFailureAt, nextDueAt, consecutiveFailures, usageScore, nodeCount, truncated, revision, lastError }
+{ connectionId, path, state, lastCrawl, lastSuccessAt, lastAttemptAt, lastFailureAt, nextDueAt, consecutiveFailures, usageScore, nodeCount, truncated, revision, lastError }
 ```
 
-`state` is one of `fresh`, `due`, `crawling`, `failed`, `vaultLocked`, `unhealthy` or `paused`. Pausing applies to the whole connection, so every level of a paused connection reports `paused`.
+`state` is one of `fresh`, `due`, `crawling`, `failed`, `vaultLocked`, `unhealthy` or `paused`. Pausing applies to the whole connection, so every level of a paused connection reports `paused`. Since the connection's state outranks the level's, `lastCrawl` says how the level's own last crawl went, whatever the state: `none`, `succeeded`, `failed` or `vaultLocked` (not a failure: crawled once the vault opens). A view that shows a level's error reads it, not the state.
 
 **Change events.** The frontend context gets `context.metadataCache.onChanged(listener): Disposable` (since 0.26.0). It receives the `metadataCache.changed` notifications (see [The Metadata panel](#the-metadata-panel)) for the plugin's own cache only, without `pluginId`. So an explorer or a completion list updates when a background crawl finishes, without polling. It calls the listener with `{ connectionId, path, nodesChanged, revision, status }`.
 
