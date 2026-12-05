@@ -148,6 +148,38 @@ describe("CoreMenuBar", () => {
 
     expect(fileButton.classList.contains("is-focused")).toBe(true);
   });
+
+  it("doesn't activate the menu over a modal dialog such as the quick command panel (#242)", async () => {
+    await act(async () => {
+      root.render(
+        <CoreMenuBar
+          canExecuteCommand={() => true}
+          executeCommand={async () => ({})}
+          getCommandAccelerator={() => undefined}
+          menuItems={[{ id: "root.file", label: "File", order: 1 }]}
+        />
+      );
+    });
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    const input = document.createElement("input");
+    dialog.append(input);
+    document.body.append(dialog);
+    input.focus();
+
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt", altKey: true, bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keyup", { key: "Alt", bubbles: true }));
+    });
+
+    const fileButton = Array.from(rootElement.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "File"
+    ) as HTMLButtonElement;
+    expect(fileButton.classList.contains("is-focused")).toBe(false);
+    expect(document.activeElement).toBe(input);
+    dialog.remove();
+  });
 });
 
 void React;

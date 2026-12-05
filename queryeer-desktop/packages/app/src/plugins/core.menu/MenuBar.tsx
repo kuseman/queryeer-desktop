@@ -16,6 +16,11 @@ type CoreMenuBarProps = {
   getMimeIcon?: (mimeType: string) => ((props: { className?: string }) => JSX.Element) | undefined;
 };
 
+/** A modal dialog is showing (`aria-modal="true"`), e.g. the quick command panel or a confirmation. */
+function isModalDialogOpen(): boolean {
+  return document.querySelector('[aria-modal="true"]') !== null;
+}
+
 function isTextInputTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
@@ -366,6 +371,11 @@ export function CoreMenuBar({
 
       altActivationPending.current = false;
       event.preventDefault();
+      // Not over a modal dialog, e.g. the quick command panel: Escape would close the dialog with the menu, and there
+      // would be no way back to it (#242)
+      if (isModalDialogOpen()) {
+        return;
+      }
       const active = menuBarFocused || openPath.length > 0;
       if (active) {
         closeMenus(false);
