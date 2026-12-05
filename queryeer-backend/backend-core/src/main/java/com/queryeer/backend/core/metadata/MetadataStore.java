@@ -184,6 +184,27 @@ final class MetadataStore implements AutoCloseable
         return read(connectionId, connection -> readMeta(connection));
     }
 
+    private static Meta readMeta(Connection connection) throws SQLException
+    {
+        try (PreparedStatement statement = connection.prepareStatement("select connection_id, format_version, fingerprint, paused from meta where id = 1"))
+        {
+            try (ResultSet resultSet = statement.executeQuery())
+            {
+                return resultSet.next() ? new Meta(resultSet.getString(1), resultSet.getInt(2), resultSet.getString(3), resultSet.getBoolean(4))
+                        : null;
+            }
+        }
+        catch (SQLException e)
+        {
+            // A file from before its tables exist
+            if (isMissingTable(e))
+            {
+                return null;
+            }
+            throw e;
+        }
+    }
+
     /** The level at {@code path} with its subtree to {@code depth}, when it was ever attempted. */
     Optional<StoredLevel> readLevel(String connectionId, List<String> path, int depth)
     {
@@ -207,6 +228,19 @@ final class MetadataStore implements AutoCloseable
     Optional<LevelRecord> readLevelRecord(String connectionId, List<String> path)
     {
         return read(connectionId, connection -> readLevelRecord(connection, path));
+    }
+
+    private static LevelRecord readLevelRecord(Connection connection, List<String> path) throws SQLException
+    {
+        try (PreparedStatement statement = connection.prepareStatement("select " + LEVEL_COLUMNS + " from level_state where path_key = ?"))
+        {
+            statement.setString(1, MetadataPaths.key(path));
+            try (ResultSet resultSet = statement.executeQuery())
+            {
+                return resultSet.next() ? levelRecord(resultSet)
+                        : null;
+            }
+        }
     }
 
     /**
@@ -1006,27 +1040,6 @@ final class MetadataStore implements AutoCloseable
         }
     }
 
-    private static Meta readMeta(Connection connection) throws SQLException
-    {
-        try (PreparedStatement statement = connection.prepareStatement("select connection_id, format_version, fingerprint, paused from meta where id = 1"))
-        {
-            try (ResultSet resultSet = statement.executeQuery())
-            {
-                return resultSet.next() ? new Meta(resultSet.getString(1), resultSet.getInt(2), resultSet.getString(3), resultSet.getBoolean(4))
-                        : null;
-            }
-        }
-        catch (SQLException e)
-        {
-            // A file from before its tables exist
-            if (isMissingTable(e))
-            {
-                return null;
-            }
-            throw e;
-        }
-    }
-
     private PersistResult persist(Connection connection, List<String> path, List<MetadataNode> nodes, String fingerprint, Instant attemptedAt, Instant nextDueAt, int maxNodes) throws SQLException
     {
         String levelKey = MetadataPaths.key(path);
@@ -1277,19 +1290,6 @@ final class MetadataStore implements AutoCloseable
         return value.replace("\\", "\\\\")
                 .replace("%", "\\%")
                 .replace("_", "\\_");
-    }
-
-    private static LevelRecord readLevelRecord(Connection connection, List<String> path) throws SQLException
-    {
-        try (PreparedStatement statement = connection.prepareStatement("select " + LEVEL_COLUMNS + " from level_state where path_key = ?"))
-        {
-            statement.setString(1, MetadataPaths.key(path));
-            try (ResultSet resultSet = statement.executeQuery())
-            {
-                return resultSet.next() ? levelRecord(resultSet)
-                        : null;
-            }
-        }
     }
 
     private static LevelRecord levelOrEmpty(Connection connection, List<String> path) throws SQLException

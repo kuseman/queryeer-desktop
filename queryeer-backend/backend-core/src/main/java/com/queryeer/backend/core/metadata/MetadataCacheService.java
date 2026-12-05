@@ -68,7 +68,7 @@ public final class MetadataCacheService implements AutoCloseable
     private final Set<String> closedPlugins = ConcurrentHashMap.newKeySet();
     /** Plugins that registered, or are registering, their cache: once each. */
     private final Set<String> registered = ConcurrentHashMap.newKeySet();
-    private volatile BiConsumer<String, MetadataChange> changeSink = (pluginId, change) ->
+    private volatile BiConsumer<String, MetadataChange> changeSink = (_, _) ->
     {
     };
     private volatile boolean closed;
@@ -78,7 +78,9 @@ public final class MetadataCacheService implements AutoCloseable
         this(directory, events, logger, Clock.systemUTC(), true);
     }
 
-    /** @param ticking false to run ticks by hand, for tests */
+    /**
+     * @param ticking false to run ticks by hand, for tests
+     */
     MetadataCacheService(Path directory, EventBus events, LoggerService logger, Clock clock, boolean ticking)
     {
         this.directory = requireNonNull(directory, "directory");
@@ -89,7 +91,7 @@ public final class MetadataCacheService implements AutoCloseable
         this.callbacks = Executors.newCachedThreadPool(MetadataStore.daemonThreads("queryeer-metadata-events"));
         if (events != null)
         {
-            events.subscribe(Events.SECURITY_SESSION_OPENED, event -> vaultOpened());
+            events.subscribe(Events.SECURITY_SESSION_OPENED, _ -> vaultOpened());
         }
     }
 

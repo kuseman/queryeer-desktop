@@ -22,7 +22,9 @@ final class PluginDiscoveryService
         this(hostServices, classLoaderFactory, BackendVersion.get());
     }
 
-    /** @param backendVersion Queryeer's version, which {@code backend.apiVersion} is checked against; null checks nothing */
+    /**
+     * @param backendVersion Queryeer's version, which {@code backend.apiVersion} is checked against; null checks nothing
+     */
     PluginDiscoveryService(PluginHostServices hostServices, PluginClassLoaderFactory classLoaderFactory, String backendVersion)
     {
         this.sourceExplorer = new PluginSourceExplorer();
