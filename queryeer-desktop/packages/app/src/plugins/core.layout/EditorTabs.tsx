@@ -254,14 +254,16 @@ export function EditorTabs({
                 indicatorClassName: [acc.indicatorClassName, style.indicatorClassName].filter(Boolean).join(" "),
                 style: { ...acc.style, ...style.style },
                 statusIcon: style.statusIcon ?? acc.statusIcon,
-                statusIconTitle: style.statusIconTitle ?? acc.statusIconTitle
+                statusIconTitle: style.statusIconTitle ?? acc.statusIconTitle,
+                icon: style.icon ?? acc.icon
               }),
               {
                 className: "",
                 indicatorClassName: "",
                 style: undefined as React.CSSProperties | undefined,
                 statusIcon: undefined as LayoutActionIconRenderer | undefined,
-                statusIconTitle: undefined as string | undefined
+                statusIconTitle: undefined as string | undefined,
+                icon: undefined as LayoutActionIconRenderer | undefined
               }
             );
 
@@ -309,7 +311,7 @@ export function EditorTabs({
                   );
                 })()}
                 {(() => {
-                  const icon = getMimeIcon ? getMimeIcon(file.mimeType) : undefined;
+                  const icon = tabHeaderStyle.icon ?? (getMimeIcon ? getMimeIcon(file.mimeType) : undefined);
                   const IconComponent = icon ?? DocumentIcon;
                   return <IconComponent className="shell-editor-tab-icon" />;
                 })()}

@@ -197,6 +197,8 @@ export type TabHeaderStyle = {
   style?: React.CSSProperties;
   statusIcon?: LayoutActionIconRenderer;
   statusIconTitle?: string;
+  /** Replaces the icon of the tab's MIME type (since 0.26), e.g. for a tab that stands for another type; the last contribution's wins. */
+  icon?: LayoutActionIconRenderer;
 };
 
 export type TabHeaderStyleContribution = {

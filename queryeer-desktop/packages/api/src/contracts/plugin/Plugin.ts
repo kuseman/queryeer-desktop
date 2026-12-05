@@ -24,6 +24,7 @@ import type { AssistantRegistry } from "../assistant/Assistant.js";
 import type { PluginManifest } from "./PluginManifest.js";
 import type { PluginBackend } from "./PluginBackend.js";
 import type { PluginMetadataCache } from "./MetadataCache.js";
+import type { TimeSeriesChartProps, TimeSeriesRegistry } from "./TimeSeries.js";
 import type { JdbcDriverRegistry } from "../queryengine/JdbcDriverExtension.js";
 import type { JdbcDialectRegistry } from "../queryengine/JdbcDialectExtension.js";
 import type { NativeQueryEngineRegistry } from "../queryengine/NativeQueryEngineExtension.js";
@@ -66,6 +67,8 @@ export type PluginContext = {
   backend: PluginBackend;
   /** Changes of this plugin's metadata cache, which its backend registers (`context.metadataCache()`). Since 0.26. */
   metadataCache: PluginMetadataCache;
+  /** Live dashboards this plugin opens in tabs of their own (`plugin/TimeSeries`). Since 0.26. */
+  timeseries: TimeSeriesRegistry;
   commands: CommandRegistry;
   filesystems: FileSystemRegistry;
   files: FilesRegistry;
@@ -107,6 +110,8 @@ export type PluginContext = {
     PasswordFieldInput: ComponentType<PasswordFieldInputProps>;
     CollectionSettingsListEditor: ComponentType<CollectionSettingsListEditorProps>;
     useCollectionSettingsPersistence: UseCollectionSettingsPersistence;
+    /** The dashboards' line chart, for a chart in a plugin's own view. Since 0.26. */
+    TimeSeriesChart: ComponentType<TimeSeriesChartProps>;
   };
 };
 
