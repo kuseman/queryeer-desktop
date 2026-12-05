@@ -251,6 +251,54 @@ final class PluginMetadataCache implements MetadataCache
         return result;
     }
 
+    private MetadataLevelStatus status(String connectionId, LevelRecord level, LevelRecord root, Instant now, MetadataLevelState forced)
+    {
+        ConnectionState state = state(connectionId);
+        String key = MetadataPaths.key(level.path());
+        MetadataLevelState levelState;
+        Crawl crawl = running.get(new LevelId(connectionId, key));
+        if (forced != null)
+        {
+            levelState = forced;
+        }
+        else if (crawl != null
+                && !crawl.abandoned())
+        {
+            levelState = MetadataLevelState.CRAWLING;
+        }
+        else if (state.paused)
+        {
+            levelState = MetadataLevelState.PAUSED;
+        }
+        else if (state.vaultLocked.contains(key))
+        {
+            levelState = MetadataLevelState.VAULT_LOCKED;
+        }
+        else if (!level.root()
+                && unhealthy(root))
+        {
+            levelState = MetadataLevelState.UNHEALTHY;
+        }
+        else if (level.consecutiveFailures() > 0)
+        {
+            levelState = MetadataLevelState.FAILED;
+        }
+        else if (level.lastSuccessAt() == null
+                || due(level, now))
+        {
+            levelState = MetadataLevelState.DUE;
+        }
+        else
+        {
+            levelState = MetadataLevelState.FRESH;
+        }
+        double usage = MetadataSchedule.decay(level.usageScore(), level.lastUsedAt(), now);
+        MetadataCrawlOutcome lastCrawl = state.vaultLocked.contains(key) ? MetadataCrawlOutcome.VAULT_LOCKED
+                : MetadataCacheService.storedOutcome(level);
+        return new MetadataLevelStatus(connectionId, level.path(), levelState, lastCrawl, level.lastSuccessAt(), level.lastAttemptAt(), level.lastFailureAt(), level.nextDueAt(),
+                level.consecutiveFailures(), usage, level.nodeCount(), level.truncated(), level.revision(), level.lastError());
+    }
+
     @Override
     public void recordUsage(String connectionId, List<String> path)
     {
@@ -265,7 +313,7 @@ final class PluginMetadataCache implements MetadataCache
         String key = MetadataPaths.key(levelPath);
         // Atomic, so two uses at once count once
         boolean[] counted = new boolean[1];
-        state.lastUsage.compute(key, (ignored, last) ->
+        state.lastUsage.compute(key, (_, last) ->
         {
             if (last != null
                     && now.isBefore(last.plus(USAGE_THROTTLE)))
@@ -415,7 +463,7 @@ final class PluginMetadataCache implements MetadataCache
         loadMeta(connectionId, state);
         state.paused = paused;
         return store.setPaused(connectionId, paused)
-                .whenComplete((ignored, error) ->
+                .whenComplete((_, error) ->
                 {
                     if (error != null)
                     {
@@ -456,7 +504,7 @@ final class PluginMetadataCache implements MetadataCache
                     return;
                 }
                 permits.acquireUninterruptibly();
-                startCrawl(connectionId, path, false).whenComplete((outcome, error) -> permits.release());
+                startCrawl(connectionId, path, false).whenComplete((_, _) -> permits.release());
             }
         });
     }
@@ -466,7 +514,7 @@ final class PluginMetadataCache implements MetadataCache
     {
         connections.remove(connectionId);
         return store.clear(connectionId)
-                .whenComplete((ignored, error) ->
+                .whenComplete((_, error) ->
                 {
                     if (error != null)
                     {
@@ -712,7 +760,7 @@ final class PluginMetadataCache implements MetadataCache
         state.storedFingerprint = null;
         state.vaultLocked.clear();
         store.reset(connectionId)
-                .whenComplete((ignored, error) ->
+                .whenComplete((_, error) ->
                 {
                     if (error != null)
                     {
@@ -970,54 +1018,6 @@ final class PluginMetadataCache implements MetadataCache
                 : store.readLevelRecord(connectionId, ROOT)
                         .orElse(LevelRecord.empty(ROOT));
         return status(connectionId, level, root, clock.instant(), forced);
-    }
-
-    private MetadataLevelStatus status(String connectionId, LevelRecord level, LevelRecord root, Instant now, MetadataLevelState forced)
-    {
-        ConnectionState state = state(connectionId);
-        String key = MetadataPaths.key(level.path());
-        MetadataLevelState levelState;
-        Crawl crawl = running.get(new LevelId(connectionId, key));
-        if (forced != null)
-        {
-            levelState = forced;
-        }
-        else if (crawl != null
-                && !crawl.abandoned())
-        {
-            levelState = MetadataLevelState.CRAWLING;
-        }
-        else if (state.paused)
-        {
-            levelState = MetadataLevelState.PAUSED;
-        }
-        else if (state.vaultLocked.contains(key))
-        {
-            levelState = MetadataLevelState.VAULT_LOCKED;
-        }
-        else if (!level.root()
-                && unhealthy(root))
-        {
-            levelState = MetadataLevelState.UNHEALTHY;
-        }
-        else if (level.consecutiveFailures() > 0)
-        {
-            levelState = MetadataLevelState.FAILED;
-        }
-        else if (level.lastSuccessAt() == null
-                || due(level, now))
-        {
-            levelState = MetadataLevelState.DUE;
-        }
-        else
-        {
-            levelState = MetadataLevelState.FRESH;
-        }
-        double usage = MetadataSchedule.decay(level.usageScore(), level.lastUsedAt(), now);
-        MetadataCrawlOutcome lastCrawl = state.vaultLocked.contains(key) ? MetadataCrawlOutcome.VAULT_LOCKED
-                : MetadataCacheService.storedOutcome(level);
-        return new MetadataLevelStatus(connectionId, level.path(), levelState, lastCrawl, level.lastSuccessAt(), level.lastAttemptAt(), level.lastFailureAt(), level.nextDueAt(),
-                level.consecutiveFailures(), usage, level.nodeCount(), level.truncated(), level.revision(), level.lastError());
     }
 
     // Changes

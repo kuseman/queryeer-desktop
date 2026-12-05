@@ -472,7 +472,7 @@ class MetadataStoreTest
         persist("c1", List.of(), List.of(database("sales")), 100);
         // Dependent stages don't run on the store's threads, so waiting on the same file's queue from one works
         store.recordUsage("c1", List.of("sales"), T0)
-                .thenAccept(level -> store.setNextDue("c1", List.of("sales"), LATER)
+                .thenAccept(_ -> store.setNextDue("c1", List.of("sales"), LATER)
                         .join())
                 .orTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
                 .join();

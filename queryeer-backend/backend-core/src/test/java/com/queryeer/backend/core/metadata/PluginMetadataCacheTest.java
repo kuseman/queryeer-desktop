@@ -438,14 +438,14 @@ class PluginMetadataCacheTest
         crawler.answer("c1", List.of(), () -> List.of(database("sales")));
         start(MetadataCachePolicy.defaults());
         tickAndWait();
-        List<Map<String, Object>> active = service.list(null, null, pluginId -> "Test plugin");
+        List<Map<String, Object>> active = service.list(null, null, _ -> "Test plugin");
         assertEquals(true, active.get(0)
                 .get("active"));
         assertTrue((long) active.get(0)
                 .get("diskBytes") > 0, "the file's size on disk");
 
         service.closePlugin("test.plugin");
-        List<Map<String, Object>> inactive = service.list(null, null, pluginId -> null);
+        List<Map<String, Object>> inactive = service.list(null, null, _ -> null);
         assertEquals(1, inactive.size());
         assertEquals(false, inactive.get(0)
                 .get("active"));
@@ -460,7 +460,7 @@ class PluginMetadataCacheTest
         assertThrows(IllegalArgumentException.class, () -> service.setPaused("test.plugin", "c1", true));
 
         service.clear("test.plugin", "c1");
-        assertTrue(service.list(null, null, pluginId -> null)
+        assertTrue(service.list(null, null, _ -> null)
                 .isEmpty());
     }
 
@@ -470,7 +470,7 @@ class PluginMetadataCacheTest
         crawler.connections("c1");
         crawler.answer("c1", List.of(), () -> List.of(database("sales")));
         start(MetadataCachePolicy.defaults());
-        PluginMetadataCache odd = (PluginMetadataCache) service.forPlugin("Odd plugin/1", null, (action, handler) ->
+        PluginMetadataCache odd = (PluginMetadataCache) service.forPlugin("Odd plugin/1", null, (_, _) ->
         {
         })
                 .register(crawler, MetadataCachePolicy.defaults());
@@ -499,7 +499,7 @@ class PluginMetadataCacheTest
                 .count());
         assertThrows(IllegalArgumentException.class, () -> service.setPaused("Odd plugin/1", "c1", true));
         service.clear("Odd plugin/1", "c1");
-        assertTrue(service.list("Odd plugin/1", null, pluginId -> null)
+        assertTrue(service.list("Odd plugin/1", null, _ -> null)
                 .isEmpty());
     }
 
@@ -672,7 +672,7 @@ class PluginMetadataCacheTest
     {
         actions.clear();
         service = new MetadataCacheService(directory, events, new TestLogger(warnings), clock, false);
-        service.setChangeSink((pluginId, change) -> sent.add(change));
+        service.setChangeSink((_, change) -> sent.add(change));
         MetadataCache registered = service.forPlugin("test.plugin", null, actions::put)
                 .register(crawler, policy);
         cache = (PluginMetadataCache) registered;
