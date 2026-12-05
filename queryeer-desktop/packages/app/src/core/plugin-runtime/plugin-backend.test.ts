@@ -1,4 +1,5 @@
-import { BackendNotReadyError } from "@queryeer/api/backend/BackendNotReadyError";
+import { BACKEND_NOT_READY, BackendNotReadyError, isBackendNotReadyError } from "@queryeer/api/backend/BackendNotReadyError";
+import type { PluginBackendError } from "@queryeer/api/plugin/PluginBackend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPluginBackend } from "./plugin-backend";
 
@@ -67,6 +68,19 @@ describe("createPluginBackend", () => {
 
     await expect(createPluginBackend("com.example.kafka").invoke("topics.list")).rejects.toBeInstanceOf(BackendNotReadyError);
     expect(invokeBackendPlugin).not.toHaveBeenCalled();
+  });
+
+  it("rejects with a code a plugin's own copy of the API recognises", async () => {
+    stubShell({ getBackendStatus: status("starting"), invokeBackendPlugin: vi.fn() });
+
+    const error = await createPluginBackend("com.example.kafka")
+      .invoke("topics.list")
+      .catch((e: unknown) => e);
+    expect((error as PluginBackendError).code).toBe(BACKEND_NOT_READY);
+    expect(isBackendNotReadyError(error)).toBe(true);
+    // As from another copy of the class: only the code is shared
+    expect(isBackendNotReadyError(Object.assign(new Error("not up"), { code: BACKEND_NOT_READY }))).toBe(true);
+    expect(isBackendNotReadyError(new Error("Backend is not up and running yet"))).toBe(false);
   });
 
   it("retries through the vault when the security session is closed, asking only when not silent", async () => {

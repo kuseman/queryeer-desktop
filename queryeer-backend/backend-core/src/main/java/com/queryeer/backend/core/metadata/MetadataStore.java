@@ -342,14 +342,93 @@ final class MetadataStore implements AutoCloseable
     /** Adds a use to the level's usage score, creating the level when it is new (so the background crawls it). */
     CompletableFuture<LevelRecord> recordUsage(String connectionId, List<String> path, Instant now)
     {
-        return write(slot(connectionId), connection ->
+        return write(slot(connectionId), connection -> addUsage(connection, path, now));
+    }
+
+    /**
+     * {@link #recordUsage(String, List, Instant)}, unless the cache knows the path isn't a level: a name that isn't one (a typo, a user name) would otherwise become a level that is crawled and fails
+     * for days. Null when the use isn't recorded. See {@link #usageCounts(Connection, List)}.
+     */
+    CompletableFuture<LevelRecord> recordUsageIfListed(String connectionId, List<String> path, Instant now)
+    {
+        return write(slot(connectionId), connection -> usageCounts(connection, path) ? addUsage(connection, path, now)
+                : null);
+    }
+
+    /**
+     * Whether a use of the level at {@code path} counts: the root always; a stored node when it is crawlable. A path that isn't stored counts unless the level that would list it was crawled in full
+     * without it, since a level below an uncrawled one (a table under a database never expanded) or past a truncated crawl can't be known yet. Before the root's first crawl nothing is known, and the
+     * root is crawled first, so such a use doesn't count.
+     */
+    private static boolean usageCounts(Connection connection, List<String> path) throws SQLException
+    {
+        if (path.isEmpty())
         {
-            LevelRecord current = levelOrEmpty(connection, path);
-            LevelRecord next = new LevelRecord(path, MetadataSchedule.addUsage(current.usageScore(), current.lastUsedAt(), now), now, current.consecutiveFailures(), current.lastAttemptAt(),
-                    current.lastSuccessAt(), current.lastFailureAt(), current.nextDueAt(), current.revision(), current.truncated(), current.lastError(), current.nodeCount());
-            writeLevel(connection, next);
-            return next;
-        });
+            return true;
+        }
+        StoredNode node = storedNode(connection, path);
+        if (node != null)
+        {
+            return node.crawlable();
+        }
+        // The nearest stored ancestor tells which level would list the path
+        for (int length = path.size() - 1; length >= 0; length--)
+        {
+            List<String> ancestor = path.subList(0, length);
+            List<String> level;
+            if (ancestor.isEmpty())
+            {
+                level = ancestor;
+            }
+            else
+            {
+                StoredNode ancestorNode = storedNode(connection, ancestor);
+                if (ancestorNode == null)
+                {
+                    continue;
+                }
+                // A crawlable node's children come from its own level, the others' from the level that stores it
+                level = ancestorNode.crawlable() ? ancestor
+                        : MetadataPaths.path(ancestorNode.levelKey());
+            }
+            LevelRecord record = readLevelRecord(connection, level);
+            boolean crawled = record != null
+                    && record.lastSuccessAt() != null;
+            if (level.isEmpty()
+                    && !crawled)
+            {
+                return false;
+            }
+            return !crawled
+                    || record.truncated();
+        }
+        return false;
+    }
+
+    private record StoredNode(boolean crawlable, String levelKey)
+    {
+    }
+
+    private static StoredNode storedNode(Connection connection, List<String> path) throws SQLException
+    {
+        try (PreparedStatement statement = connection.prepareStatement("select crawlable, level_key from node where path_key = ?"))
+        {
+            statement.setString(1, MetadataPaths.key(path));
+            try (ResultSet resultSet = statement.executeQuery())
+            {
+                return resultSet.next() ? new StoredNode(resultSet.getBoolean(1), resultSet.getString(2))
+                        : null;
+            }
+        }
+    }
+
+    private static LevelRecord addUsage(Connection connection, List<String> path, Instant now) throws SQLException
+    {
+        LevelRecord current = levelOrEmpty(connection, path);
+        LevelRecord next = new LevelRecord(path, MetadataSchedule.addUsage(current.usageScore(), current.lastUsedAt(), now), now, current.consecutiveFailures(), current.lastAttemptAt(),
+                current.lastSuccessAt(), current.lastFailureAt(), current.nextDueAt(), current.revision(), current.truncated(), current.lastError(), current.nodeCount());
+        writeLevel(connection, next);
+        return next;
     }
 
     /** Sets when the level is crawled next, e.g. for a vault-locked level made due when the vault opens. */

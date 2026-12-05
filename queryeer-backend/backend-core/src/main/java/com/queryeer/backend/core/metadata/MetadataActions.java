@@ -40,7 +40,7 @@ final class MetadataActions
         actions.register(FIND, payload -> find(cache, map(payload)));
     }
 
-    /** {@code { connectionId, path?, depth?, crawlIfMissing? }}: a level never crawled is crawled first with {@code crawlIfMissing}, and gets a usage score. */
+    /** {@code { connectionId, path?, depth?, crawlIfMissing? }}: a level never crawled is crawled first with {@code crawlIfMissing}, and gets a usage score unless the cache knows it isn't a level. */
     private static Object snapshot(PluginMetadataCache cache, Map<String, Object> request)
     {
         String connectionId = connectionId(request);

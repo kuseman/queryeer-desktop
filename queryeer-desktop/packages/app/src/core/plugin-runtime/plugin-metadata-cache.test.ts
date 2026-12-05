@@ -14,6 +14,7 @@ function notification(pluginId: string): MetadataCacheChangedNotification {
       connectionId: "c1",
       path: [],
       state: "fresh",
+      lastCrawl: "succeeded",
       lastSuccessAt: null,
       lastAttemptAt: null,
       lastFailureAt: null,
