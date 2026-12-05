@@ -182,6 +182,29 @@ describe("EditorTabs rendering", () => {
     expect(icon?.querySelector("[data-testid='scheduled']")).toBeTruthy();
   });
 
+  it("draws a contributed tab icon in place of the MIME type's", () => {
+    const MimeIcon = ({ className }: { className?: string }) => <svg className={className} data-testid="mime" />;
+    const LookIcon = ({ className }: { className?: string }) => <svg className={className} data-testid="look" />;
+
+    act(() => {
+      root.render(
+        <EditorTabs
+          openFiles={[makeFile()]}
+          activeFileId="file-1"
+          editorsById={new Map()}
+          tabsRef={createRef<HTMLDivElement>()}
+          onSelectFile={vi.fn()}
+          onCloseFile={vi.fn()}
+          getMimeIcon={() => MimeIcon}
+          tabHeaderStyleContributions={[{ id: "look", render: () => ({ icon: LookIcon }) }]}
+        />
+      );
+    });
+
+    expect(rootElement.querySelector(".shell-editor-tab-icon[data-testid='look']")).toBeTruthy();
+    expect(rootElement.querySelector("[data-testid='mime']")).toBeNull();
+  });
+
   it("passes the editor group to shared tab tooltip contributions", () => {
     const renderTooltip = vi.fn(({ editorGroupId }: { editorGroupId?: string }) => ({
       label: "Recurring execution",

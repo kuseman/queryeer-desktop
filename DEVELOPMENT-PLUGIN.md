@@ -1398,6 +1398,52 @@ context.jdbcTreeActions.registerTemplate({
 | `assistant.registerToolContribution(t)` | `AssistantToolContribution` | AI assistant tool |
 | `assistant.registerContextContribution(c)` | `AssistantContextContribution` | AI assistant context |
 
+### 7.17 Time series dashboards (since 0.26)
+
+A live dashboard of a server's vital signs in a tab of its own: line charts, stat tiles and tables, polled while the tab is open, with up to 1 hour of history in memory. It isn't a monitoring system: nothing is kept after the tab closes or across restarts. Types: `@queryeer/api/plugin/TimeSeries`; the design: `documentation/TIMESERIES_SPEC.md`.
+
+A plugin registers a factory per dashboard kind, and opens dashboards of that kind with params. The tab keeps only the kind and the params, so after a restart it comes back stopped, with a Start button that calls the factory again. Opening the same kind with the same params again focuses the open tab.
+
+```ts
+context.timeseries.registerDashboard("overview", ({ connectionId }) => ({
+  title: `MongoDB: ${connectionTitle(connectionId)} (Overview)`,
+  // The tab takes the icon and colour (Settings → Files) of your query files
+  mimeType: "application/vnd.queryeer.mongodb",
+  intervalMs: 5000,
+  metrics: [
+    { id: "ops.query", label: "query", kind: "counter", unit: "ops" },
+    { id: "connections", label: "current", kind: "gauge", unit: "count" },
+    { id: "latency.reads", label: "reads", kind: "ratio", unit: "us" }
+  ],
+  panels: [
+    { kind: "stat", title: "Connections", metric: "connections", thresholds: { warning: 500, critical: 800 } },
+    { kind: "line", title: "Operations/s", metrics: ["ops.query"], stacked: true },
+    { kind: "line", title: "Read latency", metrics: ["latency.reads"] },
+    { kind: "table", title: "Slowest operations", table: "slow", maxRows: 10 }
+  ],
+  // Your backend action (§5.5.1): one sample per call
+  sample: (signal) => context.backend.invoke("overview.sample", { connectionId }, { signal, silent: true })
+}));
+
+await context.timeseries.openDashboard("overview", { connectionId });
+```
+
+- **The tab:** name what the dashboard is of in `title` (your product and the connection), since tabs of several plugins' dashboards sit side by side. `mimeType` gives the tab the icon and the colour of that MIME type, usually your query files'; without it the tab has a dashboard's.
+- **Metric kinds:** report raw values as the server exposes them; core derives what it draws.
+  - `gauge`: the current value (connections, cache bytes, lag).
+  - `counter`: a cumulative total, drawn per second between two samples (operations, bytes in). A total that goes down (a restart) leaves a gap, not a negative rate.
+  - `ratio`: two totals `{ numerator, denominator }`, drawn as Δnumerator / Δdenominator (average latency = Δ total time / Δ operations). No point when the denominator didn't move.
+  - Rates use the sample's own `time`, not when the poll ran, so a late poll doesn't spike.
+- **A sample:** `{ time, values, tables? }`. A value is a number, a ratio's two totals, or `null` when it isn't available; a record of them by label makes a series per label (e.g. per replica set member). A metric left out of a sample has no point there.
+- **Units:** `count`, `ops`, `bytes`, `ms`, `us`, `s`, `percent`; values are scaled for display (1.2k ops/s, 3.4 MB/s, 850 µs).
+- **Panels:** `line` (one or more metrics, optionally `stacked`, fixed `min`/`max`), `stat` (the latest value, large, with a sparkline and `thresholds`), `dial` (the latest value on an arc from `min`, default 0, to `max`, with the same `thresholds` marked on it; for a percentage or a fill level), and `table` (the latest `tables[name]` of a sample). Stat tiles and dials go first in a row; charts and tables follow, two per row when there is room.
+- **Polling, core's job:** one sample at a time (a slow one skips the poll that was due), a failure shown in a strip and backed off (2×, 4×… the interval, at most a minute) until a sample succeeds. `signal` aborts when the tab closes, the user pauses, or a sample takes 3 intervals; pass it to `invoke` (`signal`, since 0.26), which then stops waiting. The user picks the window (5 min, 15 min, 1 h), the interval (yours, 1 s, 5 s or 15 s), pauses, clears, zooms by dragging, hides series in the legend, and copies a panel's data as CSV.
+- **A chart in your own view:** `context.components.TimeSeriesChart` draws `{ times, series }` you already have, with the same colours, legend and tooltip, without polling. E.g. a log search's histogram: the buckets of a `date_histogram` as `times`, a series per value of a breakdown field, `stacked`:
+  - `style: "bars"` draws a bar per time, starting at it. With `bucketMs` (the histogram's interval) a bar is about one bucket wide, the tooltip shows the bucket's span and a pick gets its range; without it, bars are as wide as the smallest gap between two times. Give `range` up to the end of the last bucket. Stacked bars stand on the visible series below them; a `null` is no bar.
+  - `onZoom(range)`: the user dragged out a time range, e.g. to search it.
+  - `onPick({ index, time, range })`: the user clicked a bucket (or a line's sample), e.g. to list its hits. A press that moves more than 3 px is a drag (zoom) instead, never both. The chart doesn't change on a pick; what it shows next is yours to pass.
+- **Theme:** series use the theme variables `--chart-series-1` … `--chart-series-8`, which the built-in themes set. A custom theme can set its own; one that doesn't keeps those of the theme applied before it (or, when none set them, a built-in palette).
+
 ---
 
 ## 8. Debugging & Testing
@@ -1914,6 +1960,12 @@ Frontend:
   ```
 
   Queryeer 0.25 ignores `section` and shows the entry as a card, an empty one when it renders `null`, and without the `welcome-link` style.
+
+- **Time series dashboards** (§7.17): `context.timeseries.registerDashboard(kind, factory)` and `openDashboard(kind, params)` open a live dashboard of line charts, stat tiles and tables in a tab, polled from your `sample` function; `context.components.TimeSeriesChart` draws a chart in your own view. A plugin that also runs on 0.25 checks that `context.timeseries` exists.
+- **Tab icons:** a `layout.registerTabHeaderStyle` contribution can return `icon`, which replaces the icon of the tab's MIME type.
+- **`invoke` takes a `signal`** (`PluginBackendInvokeOptions.signal`): the call rejects at once with code `ABORTED` when it aborts. The backend action isn't cancelled.
+- **`isBackendNotReadyError(error)`** (`@queryeer/api/backend`): recognises the error `invoke` rejects with while the backend starts, by its code `BACKEND_NOT_READY`. `instanceof BackendNotReadyError` is false in a plugin, whose bundle has its own copy of the class.
+- **A level's status has `lastCrawl`** (§5.5.2): whether the level's own last crawl failed, which `state` can't tell when the connection is paused or unhealthy.
 
 Both:
 

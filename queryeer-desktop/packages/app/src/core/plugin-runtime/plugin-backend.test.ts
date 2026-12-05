@@ -45,6 +45,28 @@ describe("createPluginBackend", () => {
     expect(invokeBackendPlugin).toHaveBeenCalledWith({ pluginId: "com.example.kafka", action: "topics.list", payload: { connectionId: "local" } }, undefined);
   });
 
+  it("stops waiting when the signal aborts, and doesn't call when it already did", async () => {
+    let answer: (value: { result: unknown }) => void = () => undefined;
+    const invokeBackendPlugin = vi.fn(() => new Promise<{ result: unknown }>((resolve) => (answer = resolve)));
+    stubShell({ getBackendStatus: status("healthy"), invokeBackendPlugin });
+    const backend = createPluginBackend("com.example.mongodb");
+
+    const controller = new AbortController();
+    const pending = backend.invoke("serverStatus.sample", undefined, { signal: controller.signal });
+    await vi.waitFor(() => expect(invokeBackendPlugin).toHaveBeenCalledTimes(1));
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError", code: "ABORTED" });
+    // The late answer is dropped
+    answer({ result: { time: 1 } });
+
+    await expect(backend.invoke("serverStatus.sample", undefined, { signal: controller.signal })).rejects.toMatchObject({ code: "ABORTED" });
+    expect(invokeBackendPlugin).toHaveBeenCalledTimes(1);
+
+    // Not aborted: answers as usual
+    invokeBackendPlugin.mockImplementation(async () => ({ result: { time: 2 } }));
+    await expect(backend.invoke("serverStatus.sample", undefined, { signal: new AbortController().signal })).resolves.toEqual({ time: 2 });
+  });
+
   it("passes a timeout on", async () => {
     const invokeBackendPlugin = vi.fn(async () => ({ result: null }));
     stubShell({ getBackendStatus: status("healthy"), invokeBackendPlugin });

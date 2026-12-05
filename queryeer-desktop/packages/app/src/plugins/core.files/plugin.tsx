@@ -7,8 +7,7 @@ import { DocumentIcon } from "./DocumentIcon";
 import { NewFileLinks, RecentFileLinks } from "./WelcomeEntries";
 import { MimeTypesSettingsEditor } from "./MimeTypesSettingsEditor";
 import { getCommandContext } from "../core.commands/command-context-accessor";
-
-const MIME_TYPES_SETTING_ID = "core.files.mimeTypes";
+import { MIME_TYPES_SETTING_ID, mimeTypeAccent } from "./mime-accent";
 const NEW_FILE_OPEN_LAST_SETTING_ID = "core.files.openNewFilesLast";
 
 type MimeTypeConfigItem = {
@@ -313,26 +312,7 @@ export const coreFilesPlugin: Plugin = {
     context.layout.registerTabHeaderStyle({
       id: "core.files.tabHeaderStyle.mimeColor",
       order: 50,
-      render: ({ file }) => {
-        const settings = getCoreSettingsService();
-        const configured = settings?.getValue(MIME_TYPES_SETTING_ID);
-        if (!Array.isArray(configured)) {
-          return null;
-        }
-        const item = configured.find(
-          (entry: unknown) =>
-            entry &&
-            typeof entry === "object" &&
-            (entry as Record<string, unknown>).mimeType === file.mimeType
-        ) as MimeTypeConfigItem | undefined;
-        if (!item?.color) {
-          return null;
-        }
-        return {
-          className: "tab-accent",
-          style: { "--tab-accent-color": item.color } as React.CSSProperties
-        };
-      }
+      render: ({ file }) => mimeTypeAccent(file.mimeType)
     });
 
     context.settings.registerSettings({

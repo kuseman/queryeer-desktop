@@ -4,12 +4,17 @@ export type PluginBackendInvokeOptions = {
   silent?: boolean;
   /** How long to wait for the backend's answer, in milliseconds. Default 10 000. The backend action is not cancelled when it runs out. */
   timeoutMs?: number;
+  /**
+   * Stops waiting when aborted: the call rejects at once with code `ABORTED` (and `name` `AbortError`), and what the
+   * backend answers later is dropped. Like `timeoutMs`, the backend action itself isn't cancelled. Since 0.26.0.
+   */
+  signal?: AbortSignal;
 };
 
 /**
  * What {@link PluginBackend.invoke} rejects with: an `Error` with the backend's message and its error code, e.g.
  * `VALIDATION` (the handler threw `IllegalArgumentException`), `ACTION_NOT_FOUND` (no such action, e.g. an older
- * plugin backend), `INTERNAL`, or `TIMEOUT`.
+ * plugin backend), `INTERNAL`, `TIMEOUT`, or `ABORTED` (the `signal` aborted).
  */
 export type PluginBackendError = Error & { code?: string };
 
