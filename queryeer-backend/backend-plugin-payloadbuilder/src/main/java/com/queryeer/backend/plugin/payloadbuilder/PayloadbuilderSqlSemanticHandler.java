@@ -11,13 +11,16 @@ import com.queryeer.backend.api.PayloadMapper;
 import com.queryeer.backend.api.parse.IncrementalParseSessionService;
 import com.queryeer.backend.queryengine.payloadbuilder.PayloadbuilderCatalogProviderContributor;
 import com.queryeer.backend.queryengine.payloadbuilder.PayloadbuilderCatalogSqlEditorServices;
+import com.queryeer.backend.queryengine.sql.parser.SqlCompletionSlot;
 import com.queryeer.backend.queryengine.sql.parser.SqlCompletionSupport;
 import com.queryeer.backend.queryengine.sql.parser.SqlContextDetector;
 import com.queryeer.backend.queryengine.sql.parser.SqlHoverSupport;
 import com.queryeer.backend.queryengine.sql.parser.SqlParseContext;
 
 import se.kuseman.payloadbuilder.api.catalog.Catalog;
+import se.kuseman.payloadbuilder.api.catalog.OptionInfo;
 import se.kuseman.payloadbuilder.api.catalog.ResolvedType;
+import se.kuseman.payloadbuilder.api.execution.IExecutionContext;
 import se.kuseman.payloadbuilder.api.execution.ValueVector;
 import se.kuseman.payloadbuilder.core.cache.InMemoryGenericCache;
 import se.kuseman.payloadbuilder.core.catalog.CatalogRegistry;
@@ -108,26 +111,62 @@ final class PayloadbuilderSqlSemanticHandler
         return null;
     }
 
-    private List<Map<String, Object>> semanticCompletions(SqlCompletionSupport.SqlCompletePayload payload, String fileId, SqlCompletionSupport.SqlCompleteCursor cursor, String prefix,
-            int replaceStartColumn, int maxItems, SqlParseContext context, Map<String, String> aliases)
+    private List<Map<String, Object>> semanticCompletions(SqlCompletionSupport.SemanticCompletionRequest request)
     {
+        SqlParseContext context = request.context();
         if (context == SqlParseContext.OTHER)
         {
             return List.of();
         }
+        SqlCompletionSupport.SqlCompletePayload payload = request.payload();
+        SqlCompletionSupport.SqlCompleteCursor cursor = request.cursor();
+        String prefix = request.prefix();
+        int replaceStartColumn = request.replaceStartColumn();
+        int maxItems = request.maxItems();
+        Map<String, String> aliases = request.aliases();
+        PayloadbuilderEngineStateSupport.PayloadbuilderCatalogState state = parseEngineState(payload == null ? null
+                : payload.engineState());
+
+        if (request.slot() instanceof SqlCompletionSlot.TableOption option)
+        {
+            return completeOptions(option, state, cursor, replaceStartColumn, maxItems);
+        }
+
+        String text = payload == null ? null
+                : payload.text();
         String catalogAlias = extractCatalogAlias(prefix);
         boolean typedCatalogPrefix = catalogAlias != null;
         String normalizedPrefix = prefix;
         int normalizedReplaceStartColumn = replaceStartColumn;
-        if (catalogAlias == null)
-        {
-            catalogAlias = findCatalogAliasByAliasReference(prefix, aliases);
-        }
         if (typedCatalogPrefix)
         {
             int sep = prefix.indexOf(CATALOG_PREFIX_SEPARATOR);
             normalizedPrefix = prefix.substring(sep + 1);
             normalizedReplaceStartColumn = replaceStartColumn + sep + 1;
+        }
+        // The prefix stops at '#', so "http#|" has an empty prefix with the alias written before it. A written alias wins over
+        // the catalogs of the statement's other tables.
+        String aliasBeforeToken = typedCatalogPrefix ? null
+                : findCatalogAliasBeforeCurrentToken(text, cursor.line(), replaceStartColumn);
+        boolean catalogQualified = typedCatalogPrefix
+                || aliasBeforeToken != null;
+        if (catalogAlias == null)
+        {
+            catalogAlias = aliasBeforeToken;
+        }
+        if (catalogQualified
+                && Catalog.SYSTEM_CATALOG_ALIAS.equalsIgnoreCase(catalogAlias)
+                && request.slot() == null)
+        {
+            // sys#: the system catalog's tables and functions
+            return PayloadbuilderSystemFunctions.systemCatalogItems(context, cursor, normalizedReplaceStartColumn)
+                    .stream()
+                    .limit(maxItems)
+                    .toList();
+        }
+        if (catalogAlias == null)
+        {
+            catalogAlias = findCatalogAliasByAliasReference(prefix, aliases);
         }
         if (catalogAlias == null)
         {
@@ -135,43 +174,172 @@ final class PayloadbuilderSqlSemanticHandler
         }
         if (catalogAlias == null)
         {
-            catalogAlias = findCatalogAliasBeforeCurrentToken(payload == null ? null
-                    : payload.text(), cursor.line(), replaceStartColumn);
-        }
-        PayloadbuilderEngineStateSupport.PayloadbuilderCatalogState state = parseEngineState(payload == null ? null
-                : payload.engineState());
-        if (catalogAlias == null)
-        {
             catalogAlias = state.defaultCatalogAlias();
         }
         List<Map<String, Object>> result = new ArrayList<>();
-        if (catalogAlias != null)
+        ToolRuntime runtime = catalogAlias == null ? null
+                : findRuntimeByAlias(toolRuntimes(state), catalogAlias);
+
+        if (request.slot() instanceof SqlCompletionSlot.PredicateValue value)
         {
-            ToolRuntime runtime = findRuntimeByAlias(toolRuntimes(state), catalogAlias);
-            if (runtime != null)
+            // A predicate value: the column's catalog decides, by the table alias in the column reference first
+            String valueCatalogAlias = findCatalogAliasByAliasReference(value.column(), aliases);
+            ToolRuntime valueRuntime = valueCatalogAlias == null ? runtime
+                    : findRuntimeByAlias(toolRuntimes(state), valueCatalogAlias);
+            if (valueRuntime != null)
             {
-                List<PayloadbuilderCatalogSqlEditorServices.CompletionItem> items = runtime.tools()
-                        .complete(new PayloadbuilderCatalogSqlEditorServices.CompletionRequest(catalogAlias, runtime.instance()
+                String alias = valueRuntime.instance()
+                        .alias();
+                List<PayloadbuilderCatalogSqlEditorServices.CompletionItem> items = valueRuntime.tools()
+                        .completeValues(new PayloadbuilderCatalogSqlEditorServices.ValueCompletionRequest(alias, valueRuntime.instance()
                                 .catalogId(), state.defaultCatalogAlias(),
-                                runtime.instance()
+                                valueRuntime.instance()
                                         .properties(),
-                                runtime.catalog(), runtime.session(), runtime.executionContext(), payload == null ? null
-                                        : payload.text(),
-                                context.name(), normalizedPrefix, normalizedReplaceStartColumn, cursor.line(), cursor.column(), maxItems, aliases));
-                for (PayloadbuilderCatalogSqlEditorServices.CompletionItem item : items)
-                {
-                    Map<String, Object> mapped = toCompletionMap(item, cursor, normalizedReplaceStartColumn);
-                    if (!mapped.isEmpty())
-                    {
-                        result.add(mapped);
-                    }
-                }
+                                valueRuntime.catalog(), valueRuntime.session(), valueRuntime.executionContext(), text, value.column(), value.operator(), value.insideString(), prefix,
+                                replaceStartColumn, cursor.line(), cursor.column(), maxItems, aliases));
+                addCompletionItems(result, items, cursor, replaceStartColumn);
+            }
+            if (value.insideString())
+            {
+                // Columns and functions make no sense inside a string
                 return result.stream()
                         .limit(maxItems)
                         .toList();
             }
         }
+
+        if (runtime != null)
+        {
+            List<PayloadbuilderCatalogSqlEditorServices.CompletionItem> items = runtime.tools()
+                    .complete(new PayloadbuilderCatalogSqlEditorServices.CompletionRequest(catalogAlias, runtime.instance()
+                            .catalogId(), state.defaultCatalogAlias(),
+                            runtime.instance()
+                                    .properties(),
+                            runtime.catalog(), runtime.session(), runtime.executionContext(), text, context.name(), normalizedPrefix, normalizedReplaceStartColumn, cursor.line(), cursor.column(),
+                            maxItems, aliases));
+            addCompletionItems(result, items, cursor, normalizedReplaceStartColumn);
+        }
+        if (!catalogQualified
+                && prefix.indexOf('.') < 0)
+        {
+            // Built-in functions of the system catalog (openjson, concat, ...) are called without a catalog alias
+            result.addAll(PayloadbuilderSystemFunctions.completionItems(context, cursor, replaceStartColumn));
+        }
+        return result.stream()
+                .limit(maxItems)
+                .toList();
+    }
+
+    private static void addCompletionItems(List<Map<String, Object>> result, List<PayloadbuilderCatalogSqlEditorServices.CompletionItem> items, SqlCompletionSupport.SqlCompleteCursor cursor,
+            int replaceStartColumn)
+    {
+        if (items == null)
+        {
+            return;
+        }
+        for (PayloadbuilderCatalogSqlEditorServices.CompletionItem item : items)
+        {
+            Map<String, Object> mapped = toCompletionMap(item, cursor, replaceStartColumn);
+            if (!mapped.isEmpty())
+            {
+                result.add(mapped);
+            }
+        }
+    }
+
+    /** Completes an option name or value in a table source WITH list from the Payloadbuilder option declarations. */
+    private List<Map<String, Object>> completeOptions(SqlCompletionSlot.TableOption option, PayloadbuilderEngineStateSupport.PayloadbuilderCatalogState state,
+            SqlCompletionSupport.SqlCompleteCursor cursor, int replaceStartColumn, int maxItems)
+    {
+        OptionTarget target = resolveOptionTarget(option.target(), state);
+        if (target == null)
+        {
+            return List.of();
+        }
+        List<OptionInfo> options = PayloadbuilderOptionSupport.options(target.catalog(), target.catalogAlias(), target.executionContext(), option);
+        List<Map<String, Object>> items = option.isValue() ? PayloadbuilderOptionSupport.valueItems(options, option, target.catalogAlias())
+                : PayloadbuilderOptionSupport.nameItems(options, option, target.catalogAlias());
+        Map<String, Object> replaceRange = Map.of("startLine", cursor.line(), "startColumn", replaceStartColumn, "endLine", cursor.line(), "endColumn", cursor.column());
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Map<String, Object> item : items)
+        {
+            if (result.size() >= maxItems)
+            {
+                break;
+            }
+            Map<String, Object> withRange = new LinkedHashMap<>(item);
+            withRange.put("replaceRange", replaceRange);
+            result.add(withRange);
+        }
         return result;
+    }
+
+    /** Hover of an option name or value in a table source WITH list, or null when the cursor is not at one. */
+    private Map<String, Object> optionHover(SqlHoverSupport.SqlHoverPayload payload, SqlHoverSupport.SqlHoverCursor cursor, String token,
+            PayloadbuilderEngineStateSupport.PayloadbuilderCatalogState state)
+    {
+        if (payload == null
+                || isBlank(payload.text())
+                || isBlank(token))
+        {
+            return null;
+        }
+        if (!(SqlCompletionSlot.detect(payload.text(), cursor.line(), cursor.column()) instanceof SqlCompletionSlot.TableOption option))
+        {
+            return null;
+        }
+        OptionTarget target = resolveOptionTarget(option.target(), state);
+        if (target == null)
+        {
+            return null;
+        }
+        List<OptionInfo> options = PayloadbuilderOptionSupport.options(target.catalog(), target.catalogAlias(), target.executionContext(), option);
+        OptionInfo info = PayloadbuilderOptionSupport.find(options, option.isValue() ? option.optionName()
+                : token);
+        if (info == null)
+        {
+            return null;
+        }
+        return markdownHover(PayloadbuilderOptionSupport.markdown(info));
+    }
+
+    private static Map<String, Object> markdownHover(String markdown)
+    {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("contents", List.of(Map.of("value", markdown, "isTrusted", false)));
+        return result;
+    }
+
+    /** The catalog an option target belongs to: the written alias, the system catalog for built-in functions and temporary tables, otherwise the default catalog. */
+    private OptionTarget resolveOptionTarget(SqlCompletionSlot.Target target, PayloadbuilderEngineStateSupport.PayloadbuilderCatalogState state)
+    {
+        List<ToolRuntime> runtimes = toolRuntimes(state);
+        String alias = target.catalogAlias();
+        if (alias == null
+                && (PayloadbuilderOptionSupport.isTemporaryTable(target)
+                        || target.function()
+                                && PayloadbuilderSystemFunctions.tableFunction(target.name()) != null))
+        {
+            IExecutionContext context = runtimes.isEmpty() ? PayloadbuilderSystemFunctions.newExecutionContext()
+                    : runtimes.get(0)
+                            .executionContext();
+            return new OptionTarget(PayloadbuilderSystemFunctions.SYSTEM_CATALOG, Catalog.SYSTEM_CATALOG_ALIAS, context);
+        }
+        if (alias == null)
+        {
+            alias = state.defaultCatalogAlias();
+        }
+        if (alias == null)
+        {
+            return null;
+        }
+        ToolRuntime runtime = findRuntimeByAlias(runtimes, alias);
+        return runtime == null ? null
+                : new OptionTarget(runtime.catalog(), alias, runtime.executionContext());
+    }
+
+    private record OptionTarget(Catalog catalog, String catalogAlias, IExecutionContext executionContext)
+    {
     }
 
     private static String findCatalogAliasBeforeCurrentToken(String text, int line, int replaceStartColumn)
@@ -217,14 +385,19 @@ final class PayloadbuilderSqlSemanticHandler
     private Map<String, Object> semanticHover(SqlHoverSupport.SqlHoverPayload payload, String fileId, SqlHoverSupport.SqlHoverCursor cursor, String token, SqlParseContext context,
             Map<String, String> aliases)
     {
+        PayloadbuilderEngineStateSupport.PayloadbuilderCatalogState state = parseEngineState(payload == null ? null
+                : payload.engineState());
+        Map<String, Object> optionHover = optionHover(payload, cursor, token, state);
+        if (optionHover != null)
+        {
+            return optionHover;
+        }
         String catalogAlias = extractCatalogAlias(token);
         if (context == SqlParseContext.OTHER
                 && catalogAlias == null)
         {
             return null;
         }
-        PayloadbuilderEngineStateSupport.PayloadbuilderCatalogState state = parseEngineState(payload == null ? null
-                : payload.engineState());
         CatalogRuntime resolved = resolveCatalogAndRuntime(token, aliases, state);
         if (resolved != null)
         {
@@ -243,6 +416,14 @@ final class PayloadbuilderSqlSemanticHandler
                 Map<String, Object> result = new LinkedHashMap<>();
                 result.put("contents", List.of(Map.of("value", hover.markdown(), "isTrusted", false)));
                 return result;
+            }
+        }
+        if (catalogAlias == null)
+        {
+            String builtIn = PayloadbuilderSystemFunctions.hoverMarkdown(token);
+            if (builtIn != null)
+            {
+                return markdownHover(builtIn);
             }
         }
         if (isEngineStateEmpty(state))
@@ -422,10 +603,10 @@ final class PayloadbuilderSqlSemanticHandler
             return null;
         }
         PayloadbuilderCatalogSqlEditorServices tools = provider.editorServices();
-        if (tools == null
-                || tools == PayloadbuilderCatalogSqlEditorServices.NONE)
+        if (tools == null)
         {
-            return null;
+            // Still a runtime: options are completed from the catalog itself
+            tools = PayloadbuilderCatalogSqlEditorServices.NONE;
         }
         try
         {

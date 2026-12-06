@@ -77,16 +77,39 @@ public final class SqlCompletionSupport
 
         TSTree tree = null;
         SqlParseContext completionContext = SqlParseContext.OTHER;
+        SqlCompletionSlot slot = null;
         if (!isBlank(params == null ? null
                 : params.text()))
         {
-            tree = resolveTree(parseSessions, engineId, fileId, params.text());
-            if (tree != null)
+            slot = SqlCompletionSlot.detect(params.text(), cursor.line(), cursor.column());
+            if (slot instanceof SqlCompletionSlot.TableOption option)
             {
-                completionContext = SqlContextDetector.detectContextInTree(tree, params.text(), cursor.line(), cursor.column());
+                completionContext = option.isValue() ? SqlParseContext.TABLE_OPTION_VALUE
+                        : SqlParseContext.TABLE_OPTION;
+            }
+            else
+            {
+                tree = resolveTree(parseSessions, engineId, fileId, params.text());
+                if (tree != null)
+                {
+                    completionContext = SqlContextDetector.detectContextInTree(tree, params.text(), cursor.line(), cursor.column());
+                }
+                if (completionContext != SqlParseContext.COLUMN_REFERENCE)
+                {
+                    // A predicate value is only meaningful where columns are
+                    slot = null;
+                }
             }
         }
         context.put("completionContext", completionContext.name());
+        if (slot == null
+                && params.trigger() != null
+                && "'".equals(params.trigger()
+                        .character()))
+        {
+            // A quote only triggers completion of option and predicate values, not of a string literal in general
+            return Map.of("items", List.of(), "isIncomplete", false, "context", context);
+        }
 
         int maxItems = params != null
                 && params.limits() != null
@@ -103,7 +126,12 @@ public final class SqlCompletionSupport
                 && completionContext == SqlParseContext.COLUMN_REFERENCE) ? extractAliases(tree, params.text(), cursor.line(), cursor.column())
                         : Map.of();
         List<Map<String, Object>> semanticItems = semanticProvider == null ? List.of()
-                : semanticProvider.provide(params, fileId, cursor, prefix, replaceStartColumn, maxItems, completionContext, aliases);
+                : semanticProvider.provide(new SemanticCompletionRequest(params, fileId, cursor, prefix, replaceStartColumn, maxItems, completionContext, aliases, slot));
+        // Keywords make no sense in an option list or inside a string
+        boolean keywords = completionContext != SqlParseContext.TABLE_OPTION
+                && completionContext != SqlParseContext.TABLE_OPTION_VALUE
+                && !(slot instanceof SqlCompletionSlot.PredicateValue value
+                        && value.insideString());
         Set<String> seenLabels = new LinkedHashSet<>();
         List<Map<String, Object>> items = semanticItems.stream()
                 .filter(item -> item != null
@@ -114,6 +142,7 @@ public final class SqlCompletionSupport
                 .limit(maxItems)
                 .toList();
         List<Map<String, Object>> keywordItems = SQL_KEYWORDS.stream()
+                .filter(keyword -> keywords)
                 .filter(keyword -> prefix.isBlank()
                         || keyword.toLowerCase()
                                 .startsWith(prefix.toLowerCase()))
@@ -204,7 +233,17 @@ public final class SqlCompletionSupport
         return linePrefix.substring(start);
     }
 
-    public record SqlCompletePayload(String fileId, Long version, String text, String connectionId, String database, Object engineState, SqlCompleteCursor cursor, SqlCompleteLimits limits)
+    public record SqlCompletePayload(String fileId, Long version, String text, String connectionId, String database, Object engineState, SqlCompleteCursor cursor, SqlCompleteLimits limits,
+            SqlCompleteTrigger trigger)
+    {
+        public SqlCompletePayload(String fileId, Long version, String text, String connectionId, String database, Object engineState, SqlCompleteCursor cursor, SqlCompleteLimits limits)
+        {
+            this(fileId, version, text, connectionId, database, engineState, cursor, limits, null);
+        }
+    }
+
+    /** What triggered the completion: {@code kind} is invoke, triggerCharacter or retrigger. @since 0.27.0 */
+    public record SqlCompleteTrigger(String kind, String character)
     {
     }
 
@@ -216,11 +255,27 @@ public final class SqlCompletionSupport
     {
     }
 
+    /** Provides completion items from the engine's semantic knowledge (catalogs, schemas). */
     @FunctionalInterface
     public interface SemanticCompletionProvider
     {
-        List<Map<String, Object>> provide(SqlCompletePayload payload, String fileId, SqlCompleteCursor cursor, String prefix, int replaceStartColumn, int maxItems, SqlParseContext context,
-                Map<String, String> aliases);
+        List<Map<String, Object>> provide(SemanticCompletionRequest request);
+    }
+
+    /**
+     * What {@link SemanticCompletionProvider} is asked.
+     *
+     * @param prefix The text being completed (identifier characters and dots before the cursor)
+     * @param replaceStartColumn Column where the prefix starts
+     * @param context The clause at the cursor
+     * @param aliases Table aliases of the statement, for {@link SqlParseContext#COLUMN_REFERENCE}
+     * @param slot The option or predicate value at the cursor, or null. Set for {@link SqlParseContext#TABLE_OPTION}, {@link SqlParseContext#TABLE_OPTION_VALUE} and for a predicate value in
+     * {@link SqlParseContext#COLUMN_REFERENCE}.
+     * @since 0.27.0
+     */
+    public record SemanticCompletionRequest(SqlCompletePayload payload, String fileId, SqlCompleteCursor cursor, String prefix, int replaceStartColumn, int maxItems, SqlParseContext context,
+            Map<String, String> aliases, SqlCompletionSlot slot)
+    {
     }
 
     /**

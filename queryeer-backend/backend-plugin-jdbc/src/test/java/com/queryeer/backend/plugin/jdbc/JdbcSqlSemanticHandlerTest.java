@@ -21,6 +21,8 @@ import com.queryeer.backend.api.parse.IncrementalParseSessionService;
 import com.queryeer.backend.core.JacksonPayloadMapper;
 import com.queryeer.backend.plugin.jdbc.schema.JdbcSchemaNavigator;
 import com.queryeer.backend.queryengine.jdbc.JdbcSqlEditorServices.CompletionRequest;
+import com.queryeer.backend.queryengine.jdbc.JdbcSqlEditorServices.ValueCompletionRequest;
+import com.queryeer.backend.queryengine.jdbc.schema.JdbcAllowedValues;
 import com.queryeer.backend.queryengine.jdbc.schema.JdbcSchemaObject;
 import com.queryeer.backend.queryengine.sql.parser.SqlCompletionSupport;
 import com.queryeer.backend.queryengine.sql.parser.SqlHoverSupport;
@@ -326,6 +328,52 @@ class JdbcSqlSemanticHandlerTest
         assertNull(JdbcSqlSemanticHandler.extractProcedureNameBeforeCursor("SELECT * FROM ", new SqlCompletionSupport.SqlCompleteCursor(1, 15)));
     }
 
+    @Test
+    void completeValues_returnsAllowedValuesOfTheColumn()
+    {
+        String sql = "SELECT * FROM sales.orders o WHERE o.status = ";
+        var result = handler.completeValues(new ValueCompletionRequest(CONN_ID, "db1", sql, "o.status", "=", false, "", sql.length() + 1, 1, sql.length() + 1, 100, Map.of("o", "sales.orders")));
+
+        assertEquals(List.of("open", "it's shipped"), result.stream()
+                .map(item -> item.label())
+                .toList());
+        assertEquals("'open'", result.get(0)
+                .insertText());
+        assertEquals("'it''s shipped'", result.get(1)
+                .insertText());
+        assertEquals("value", result.get(0)
+                .kind());
+        assertEquals("Not shipped yet", result.get(0)
+                .documentation());
+        assertContains(result.get(0)
+                .detail(), "check constraint");
+    }
+
+    @Test
+    void completeValues_insideAStringInsertsTheBareValue()
+    {
+        String sql = "SELECT * FROM sales.orders o WHERE o.status IN ('";
+        var result = handler.completeValues(new ValueCompletionRequest(CONN_ID, "db1", sql, "o.status", "IN", true, "", sql.length() + 1, 1, sql.length() + 1, 100, Map.of("o", "sales.orders")));
+
+        assertEquals("it''s shipped", result.get(1)
+                .insertText());
+    }
+
+    @Test
+    void completeValues_isEmptyForAColumnWithoutAllowedValues()
+    {
+        var result = handler.completeValues(new ValueCompletionRequest(CONN_ID, "db1", "", "o.total", "=", false, "", 1, 1, 1, 100, Map.of("o", "sales.orders")));
+        assertEquals(List.of(), result);
+    }
+
+    @Test
+    void columnHover_listsAllowedValues()
+    {
+        String markdown = extractMarkdown(invokeColumnHover(CONN_ID, "db1", "sales.orders.status"));
+        assertNotNull(markdown);
+        assertContains(markdown, "Values (check constraint): `'open'`, `'it''s shipped'`");
+    }
+
     // -- Helpers --
 
     private Map<String, Object> invokeTableHover(String connectionId, String database, String token)
@@ -382,7 +430,11 @@ class JdbcSqlSemanticHandlerTest
         JdbcSchemaObject ordersId = new JdbcSchemaObject("col:oid", "id", "column", null, Map.of("type", "INTEGER", "nullable", false));
         JdbcSchemaObject ordersTotal = new JdbcSchemaObject("col:total", "total", "column", null, Map.of("type", "DECIMAL", "nullable", true));
         JdbcSchemaObject ordersExternalId = new JdbcSchemaObject("col:externalId", "externalId", "column", null, Map.of("type", "VARCHAR", "nullable", true));
-        JdbcSchemaObject db1Orders = new JdbcSchemaObject("table:orders", "orders", "table", List.of(ordersId, ordersTotal, ordersExternalId), Map.of());
+        Map<String, Object> statusAttributes = new java.util.HashMap<>(Map.of("type", "VARCHAR", "nullable", false));
+        JdbcAllowedValues.put(statusAttributes, JdbcAllowedValues.SOURCE_CHECK_CONSTRAINT,
+                List.of(new JdbcAllowedValues.AllowedValue("open", null, "Not shipped yet"), new JdbcAllowedValues.AllowedValue("it's shipped", null, null)));
+        JdbcSchemaObject ordersStatus = new JdbcSchemaObject("col:status", "status", "column", null, statusAttributes);
+        JdbcSchemaObject db1Orders = new JdbcSchemaObject("table:orders", "orders", "table", List.of(ordersId, ordersTotal, ordersExternalId, ordersStatus), Map.of());
 
         JdbcSchemaObject db1Schema = new JdbcSchemaObject("schema:dbo_db1", "dbo", "schema", List.of(db1Users), null);
         JdbcSchemaObject db1 = new JdbcSchemaObject("db:db1", "db1", "database", List.of(db1Schema), null);

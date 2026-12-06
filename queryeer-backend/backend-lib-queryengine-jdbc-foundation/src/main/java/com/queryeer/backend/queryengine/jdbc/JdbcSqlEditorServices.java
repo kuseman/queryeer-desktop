@@ -11,6 +11,17 @@ public interface JdbcSqlEditorServices
         return List.of();
     }
 
+    /**
+     * Completes a value compared with a column ({@code WHERE status = |}, {@code status IN ('open', |)}), for example from the column's
+     * {@link com.queryeer.backend.queryengine.jdbc.schema.JdbcAllowedValues allowed values}.
+     *
+     * @since 0.27.0
+     */
+    default List<CompletionItem> completeValues(ValueCompletionRequest request)
+    {
+        return List.of();
+    }
+
     default Hover hover(HoverRequest request)
     {
         return null;
@@ -23,6 +34,19 @@ public interface JdbcSqlEditorServices
 
     record CompletionRequest(String connectionId, String database, String text, String sqlContext, String prefix, int replaceStartColumn, int line, int column, int maxItems,
             Map<String, String> aliases)
+    {
+    }
+
+    /**
+     * What {@link #completeValues(ValueCompletionRequest)} is asked.
+     *
+     * @param columnReference The column as written, for example {@code o.status}, resolved with {@code aliases}
+     * @param operator The operator in upper case: {@code =}, {@code <>}, {@code IN}, {@code NOT IN} ...
+     * @param insideString True if the cursor is inside a string literal, insert the value without quotes then
+     * @since 0.27.0
+     */
+    record ValueCompletionRequest(String connectionId, String database, String text, String columnReference, String operator, boolean insideString, String prefix, int replaceStartColumn, int line,
+            int column, int maxItems, Map<String, String> aliases)
     {
     }
 

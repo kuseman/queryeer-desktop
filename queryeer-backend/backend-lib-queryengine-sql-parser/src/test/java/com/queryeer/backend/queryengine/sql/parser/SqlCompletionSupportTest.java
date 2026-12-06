@@ -47,6 +47,65 @@ class SqlCompletionSupportTest
         assertInstanceOf(List.class, map.get("items"));
     }
 
+    @SuppressWarnings("unchecked")
+    @Test
+    void optionListGivesTheSlotAndNoKeywords()
+    {
+        String text = "SELECT * FROM openjson(@json) x WITH (";
+        SqlCompletionSupport.SqlCompletePayload payload = new SqlCompletionSupport.SqlCompletePayload("file-1", 1L, text, null, null, null,
+                new SqlCompletionSupport.SqlCompleteCursor(1, text.length() + 1), null);
+        SqlCompletionSupport.SemanticCompletionRequest[] received = new SqlCompletionSupport.SemanticCompletionRequest[1];
+
+        Map<String, Object> result = assertInstanceOf(Map.class, SqlCompletionSupport.complete(new JacksonPayloadMapper(), new EmptyParseSessionService(), "pb", null, payload, request ->
+        {
+            received[0] = request;
+            return List.of(Map.of("label", "jsonPath", "kind", "option"));
+        }));
+
+        assertEquals(SqlParseContext.TABLE_OPTION, received[0].context());
+        SqlCompletionSlot.TableOption slot = assertInstanceOf(SqlCompletionSlot.TableOption.class, received[0].slot());
+        assertEquals("openjson", slot.target()
+                .name());
+        assertEquals(List.of("jsonPath"), ((List<Map<String, Object>>) result.get("items")).stream()
+                .map(i -> i.get("label"))
+                .toList());
+        assertEquals("TABLE_OPTION", ((Map<String, Object>) result.get("context")).get("completionContext"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void aQuoteOutsideAnOptionOrPredicateValueCompletesNothing()
+    {
+        String text = "SELECT ''";
+        SqlCompletionSupport.SqlCompletePayload payload = new SqlCompletionSupport.SqlCompletePayload("file-1", 1L, text, null, null, null, new SqlCompletionSupport.SqlCompleteCursor(1, 9), null,
+                new SqlCompletionSupport.SqlCompleteTrigger("triggerCharacter", "'"));
+
+        Map<String, Object> result = assertInstanceOf(Map.class,
+                SqlCompletionSupport.complete(new JacksonPayloadMapper(), new EmptyParseSessionService(), "pb", null, payload, request -> List.of(Map.of("label", "x", "kind", "value"))));
+
+        assertEquals(List.of(), result.get("items"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void predicateValueKeepsTheColumnContextWithTheSlot()
+    {
+        String text = "SELECT * FROM orders o WHERE o.status = ";
+        SqlCompletionSupport.SqlCompletePayload payload = new SqlCompletionSupport.SqlCompletePayload("file-1", 1L, text, null, null, null,
+                new SqlCompletionSupport.SqlCompleteCursor(1, text.length() + 1), null);
+        SqlCompletionSupport.SemanticCompletionRequest[] received = new SqlCompletionSupport.SemanticCompletionRequest[1];
+
+        SqlCompletionSupport.complete(new JacksonPayloadMapper(), new EmptyParseSessionService(), "pb", null, payload, request ->
+        {
+            received[0] = request;
+            return List.of();
+        });
+
+        assertEquals(SqlParseContext.COLUMN_REFERENCE, received[0].context());
+        SqlCompletionSlot.PredicateValue slot = assertInstanceOf(SqlCompletionSlot.PredicateValue.class, received[0].slot());
+        assertEquals("o.status", slot.column());
+    }
+
     // -- Alias extraction tests --
 
     @Test

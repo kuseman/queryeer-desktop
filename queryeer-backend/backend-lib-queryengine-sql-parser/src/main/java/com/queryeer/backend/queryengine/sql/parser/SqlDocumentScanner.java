@@ -189,7 +189,25 @@ final class SqlDocumentScanner
     {
         return token.type() == SqlTokenType.WORD
                 && isStatementKeyword(token.text())
-                && isLineStartToken(token, text);
+                && isLineStartToken(token, text)
+                && !isOptionListWith(token, text);
+    }
+
+    /** True for a {@code WITH} followed by {@code (}: a table source option list ({@code WITH (NOLOCK)}, {@code WITH (jsonPath = ...)}), not a CTE ({@code WITH name AS (}). */
+    private static boolean isOptionListWith(SqlToken token, String text)
+    {
+        if (!token.wordEquals("WITH"))
+        {
+            return false;
+        }
+        int i = token.endOffset();
+        while (i < text.length()
+                && Character.isWhitespace(text.charAt(i)))
+        {
+            i++;
+        }
+        return i < text.length()
+                && text.charAt(i) == '(';
     }
 
     private static int updateDepth(int depth, SqlToken token)
