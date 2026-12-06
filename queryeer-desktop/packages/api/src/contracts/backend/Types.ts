@@ -423,9 +423,12 @@ export type SqlCompleteInvokePayload = {
 
 export type SqlCompletionItem = {
   label: string;
+  /** keyword, function, procedure, table, view, column, schema, database, snippet, variable, parameter, operator; since 0.27.0 also option (a table source option) and value (an option value or a value compared with a column). */
   kind: string;
   detail?: string;
   documentation?: string;
+  /** How documentation is written. Defaults to plain. Since 0.27.0. */
+  documentationFormat?: "plain" | "markdown";
   sortText?: string;
   filterText?: string;
   insertText?: string;

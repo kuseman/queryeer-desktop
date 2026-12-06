@@ -16,7 +16,9 @@ import com.queryeer.backend.api.PayloadMapper;
 import com.queryeer.backend.api.parse.IncrementalParseSessionService;
 import com.queryeer.backend.plugin.jdbc.schema.JdbcSchemaNavigator;
 import com.queryeer.backend.queryengine.jdbc.JdbcSqlEditorServices;
+import com.queryeer.backend.queryengine.jdbc.schema.JdbcAllowedValues;
 import com.queryeer.backend.queryengine.jdbc.schema.JdbcSchemaObject;
+import com.queryeer.backend.queryengine.sql.parser.SqlCompletionSlot;
 import com.queryeer.backend.queryengine.sql.parser.SqlCompletionSupport;
 import com.queryeer.backend.queryengine.sql.parser.SqlHoverSupport;
 import com.queryeer.backend.queryengine.sql.parser.SqlParseContext;
@@ -119,28 +121,93 @@ final class JdbcSqlSemanticHandler implements JdbcSqlEditorServices
 
     // -- Semantic completion provider --
 
-    private List<Map<String, Object>> semanticCompletions(SqlCompletionSupport.SqlCompletePayload payload, String fileId, SqlCompletionSupport.SqlCompleteCursor cursor, String prefix,
-            int replaceStartColumn, int maxItems, SqlParseContext context, Map<String, String> aliases)
+    private List<Map<String, Object>> semanticCompletions(SqlCompletionSupport.SemanticCompletionRequest request)
     {
-        if (context == SqlParseContext.OTHER)
+        SqlParseContext context = request.context();
+        if (context == SqlParseContext.OTHER
+                || context == SqlParseContext.TABLE_OPTION
+                || context == SqlParseContext.TABLE_OPTION_VALUE)
         {
             return List.of();
         }
-
+        SqlCompletionSupport.SqlCompletePayload payload = request.payload();
+        SqlCompletionSupport.SqlCompleteCursor cursor = request.cursor();
         String connectionId = resolveConnectionId(payload != null ? trimToNull(payload.connectionId())
-                : null, fileId);
+                : null, request.fileId());
         if (connectionId == null)
         {
             return List.of();
         }
         String selectedDatabase = payload == null ? null
                 : trimToNull(payload.database());
+        String text = payload == null ? null
+                : payload.text();
 
-        return complete(new JdbcSqlEditorServices.CompletionRequest(connectionId, selectedDatabase, payload == null ? null
-                : payload.text(), context.name(), prefix, replaceStartColumn, cursor.line(), cursor.column(), maxItems, aliases)).stream()
+        List<CompletionItem> items = new ArrayList<>();
+        if (request.slot() instanceof SqlCompletionSlot.PredicateValue value)
+        {
+            items.addAll(completeValues(new ValueCompletionRequest(connectionId, selectedDatabase, text, value.column(), value.operator(), value.insideString(), request.prefix(),
+                    request.replaceStartColumn(), cursor.line(), cursor.column(), request.maxItems(), request.aliases())));
+            if (value.insideString())
+            {
+                // Columns make no sense inside a string
+                return toCompletionMaps(items, cursor, request.replaceStartColumn());
+            }
+        }
+        items.addAll(complete(new JdbcSqlEditorServices.CompletionRequest(connectionId, selectedDatabase, text, context.name(), request.prefix(), request.replaceStartColumn(), cursor.line(),
+                cursor.column(), request.maxItems(), request.aliases())));
+        return toCompletionMaps(items, cursor, request.replaceStartColumn());
+    }
+
+    private static List<Map<String, Object>> toCompletionMaps(List<CompletionItem> items, SqlCompletionSupport.SqlCompleteCursor cursor, int replaceStartColumn)
+    {
+        return items.stream()
                 .map(item -> toCompletionMap(item, cursor, replaceStartColumn))
                 .filter(map -> !map.isEmpty())
                 .toList();
+    }
+
+    @Override
+    public List<CompletionItem> completeValues(ValueCompletionRequest request)
+    {
+        if (request == null
+                || isBlank(request.columnReference()))
+        {
+            return List.of();
+        }
+        String connectionId = trimToNull(request.connectionId());
+        if (connectionId == null)
+        {
+            return List.of();
+        }
+        ResolvedColumn column = resolveColumn(connectionId, request.columnReference(), request.aliases() == null ? Map.of()
+                : request.aliases(), trimToNull(request.database()));
+        if (column == null)
+        {
+            return List.of();
+        }
+        List<JdbcAllowedValues.AllowedValue> values = JdbcAllowedValues.read(column.attributes());
+        if (values.isEmpty())
+        {
+            return List.of();
+        }
+        String source = JdbcAllowedValues.source(column.attributes());
+        String detail = "Value of " + column.displayName()
+                        + (source == null ? ""
+                                : " (" + source.replace('_', ' ') + ")");
+        List<CompletionItem> result = new ArrayList<>(values.size());
+        for (JdbcAllowedValues.AllowedValue value : values)
+        {
+            String insertText = request.insideString() ? value.value()
+                    .replace("'", "''")
+                    : value.sqlLiteral();
+            result.add(new CompletionItem(value.value(), "value", detail, value.description(), insertText, "plain", "allowedValues"));
+            if (result.size() >= Math.max(1, request.maxItems()))
+            {
+                break;
+            }
+        }
+        return result;
     }
 
     @Override
@@ -645,7 +712,18 @@ final class JdbcSqlSemanticHandler implements JdbcSqlEditorServices
         return result;
     }
 
+    private record ResolvedColumn(String displayName, JdbcSchemaObject column, Map<String, Object> attributes)
+    {
+    }
+
     private String buildColumnHoverMarkdown(String connectionId, String token, Map<String, String> aliases, String selectedDatabase)
+    {
+        ResolvedColumn column = resolveColumn(connectionId, token, aliases, selectedDatabase);
+        return column == null ? null
+                : buildColumnMarkdown(column.displayName(), column.column(), column.attributes());
+    }
+
+    private ResolvedColumn resolveColumn(String connectionId, String token, Map<String, String> aliases, String selectedDatabase)
     {
         int dotIndex = token.lastIndexOf('.');
         String colName;
@@ -692,7 +770,7 @@ final class JdbcSqlSemanticHandler implements JdbcSqlEditorServices
                         .attributes() != null ? columnDetail.column()
                                 .attributes()
                                 : Map.of();
-                return buildColumnMarkdown(displayColumnName(columnDetail), columnDetail.column(), attrs);
+                return new ResolvedColumn(displayColumnName(columnDetail), columnDetail.column(), attrs);
             }
 
             Map<String, String> tableToAlias = new LinkedHashMap<>();
@@ -753,7 +831,7 @@ final class JdbcSqlSemanticHandler implements JdbcSqlEditorServices
         String displayName = (resolvedTableName != null ? resolvedTableName
                 : "?") + "." + columnNode.name();
 
-        return buildColumnMarkdown(displayName, columnNode, attrs);
+        return new ResolvedColumn(displayName, columnNode, attrs);
     }
 
     private static String buildColumnMarkdown(String displayName, JdbcSchemaObject columnNode, Map<String, Object> attrs)
@@ -778,6 +856,17 @@ final class JdbcSqlSemanticHandler implements JdbcSqlEditorServices
                                   : "")
                           + "`\n");
             }
+        }
+        List<JdbcAllowedValues.AllowedValue> allowedValues = JdbcAllowedValues.read(attrs);
+        if (!allowedValues.isEmpty())
+        {
+            String source = JdbcAllowedValues.source(attrs);
+            md.append("- Values" + (source == null ? ""
+                    : " (" + source.replace('_', ' ') + ")") + ": ");
+            md.append(String.join(", ", allowedValues.stream()
+                    .map(v -> "`" + v.sqlLiteral() + "`")
+                    .toList()));
+            md.append("\n");
         }
 
         return md.toString();

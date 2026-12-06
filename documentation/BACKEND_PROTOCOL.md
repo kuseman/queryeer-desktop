@@ -714,7 +714,8 @@ SQL semantic action `sql.complete` result:
       "label": "orders",
       "kind": "table",
       "detail": "Payloadbuilder table",
-      "documentation": "Optional markdown/plain text documentation",
+      "documentation": "Optional plain text or markdown documentation",
+      "documentationFormat": "plain",
       "sortText": "orders",
       "filterText": "orders",
       "insertText": "orders",
@@ -729,10 +730,22 @@ SQL semantic action `sql.complete` result:
     "fileId": "file-001",
     "requestedVersion": 42,
     "snapshotVersion": 42,
-    "usedFallback": false
+    "usedFallback": false,
+    "completionContext": "TABLE_REFERENCE"
   }
 }
 ```
+
+- `documentationFormat` (since 0.27.0) is `plain` (default when missing) or `markdown`. The desktop renders markdown documentation untrusted.
+- `kind` is one of `keyword`, `function`, `procedure`, `table`, `view`, `column`, `schema`, `database`, `snippet`, `variable`, `parameter`, `operator`, and since 0.27.0 `option` (a table source option) and `value` (an option value, or a value compared with a column).
+- `context.completionContext` is the clause at the cursor: `TABLE_REFERENCE`, `COLUMN_REFERENCE`, `PROCEDURE_CALL`, `OTHER`, and since 0.27.0 `TABLE_OPTION` (an option name in a `WITH (...)` list of a table source, function or insert/select into target) and `TABLE_OPTION_VALUE` (an option's value).
+- Since 0.27.0 a `trigger.character` of `'` only completes option and predicate values. Anywhere else the result has no items, so typing a string literal doesn't open the suggestions.
+
+Option and value completion (since 0.27.0):
+
+- Payloadbuilder completes table source options from the option declarations in the Payloadbuilder API (`TableFunctionInfo.getOptions`, `Catalog.getTableOptions`, Payloadbuilder 1.19.0). The options already written with a literal value are passed to the declaration, so a catalog that forwards options to a function can return that function's options too: the `http` catalog returns the `openjson`/`opencsv`/`openxml` options for the written `header."Accept"`, and the `filesystem` catalog those of the `format` option or the file extension. Option values are completed for the declared known values; a string value is inserted quoted, or bare when the cursor is inside the quotes.
+- A value compared with a column (`WHERE o.status = |`, `o.status IN ('open', |)`) is completed from the column's allowed values. For JDBC they are the `allowedValues` attribute of the column in the metadata cache, which a dialect's deep schema resolver fills from check constraints or enum types (`JdbcAllowedValues` in `backend-lib-queryengine-jdbc-foundation`). A Payloadbuilder catalog plugin provides them with `PayloadbuilderCatalogSqlEditorServices.completeValues`.
+- The built-in Payloadbuilder functions (`openjson`, `concat`, ...) are completed without a catalog alias: table functions in a table reference, scalar and aggregate functions in an expression, and are hovered with their description and options.
 
 SQL semantic action `sql.hover` request payload:
 

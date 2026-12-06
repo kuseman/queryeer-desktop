@@ -59,6 +59,17 @@ public interface PayloadbuilderCatalogSqlEditorServices
         return List.of();
     }
 
+    /**
+     * Completes a value compared with a column of this catalog ({@code WHERE x.status = |}, {@code x.status IN ('open', |)}), for example values a plugin knows from sampling or from the source's
+     * metadata. Called before the column completions; nothing by default.
+     *
+     * @since 0.27.0
+     */
+    default List<CompletionItem> completeValues(ValueCompletionRequest request)
+    {
+        return List.of();
+    }
+
     default Hover hover(HoverRequest request)
     {
         return null;
@@ -71,6 +82,20 @@ public interface PayloadbuilderCatalogSqlEditorServices
 
     record CompletionRequest(String catalogAlias, String catalogId, String defaultCatalogAlias, Map<String, Object> properties, Catalog catalog, IQuerySession session,
             IExecutionContext executionContext, String text, String sqlContext, String prefix, int replaceStartColumn, int line, int column, int maxItems, Map<String, String> aliases)
+    {
+    }
+
+    /**
+     * What {@link #completeValues(ValueCompletionRequest)} is asked.
+     *
+     * @param columnReference The column as written, for example {@code o.status}, resolved with {@code aliases}
+     * @param operator The operator in upper case: {@code =}, {@code <>}, {@code IN}, {@code NOT IN} ...
+     * @param insideString True if the cursor is inside a string literal, insert the value without quotes then
+     * @since 0.27.0
+     */
+    record ValueCompletionRequest(String catalogAlias, String catalogId, String defaultCatalogAlias, Map<String, Object> properties, Catalog catalog, IQuerySession session,
+            IExecutionContext executionContext, String text, String columnReference, String operator, boolean insideString, String prefix, int replaceStartColumn, int line, int column, int maxItems,
+            Map<String, String> aliases)
     {
     }
 

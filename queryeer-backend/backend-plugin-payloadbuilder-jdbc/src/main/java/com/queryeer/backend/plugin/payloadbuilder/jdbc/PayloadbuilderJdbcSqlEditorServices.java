@@ -59,6 +59,33 @@ final class PayloadbuilderJdbcSqlEditorServices implements PayloadbuilderCatalog
     }
 
     @Override
+    public List<CompletionItem> completeValues(ValueCompletionRequest request)
+    {
+        if (request == null)
+        {
+            return List.of();
+        }
+        String connectionId = connectionId(request.properties());
+        if (connectionId == null)
+        {
+            return List.of();
+        }
+        Map<String, String> normalizedAliases = normalizeAliases(request.aliases());
+        String column = normalizeCatalogDotReference(request.columnReference(), request.catalogAlias(), request.aliases());
+        List<JdbcSqlEditorServices.CompletionItem> items = jdbcSqlEditorServices
+                .completeValues(new JdbcSqlEditorServices.ValueCompletionRequest(connectionId, database(request.properties()), request.text(), column, request.operator(), request.insideString(),
+                        request.prefix(), request.replaceStartColumn(), request.line(), request.column(), request.maxItems(), normalizedAliases));
+        if (items == null)
+        {
+            return List.of();
+        }
+        return items.stream()
+                .filter(Objects::nonNull)
+                .map(item -> new CompletionItem(item.label(), item.kind(), item.detail(), item.documentation(), item.insertText(), item.insertTextFormat(), request.catalogAlias()))
+                .toList();
+    }
+
+    @Override
     public Hover hover(HoverRequest request)
     {
         if (request == null)

@@ -42,8 +42,19 @@ function mapKind(monaco: typeof monacoType, kind: string | undefined): monacoTyp
     case "variable":
     case "parameter": return monaco.languages.CompletionItemKind.Variable;
     case "operator": return monaco.languages.CompletionItemKind.Operator;
+    case "option": return monaco.languages.CompletionItemKind.Property;
+    case "value": return monaco.languages.CompletionItemKind.Value;
     default: return monaco.languages.CompletionItemKind.Text;
   }
+}
+
+export function toDocumentation(item: SqlCompletionItem): string | monacoType.IMarkdownString | undefined {
+  if (item.documentation === undefined || item.documentation === "") {
+    return undefined;
+  }
+  return item.documentationFormat === "markdown"
+    ? { value: item.documentation, isTrusted: false }
+    : item.documentation;
 }
 
 function toMonacoRange(position: monacoType.Position, item: SqlCompletionItem): monacoType.IRange {
@@ -71,7 +82,7 @@ export async function setupSqlCompletionLanguage(): Promise<void> {
 
   const monaco = await getMonaco();
   monaco.languages.registerCompletionItemProvider("sql", {
-    triggerCharacters: [".", " "],
+    triggerCharacters: [".", " ", "'"],
     async provideCompletionItems(model, position, context, token) {
       const file = findFileForModelUri(model.uri.toString());
       if (!file) {
@@ -121,7 +132,7 @@ export async function setupSqlCompletionLanguage(): Promise<void> {
           label: item.label,
           kind: mapKind(monaco, item.kind),
           detail: item.detail,
-          documentation: item.documentation,
+          documentation: toDocumentation(item),
           sortText: item.sortText,
           filterText: item.filterText,
           insertText: item.insertText ?? item.label,
