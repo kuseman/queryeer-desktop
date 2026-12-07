@@ -117,6 +117,7 @@ function createContext(args: {
   return {
     plugin: { id: "test.plugin", name: "Test plugin", version: "0.0.0" },
     isDependencyActive: () => false,
+    services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services in this test"); } },
     backend: { invoke: async () => undefined as never },
     metadataCache: { onChanged: () => ({ dispose: () => undefined }) },
     timeseries: { registerDashboard: () => ({ dispose: () => undefined }), openDashboard: async () => undefined },

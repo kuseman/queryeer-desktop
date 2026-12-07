@@ -24,6 +24,7 @@ import type { AssistantRegistry } from "../assistant/Assistant.js";
 import type { PluginManifest } from "./PluginManifest.js";
 import type { PluginBackend } from "./PluginBackend.js";
 import type { PluginMetadataCache } from "./MetadataCache.js";
+import type { PluginServices } from "./PluginServices.js";
 import type { TimeSeriesChartProps, TimeSeriesRegistry } from "./TimeSeries.js";
 import type { JdbcDriverRegistry } from "../queryengine/JdbcDriverExtension.js";
 import type { JdbcDialectRegistry } from "../queryengine/JdbcDialectExtension.js";
@@ -63,6 +64,11 @@ export type PluginContext = {
    * it to add to an optional dependency only when it is there. Since 0.21.
    */
   isDependencyActive(pluginId: string): boolean;
+  /**
+   * Services between plugins: offer one to the plugins that depend on this one, or use one a dependency offers, such as
+   * the JDBC engine's (`JDBC_SERVICE` in `@queryeer/jdbc-api`). Since 0.27.
+   */
+  services: PluginServices;
   /** This plugin's backend actions (`context.actions()` on the backend), for UI that isn't a query engine. Since 0.23. */
   backend: PluginBackend;
   /** Changes of this plugin's metadata cache, which its backend registers (`context.metadataCache()`). Since 0.26. */
@@ -86,11 +92,22 @@ export type PluginContext = {
   editors: EditorRegistry;
   contextMenu: ContextMenuRegistry;
   tableOutputContextMenu: TableOutputContextMenuRegistry;
+  /** @deprecated Since 0.27: `context.services.require(JDBC_SERVICE).treeContextMenu` (`@queryeer/jdbc-api`). */
   jdbcTreeContextMenu: JdbcTreeContextMenuRegistry;
+  /**
+   * JDBC drivers Queryeer downloads and manages for this plugin, after the user approves them. Stays in core: drivers
+   * are process-wide, and approvals belong to the plugin that registers the driver.
+   */
   jdbcDrivers: JdbcDriverRegistry;
-  /** Frontend additions for JDBC dialects: a custom connection form, its subtitle and validation, query plan support. */
+  /**
+   * Frontend additions for JDBC dialects: a custom connection form, its subtitle and validation, query plan support.
+   * @deprecated Since 0.27: `context.services.require(JDBC_SERVICE).dialects` (`@queryeer/jdbc-api`).
+   */
   jdbcDialects: JdbcDialectRegistry;
-  /** Templates for the user's JDBC tree actions (Settings → Tree Actions). */
+  /**
+   * Templates for the user's JDBC tree actions (Settings → Tree Actions).
+   * @deprecated Since 0.27: `context.services.require(JDBC_SERVICE).treeActions` (`@queryeer/jdbc-api`).
+   */
   jdbcTreeActions: JdbcTreeActionRegistry;
   /** Templates for the user's symbol actions (Settings → Symbol Actions). */
   symbolActions: SymbolActionRegistry;
@@ -103,6 +120,7 @@ export type PluginContext = {
   notifications: NotificationService;
   assistant: AssistantRegistry;
   queryEngines: NativeQueryEngineRegistry;
+  /** @deprecated Since 0.27: `context.services.get(PAYLOADBUILDER_SERVICE)?.catalogs` (`@queryeer/payloadbuilder-api`). */
   payloadbuilderCatalog: PayloadbuilderCatalogRegistry;
   editorLanguages: EditorLanguageRegistry;
   components: {

@@ -23,6 +23,7 @@ Queryeer is an extensible desktop application for data querying and exploration.
 15. [Upgrading Plugins to 0.24.0](#15-upgrading-plugins-to-0240)
 16. [Upgrading Plugins to 0.25.0](#16-upgrading-plugins-to-0250)
 17. [Upgrading Plugins to 0.26.0](#17-upgrading-plugins-to-0260)
+18. [Upgrading Plugins to 0.27.0](#18-upgrading-plugins-to-0270)
 
 ---
 
@@ -326,7 +327,7 @@ manifest: {
 activate(context) {
   // ... the plugin's own features ...
   if (context.isDependencyActive("core.queryengine.payloadbuilder")) {
-    context.payloadbuilderCatalog.registerContribution(mongoCatalog);
+    registerMongoCatalogPanel(context);
   }
 }
 ```
@@ -337,6 +338,37 @@ The frontend has no class loading to guard: the check is all it takes. `isDepend
 - Frontend entries have no `version`; one is ignored. Ranges belong in `plugin.json`.
 - Capabilities (`providesCapabilities`, `requiredCapabilities`) don't affect the order. A plugin is skipped when no plugin provides a capability it requires, or when every provider failed before it; if a provider fails after it activated, it stays active.
 - A plugin whose `activate` throws gets its `deactivate` called, so it can undo what it registered.
+
+### 3.3.4 Services Between Frontend Plugins (since 0.27)
+
+A frontend plugin offers an API to the plugins that depend on it through `context.services`, as a backend plugin does with `context.services()` (§3.3.1). The JDBC and payloadbuilder engines offer theirs this way:
+
+| Key | Package | Service | Provided by |
+|-----|---------|---------|-------------|
+| `JDBC_SERVICE` | `@queryeer/jdbc-api` | `JdbcService`: `dialects`, `treeActions`, `treeContextMenu` | `core.queryengine.jdbc` |
+| `PAYLOADBUILDER_SERVICE` | `@queryeer/payloadbuilder-api` | `PayloadbuilderService`: `catalogs` | `core.queryengine.payloadbuilder` |
+
+```ts
+import { JDBC_SERVICE } from "@queryeer/jdbc-api";
+import { PAYLOADBUILDER_SERVICE } from "@queryeer/payloadbuilder-api";
+
+activate(context) {
+  // A required dependency: core.queryengine.jdbc in the manifest's dependencies
+  const jdbc = context.services.require(JDBC_SERVICE);
+  disposables.push(jdbc.dialects.registerDialect({ dialectId: "example", supportsQueryPlan: true }));
+
+  // An optional one: undefined when payloadbuilder isn't there
+  const payloadbuilder = context.services.get(PAYLOADBUILDER_SERVICE);
+  if (payloadbuilder) {
+    disposables.push(payloadbuilder.catalogs.registerContribution(exampleCatalog));
+  }
+}
+```
+
+- **Only through a dependency.** `get` and `require` find a service only when its provider is one of the plugin's dependencies: a required one, or an optional one that activated. A plugin that forgets to declare it gets `undefined` from `get`, and `require` throws with what to check.
+- **Offering one.** `provide(key, create)` in `activate`, which runs before the dependents' `activate`. `create(consumer)` runs once per plugin that looks the service up, with that plugin's identity, so the provider can attribute what each one registers. One plugin per key: a second `provide` throws. Disposing the registration withdraws the service from later lookups.
+- **Keys are strings.** Declare one with `serviceKey<T>(id)` from `@queryeer/api/plugin/PluginServices`, in the package your dependents compile against. Each plugin bundles its own copy of that package, so the key is compared by its string, not by object identity. Keep a service compatible within a major version; for a breaking change offer a new key, e.g. `example.service.v2`.
+- **Tests:** a context built by hand needs `services`; a stub whose `get` and `require` return your fake service is enough.
 
 ### 3.4 Activation
 
@@ -1085,7 +1117,7 @@ context.expressions.registerNamespace("example", {
 |--------|------|-------------|
 | `contextMenu.registerProvider(p)` | `ContextMenuProvider` | Editor context menu |
 | `tableOutputContextMenu.registerProvider(p)` | `TableOutputContextMenuProvider` | Table result context menu |
-| `jdbcTreeContextMenu.registerContribution(c)` | `JdbcTreeContextMenuContribution` | JDBC tree context menu |
+| `services.require(JDBC_SERVICE).treeContextMenu.registerContribution(c)` | `JdbcTreeContextMenuContribution` | JDBC tree context menu (before 0.27: `jdbcTreeContextMenu`) |
 
 A table result provider's `getItems(context)` receives the selection (`selection`, `cellValuesByRow`), the result set's `columns` and `resultSetIndex`, and the grid's `fileId` plus the file's bound `engineId` when it has one. Act on `context.fileId` rather than the active file: with split editors, or when focus is elsewhere, the active file can be a different one. Filter on `context.engineId` to add items only for your engine's results. Provider and item `when` expressions see the same values as `tableSelection.fileId` and `tableSelection.engineId` (e.g. `when: "tableSelection.engineId == 'mongodb'"`); `activeFile.*` in a table menu `when` refers to the active file, not the grid's.
 
@@ -1285,7 +1317,7 @@ Every type with content category `"text"` gets `@outline-pattern` sections from 
 
 ### 7.12 JDBC Drivers
 
-JDBC dialect frontend plugins can register driver metadata through `jdbcDrivers.registerDriver(contribution)`. The common JDBC settings UI handles status, periodic update checks, notifications, and managed installation. The plugin host records the activating plugin as the contribution owner.
+JDBC dialect frontend plugins can register driver metadata through `jdbcDrivers.registerDriver(contribution)`. It stays on the context in 0.27, not on `JDBC_SERVICE`: Queryeer manages drivers for the whole app, and the user's approval belongs to the plugin that registers the driver. The common JDBC settings UI handles status, periodic update checks, notifications, and managed installation. The plugin host records the activating plugin as the contribution owner.
 
 The primary artifact uses Maven Central coordinates. Contributions may add typed, platform-constrained native companion archive declarations. Set `versionLockedToDriver: true` when an applicable companion must share the primary driver's lifecycle and derived release version; the UI keeps separate status rows but exposes one package action. Core manages any plugin's driver, after the user confirms its first install: until then its status has `approvalRequired: true`, and the settings UI shows an approval dialog with the plugin, the Maven coordinates, the companions' sources and the `downloadPageUrl`, so set that to the driver's licence or download page. Changing what the declaration downloads asks again. Since 0.24 there are no built-in drivers that skip it. For approved providers, duplicate runtime files are moved to recoverable provider-specific `disabled` folders before Java starts; retained version sets are exposed through `JdbcDriverStatus.disabledSets` and can be restored through the common settings UI. A native companion installs under its archive entry's file name. See [`documentation/JDBC_DRIVER_MANAGEMENT.md`](./documentation/JDBC_DRIVER_MANAGEMENT.md).
 
@@ -1315,7 +1347,7 @@ public Optional<JdbcConnectionSetupDefinition> connectionSetup()
 - Derived from the fields: a required, visible, non-secret field that is empty marks the connection invalid; the connection's subtitle is `host:port/database` when there is a `host` field, else the first required field's value.
 - Without `connectionSetup()`, the dialect gets the generic JDBC URL, username and password form.
 
-**Frontend additions** (`context.jdbcDialects.registerDialect`, returns a `Disposable`), only for what the fields cannot describe:
+**Frontend additions** (`context.services.require(JDBC_SERVICE).dialects.registerDialect`, returns a `Disposable`; before 0.27 `context.jdbcDialects.registerDialect`), only for what the fields cannot describe:
 
 | Field | Description |
 |-------|-------------|
@@ -1348,7 +1380,7 @@ Users define their own query actions in settings: **Tree Actions** run on a node
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `jdbcTreeActions.registerTemplate(template)` | `Disposable` | `TreeActionTemplateContribution`: `id`, `title`, `description?`, `order?`, `action` (`label`, `when`, `query`, `mode`: `"execute"` or `"render"`, `outputTarget`: `"output"`, `"clipboard"`, `"newQuery"` or `"newQueryAndExecute"`, `outputId?`, `order?`) |
+| `services.require(JDBC_SERVICE).treeActions.registerTemplate(template)` (before 0.27 `jdbcTreeActions`) | `Disposable` | `TreeActionTemplateContribution`: `id`, `title`, `description?`, `order?`, `action` (`label`, `when`, `query`, `mode`: `"execute"` or `"render"`, `outputTarget`: `"output"`, `"clipboard"`, `"newQuery"` or `"newQueryAndExecute"`, `outputId?`, `order?`) |
 | `symbolActions.registerTemplate(template)` | `Disposable` | `SymbolActionTemplateContribution`: `id`, `title`, `description?`, `order?`, `action` (`label`, `when`, `query`, `order?`; `outputId?` can be set but symbol actions don't use it yet) |
 
 A later template with the same `id` replaces an earlier one, and disposing a replaced registration does nothing. `${…}` in a query is replaced with the expression's value. What the expressions can read:
@@ -1357,7 +1389,7 @@ A later template with the same `id` replaces an earlier one, and disposing a rep
 - **Symbol action:** `when` sees the command context plus `symbol`: `kind`, `name`, `fullName`, `detail` and `attributes`. The `query` sees **only** `symbol`, not `activeFile`. The query runs in the file, so it can use the file's current database through SQL (e.g. MySQL's `DATABASE()`).
 
 ```ts
-context.jdbcTreeActions.registerTemplate({
+context.services.require(JDBC_SERVICE).treeActions.registerTemplate({
   id: "com.example.jdbc.treeAction.selectTop100",
   title: "Example: Select Top 100 Rows",
   action: {
@@ -1701,12 +1733,12 @@ Use reverse-domain notation for plugin IDs to avoid collisions:
 
 ### 10.1 ~~Payloadbuilder Catalog Registration~~ *(Resolved)*
 
-Plugins can now register Payloadbuilder catalog contributions via `context.payloadbuilderCatalog.registerContribution(...)`. The `PayloadbuilderCatalogContribution` and `PayloadbuilderCatalogRegistry` types are exported from `@queryeer/api/queryengine/PayloadbuilderCatalogExtension`.
+Plugins register Payloadbuilder catalog contributions through the payloadbuilder engine's service (§3.3.4), since 0.27; before that through `context.payloadbuilderCatalog.registerContribution(...)`. The types are exported from `@queryeer/payloadbuilder-api`.
 
 ```typescript
-import type { PayloadbuilderCatalogContribution } from "@queryeer/api/queryengine/PayloadbuilderCatalogExtension";
+import { PAYLOADBUILDER_SERVICE } from "@queryeer/payloadbuilder-api";
 
-context.payloadbuilderCatalog.registerContribution({
+context.services.get(PAYLOADBUILDER_SERVICE)?.catalogs.registerContribution({
   catalogId: "my-plugin.catalog",
   title: "My Catalog",
   defaultAlias: "my_catalog",
@@ -1971,6 +2003,23 @@ Both:
 
 - **Metadata cache** (§5.5.2): a plugin with a structure to browse and complete can hand its crawling to core, which keeps the cache fresh, shows it in the Metadata panel, and serves it to the frontend through the `metadata.*` actions and `context.metadataCache.onChanged`. The `metadata.` action prefix is now reserved: a plugin that registers such an action fails to activate on 0.26, so rename it.
 - **`backend.apiVersion`** (§2): the backend's range on Queryeer's version, checked like `frontend.apiVersion`. Declare both as `>=0.<minor>.0 <1.0.0`, not `^0.<minor>.0`, which skips the plugin on the next minor version.
+
+## 18. Upgrading Plugins to 0.27.0
+
+Frontend:
+
+- **Services between plugins** (§3.3.4): `context.services` with `provide`, `get` and `require`, and `serviceKey<T>(id)`. The JDBC and payloadbuilder engines offer `JDBC_SERVICE` (`@queryeer/jdbc-api`) and `PAYLOADBUILDER_SERVICE` (`@queryeer/payloadbuilder-api`).
+- **Deprecated:** `context.jdbcDialects`, `context.jdbcTreeActions`, `context.jdbcTreeContextMenu` and `context.payloadbuilderCatalog`. They still work in 0.27, on the same registries as the services, and are removed when the JDBC and payloadbuilder engines move out of Queryeer. Move to the services:
+
+  | Before | Since 0.27 |
+  |--------|------------|
+  | `context.jdbcDialects` | `context.services.require(JDBC_SERVICE).dialects` |
+  | `context.jdbcTreeActions` | `context.services.require(JDBC_SERVICE).treeActions` |
+  | `context.jdbcTreeContextMenu` | `context.services.require(JDBC_SERVICE).treeContextMenu` |
+  | `isDependencyActive("core.queryengine.payloadbuilder")` and `context.payloadbuilderCatalog` | `context.services.get(PAYLOADBUILDER_SERVICE)?.catalogs` |
+
+  `context.jdbcDrivers` stays. A plugin that uses `context.services` needs Queryeer 0.27: declare `>=0.27.0 <1.0.0` as its `frontend.apiVersion`.
+- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`.
 
 ## Reference: Example Plugins
 

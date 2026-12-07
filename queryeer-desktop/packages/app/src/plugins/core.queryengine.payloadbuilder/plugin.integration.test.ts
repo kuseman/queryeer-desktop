@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
+import { PAYLOADBUILDER_SERVICE } from "@queryeer/api/queryengine/PayloadbuilderService";
+import { PluginServiceHost } from "../../core/plugin-runtime/plugin-services";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import type { PayloadbuilderCatalogContribution } from "./catalog-contributions";
 import {
@@ -37,6 +39,7 @@ vi.mock("./catalog-store", () => ({
 }));
 
 vi.mock("./catalog-contributions", () => ({
+  createPayloadbuilderCatalogRegistry: () => ({ registerContribution: () => ({ dispose: () => undefined }) }),
   listPayloadbuilderCatalogContributions: () => mocks.listContributionsMock(),
   subscribePayloadbuilderCatalogContributions: (listener: () => void) =>
     mocks.subscribeContributionsMock(listener)
@@ -85,6 +88,7 @@ function createContext(): PluginContext {
   return {
     plugin: { id: "test.plugin", name: "Test plugin", version: "0.0.0" },
     isDependencyActive: () => false,
+    services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services in this test"); } },
     backend: { invoke: async () => undefined as never },
     metadataCache: { onChanged: () => ({ dispose: () => undefined }) },
     timeseries: { registerDashboard: () => ({ dispose: () => undefined }), openDashboard: async () => undefined },
@@ -292,6 +296,17 @@ describe("core.queryengine.payloadbuilder plugin integration", () => {
     mocks.onSettingsInitializedMock.mockReturnValue(() => {});
     mocks.executeQueryForFlowMock.mockResolvedValue({ rowsAffected: 1, rows: [{ ok: true }], preview: "select 1" });
     clearFlowNodeTypeContributionsForTests();
+  });
+
+  it("offers catalog plugins its catalog registry as PAYLOADBUILDER_SERVICE", () => {
+    const services = new PluginServiceHost();
+    const provider = { id: "core.queryengine.payloadbuilder", name: "Payloadbuilder", version: "0.1.0" };
+    coreQueryEnginePayloadbuilderPlugin.activate({ ...createContext(), services: services.forPlugin(provider, () => false) });
+
+    const payloadbuilder = services
+      .forPlugin({ id: "catalog", name: "Catalog", version: "1.0.0" }, (id) => id === provider.id)
+      .get(PAYLOADBUILDER_SERVICE);
+    expect(payloadbuilder?.catalogs.registerContribution).toBeTypeOf("function");
   });
 
   it("contributes Payloadbuilder flow query node type", () => {

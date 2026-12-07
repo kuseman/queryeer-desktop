@@ -20,7 +20,10 @@ import { writeJdbcContextMetadata, initJdbcFileBinding } from "./jdbc-metadata";
 import { getQuickCommandService } from "../core.quickcommand/service";
 import { createJdbcDatabaseQuickCommandProvider } from "./jdbc-database-quick-command";
 import { JdbcPanel } from "./JdbcPanel";
+import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
 import { getJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
+import { createJdbcDialectRegistry } from "./jdbc-dialect-registry";
+import { createJdbcTreeActionRegistry } from "./tree-action-template-registry";
 import { getTreeActionRegistry } from "./tree-action-registry";
 import { TREE_ACTIONS_SETTING_ID } from "./tree-action-types";
 import type { TreeAction } from "./tree-action-types";
@@ -120,6 +123,13 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       engineId: "jdbc",
       mimeTypes: ["application/sql"]
     });
+
+    // For dialect plugins; the same registries as the deprecated context members
+    context.services.provide(JDBC_SERVICE, () => ({
+      dialects: createJdbcDialectRegistry(),
+      treeActions: createJdbcTreeActionRegistry(),
+      treeContextMenu: getJdbcTreeContextMenuRegistry()
+    }));
 
     registerJdbcFlowNodeContribution();
 
