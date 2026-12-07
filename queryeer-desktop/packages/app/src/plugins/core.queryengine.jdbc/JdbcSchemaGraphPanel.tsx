@@ -1,7 +1,6 @@
-import { disposeOnCleanup } from "../../core/plugin-runtime/disposables";
+import { disposeOnCleanup, filesAreStructurallyIdentical } from "./jdbc-utils";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
-import { filesAreStructurallyIdentical } from "../../renderer/shell/file-entity-utils";
 import { getGraphDocumentRepository } from "../core.graph/GraphDocumentRepository";
 import { getVisibleVertexIds, setAllVerticesVisible, subscribeToVisibleVertices, toggleVisibleVertex } from "../core.graph/graph-visible-vertices-store";
 import "./JdbcSchemaGraphPanel.css";

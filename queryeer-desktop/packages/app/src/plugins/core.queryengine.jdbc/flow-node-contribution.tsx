@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getCoreSettingsService } from "../core.settings/service";
+import { findJdbcPluginContext } from "./jdbc-context";
 import {
   registerFlowNodeTypeContribution,
   type FlowNodeSummaryItem
@@ -203,7 +203,7 @@ function JdbcFlowNodeConfiguration(props: {
   };
 
   const saveMapping = async (value: string): Promise<void> => {
-    const service = getCoreSettingsService();
+    const service = findJdbcPluginContext()?.settings;
     if (!service || !connection?.ref || !value) {
       return;
     }
@@ -218,7 +218,7 @@ function JdbcFlowNodeConfiguration(props: {
   };
 
   const clearMapping = async (): Promise<void> => {
-    const service = getCoreSettingsService();
+    const service = findJdbcPluginContext()?.settings;
     if (!service || !connection?.mapping) {
       return;
     }
@@ -425,7 +425,7 @@ function useFlowEnvironmentConfigSnapshot(): FlowEnvironmentConfig {
   const [config, setConfig] = useState(() => getFlowEnvironmentConfig());
 
   useEffect(() => {
-    const service = getCoreSettingsService();
+    const service = findJdbcPluginContext()?.settings;
     if (!service) {
       return;
     }
@@ -433,7 +433,8 @@ function useFlowEnvironmentConfigSnapshot(): FlowEnvironmentConfig {
       setConfig(getFlowEnvironmentConfig());
     };
     syncConfig();
-    return service.subscribe(syncConfig);
+    const subscription = service.subscribe(syncConfig);
+    return () => subscription.dispose();
   }, []);
 
   return config;

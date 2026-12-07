@@ -3,7 +3,7 @@ import type {
   JdbcConnectionFieldDefinition,
   JdbcConnectionSetupDefinition
 } from "@queryeer/api/queryengine/JdbcDialectExtension.js";
-import { PasswordFieldInput } from "../core.settings/PasswordFieldInput";
+import { PasswordFieldInput } from "./jdbc-components";
 import "./jdbc-settings.css";
 
 /**

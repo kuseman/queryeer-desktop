@@ -17,7 +17,7 @@ export default defineConfig({
       {
         test: {
           name: "core",
-          include: ["src/core/**/*.test.ts"],
+          include: ["src/core/**/*.test.ts", "eslint/**/*.test.js"],
           environment: "node"
         }
       },

@@ -4,8 +4,9 @@ const mocks = vi.hoisted(() => ({
   invokeMock: vi.fn(async (_req: unknown): Promise<unknown> => [])
 }));
 
-vi.mock("../core.queryengine/QueryEngineService", () => ({
-  getQueryEngineService: () => ({ invoke: mocks.invokeMock })
+vi.mock("./jdbc-context", () => ({
+  getJdbcPluginContext: () => ({ queryEngines: { invoke: mocks.invokeMock } }),
+  findJdbcPluginContext: () => undefined
 }));
 
 import { getJdbcDatabaseCache, resetJdbcDatabaseCacheForTests } from "./jdbc-database-cache";

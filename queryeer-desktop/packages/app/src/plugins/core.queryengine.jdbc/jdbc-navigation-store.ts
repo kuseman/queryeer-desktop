@@ -1,5 +1,5 @@
 import { BackendNotReadyError } from "@queryeer/api/backend/BackendNotReadyError";
-import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
+import { getJdbcPluginContext } from "./jdbc-context";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
 import { getJdbcDriverManagementService } from "./jdbc-driver-management-service";
 import type {
@@ -181,7 +181,7 @@ export class JdbcNavigationStore {
   }
 
   private async fetchChildren(node: JdbcTreeNode, options?: { silent?: boolean }): Promise<JdbcSchemaObject[]> {
-    const service = getQueryEngineService();
+    const service = getJdbcPluginContext().queryEngines;
     const target = buildTarget(node);
     return (await service.invoke({
       engineId: "jdbc",

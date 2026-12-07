@@ -13,8 +13,9 @@ const mocks = vi.hoisted(() => ({
   backendStatusListeners: new Set<(status: { state: string }) => void>()
 }));
 
-vi.mock("../core.queryengine/QueryEngineService", () => ({
-  getQueryEngineService: () => ({ invoke: mocks.invokeMock })
+vi.mock("./jdbc-context", () => ({
+  getJdbcPluginContext: () => ({ queryEngines: { invoke: mocks.invokeMock } }),
+  findJdbcPluginContext: () => undefined
 }));
 
 vi.mock("./jdbc-settings", () => ({

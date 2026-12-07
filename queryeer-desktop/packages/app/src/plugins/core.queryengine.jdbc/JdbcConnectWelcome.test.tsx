@@ -7,12 +7,12 @@ void React;
 let connections: unknown[] = [];
 const listeners = new Set<() => void>();
 vi.mock("./jdbc-settings", () => ({ getConfiguredJdbcConnections: () => connections }));
-vi.mock("../core.settings/service", () => ({
-  subscribeEffectiveSettings: (listener: () => void) => {
+const settings = {
+  subscribe: (listener: () => void) => {
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    return { dispose: () => void listeners.delete(listener) };
   }
-}));
+};
 
 const { JdbcConnectWelcome } = await import("./JdbcConnectWelcome");
 
@@ -35,7 +35,7 @@ describe("JdbcConnectWelcome", () => {
 
   it("offers a connection while there is none, and goes once one is added", () => {
     const openSettings = vi.fn();
-    act(() => root.render(<JdbcConnectWelcome openSettings={openSettings} />));
+    act(() => root.render(<JdbcConnectWelcome settings={settings} openSettings={openSettings} />));
     const link = rootElement.querySelector<HTMLButtonElement>(".welcome-link");
     expect(link?.textContent).toBe("Add a Database Connection...JDBC");
     act(() => link?.click());
@@ -47,7 +47,7 @@ describe("JdbcConnectWelcome", () => {
   });
 
   it("unsubscribes when it goes", () => {
-    act(() => root.render(<JdbcConnectWelcome openSettings={vi.fn()} />));
+    act(() => root.render(<JdbcConnectWelcome settings={settings} openSettings={vi.fn()} />));
     expect(listeners.size).toBe(1);
     act(() => root.unmount());
     expect(listeners.size).toBe(0);

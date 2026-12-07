@@ -1,6 +1,6 @@
 import type { SecretRefValue } from "@queryeer/api/security/Security";
-import { getCoreSettingsService } from "../core.settings/service";
-import { parseSecretRefValue } from "../core.settings/secret-ref";
+import { findJdbcPluginContext } from "./jdbc-context";
+import { parseSecretRefValue } from "./jdbc-utils";
 
 export const JDBC_CONNECTIONS_SETTING_ID = "core.queryengine.jdbc.connections";
 
@@ -71,9 +71,6 @@ export function parseJdbcConnectionDefinitions(raw: unknown): JdbcConnectionDefi
 }
 
 export function getConfiguredJdbcConnections(): JdbcConnectionDefinition[] {
-  const settings = getCoreSettingsService();
-  if (!settings) {
-    return [];
-  }
-  return parseJdbcConnectionDefinitions(settings.getValue(JDBC_CONNECTIONS_SETTING_ID));
+  const value = findJdbcPluginContext()?.settings.getValue(JDBC_CONNECTIONS_SETTING_ID);
+  return value === undefined ? [] : parseJdbcConnectionDefinitions(value);
 }

@@ -1,8 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  CollectionSettingsListEditor,
-  useCollectionSettingsPersistence
-} from "../core.settings/CollectionSettingsListEditor";
+import { CollectionSettingsListEditor, useCollectionSettingsPersistence } from "./jdbc-components";
 import { InlineMonacoEditor, WhenExpressionEditor } from "../core.commands/WhenExpressionEditor";
 import type { TreeAction, TreeActionMode, TreeActionOutputTarget } from "./tree-action-types";
 import { getTreeActionRegistry } from "./tree-action-registry";

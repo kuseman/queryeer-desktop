@@ -1,4 +1,4 @@
-import { disposeOnCleanup } from "../../core/plugin-runtime/disposables";
+import { disposeOnCleanup } from "./jdbc-utils";
 import { useEffect, useState } from "react";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 import { JDBC_NAV_DB_KEY, type JdbcSelectedDatabase } from "./jdbc-navigation-types";

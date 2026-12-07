@@ -1,5 +1,5 @@
 import type { Disposable } from "@queryeer/api/editor/EditorApi";
-import { setDisposable } from "../../core/plugin-runtime/disposables";
+import { setDisposable } from "./jdbc-utils";
 import type { JdbcTreeNode } from "./jdbc-navigation-types";
 import type { JdbcTreeContextMenuContribution, JdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-types";
 

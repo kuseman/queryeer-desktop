@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SecretRefValue } from "@queryeer/api/security/Security";
-import { generateConnectionId } from "../../core/utils/ids";
-import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
+import { getJdbcPluginContext } from "./jdbc-context";
 import { pathToFileUri } from "@queryeer/api/files/Resolvers";
-import {
-  CollectionSettingsListEditor,
-  useCollectionSettingsPersistence
-} from "../core.settings/CollectionSettingsListEditor";
-import { copySettingSecrets } from "../core.settings/copy-secrets";
-import { PasswordFieldInput } from "../core.settings/PasswordFieldInput";
+import { CollectionSettingsListEditor, useCollectionSettingsPersistence } from "./jdbc-components";
+import { copySettingSecrets } from "./jdbc-components";
+import { PasswordFieldInput } from "./jdbc-components";
 import {
   parseJdbcConnectionDefinitions,
   type JdbcConnectionDefinition
@@ -74,7 +70,7 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
   >({});
 
   useEffect(() => {
-    void getQueryEngineService()
+    void getJdbcPluginContext().queryEngines
       .invoke({ engineId: "jdbc", action: "jdbc.connection.dialects" })
       .then((result) => {
         if (!Array.isArray(result)) {
@@ -148,7 +144,7 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
   const addRow = (): void => {
     const row: Row = {
       id: crypto.randomUUID(),
-      connectionId: generateConnectionId(),
+      connectionId: crypto.randomUUID(),
       title: "",
       dialectId: dialects[0]?.id ?? "jdbc",
       url: "",
@@ -174,7 +170,7 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
     const clone: Row = {
       ...(await copySettingSecrets(source)),
       id: crypto.randomUUID(),
-      connectionId: generateConnectionId()
+      connectionId: crypto.randomUUID()
     };
     syncRows([...rowsRef.current, clone], clone.id);
   };
@@ -189,7 +185,7 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
     }));
 
     try {
-      const result = await getQueryEngineService().invoke({
+      const result = await getJdbcPluginContext().queryEngines.invoke({
         engineId: "jdbc",
         action: "jdbc.connection.test",
         payload: {

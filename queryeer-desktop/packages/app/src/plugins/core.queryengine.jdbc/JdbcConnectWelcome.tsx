@@ -1,14 +1,23 @@
 import { useEffect, useState } from "react";
-import { WelcomeLink } from "../core.layout/WelcomePage";
-import { subscribeEffectiveSettings } from "../core.settings/service";
+import type { SettingsRegistry } from "@queryeer/api/settings/SettingsExtension";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
 
 /** The welcome page's Connect entry while there are no database connections: it opens their settings. */
-export function JdbcConnectWelcome({ openSettings }: { openSettings: () => void }) {
+export function JdbcConnectWelcome({ settings, openSettings }: { settings: Pick<SettingsRegistry, "subscribe">; openSettings: () => void }) {
   const [count, setCount] = useState(() => getConfiguredJdbcConnections().length);
-  useEffect(() => subscribeEffectiveSettings(() => setCount(getConfiguredJdbcConnections().length)), []);
+  useEffect(() => {
+    const subscription = settings.subscribe(() => setCount(getConfiguredJdbcConnections().length));
+    return () => subscription.dispose();
+  }, [settings]);
   if (count > 0) {
     return null;
   }
-  return <WelcomeLink icon="database" label="Add a Database Connection..." hint="JDBC" onClick={openSettings} />;
+  // The welcome page's link style (public since 0.26)
+  return (
+    <button type="button" className="welcome-link" onClick={openSettings}>
+      <span className="codicon codicon-database" aria-hidden="true" />
+      <span className="welcome-link-label">Add a Database Connection...</span>
+      <span className="welcome-link-hint">JDBC</span>
+    </button>
+  );
 }

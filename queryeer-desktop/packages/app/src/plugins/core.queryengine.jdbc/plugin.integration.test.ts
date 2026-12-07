@@ -264,7 +264,7 @@ function createContext(): PluginContext {
     assistant: createAssistantRegistryMock(),
     queryEngines: {
       registerEngine: vi.fn(() => ({ dispose: vi.fn() })),
-      invoke: vi.fn(),
+      invoke: mocks.invokeMock as unknown as PluginContext["queryEngines"]["invoke"],
       registerExecutionContextProvider: mocks.registerExecutionContextProviderMock,
       onQueryEvent: mocks.onQueryEventMock,
       registerEditorHeaderItem: vi.fn(() => ({ dispose: vi.fn() })),
