@@ -1,8 +1,8 @@
-import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
+import { getJdbcPluginContext } from "./jdbc-context";
 
 export function prewarmJdbcTopSchema(connectionId: string): void {
   if (!connectionId) return;
-  void Promise.resolve(getQueryEngineService().invoke(
+  void Promise.resolve(getJdbcPluginContext().queryEngines.invoke(
     {
       engineId: "jdbc",
       action: "jdbc.schema.refresh",
@@ -14,7 +14,7 @@ export function prewarmJdbcTopSchema(connectionId: string): void {
 
 export function prewarmJdbcDatabaseSchema(connectionId: string, database: string): void {
   if (!connectionId || !database) return;
-  void Promise.resolve(getQueryEngineService().invoke(
+  void Promise.resolve(getJdbcPluginContext().queryEngines.invoke(
     {
       engineId: "jdbc",
       action: "jdbc.schema.refresh",

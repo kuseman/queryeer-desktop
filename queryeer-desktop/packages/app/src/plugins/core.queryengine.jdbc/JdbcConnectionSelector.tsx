@@ -1,4 +1,4 @@
-import { disposeOnCleanup } from "../../core/plugin-runtime/disposables";
+import { disposeOnCleanup } from "./jdbc-utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FileMediator } from "@queryeer/api/files/FileMediator";
 import type { FilesRegistry } from "@queryeer/api/files/FilesRegistry";

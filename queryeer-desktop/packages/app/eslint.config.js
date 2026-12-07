@@ -1,6 +1,8 @@
 import js from "@eslint/js";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import packageBoundary from "./eslint/package-boundary.js";
+import packageBoundaries from "./eslint/package-boundaries.json" with { type: "json" };
 
 export default tseslint.config(
   {
@@ -13,6 +15,12 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }]
     }
   },
+  // Plugin folders that become their own packages may only import public API and the listed gaps (F28)
+  ...Object.entries(packageBoundaries).map(([folder, { allowed, allowedInTests }]) => ({
+    files: [`src/${folder}/**/*.{ts,tsx}`],
+    plugins: { queryeer: packageBoundary },
+    rules: { "queryeer/package-boundary": ["error", { folder, allowed, allowedInTests }] }
+  })),
   {
     files: ["src/main/**/*.ts", "src/preload/**/*.ts"],
     languageOptions: {

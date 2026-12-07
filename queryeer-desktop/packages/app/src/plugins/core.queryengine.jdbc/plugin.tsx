@@ -1,9 +1,9 @@
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
 import type { LayoutToolbarContext } from "@queryeer/api/extensions/LayoutExtension";
 import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
+import { getJdbcPluginContext } from "./jdbc-context";
 import { QUERY_PLAN_ARTIFACT_REQUEST, QUERY_PLAN_OUTPUT_ID as PLAN_OUTPUT_ID } from "../core.queryengine/query-plan/constants";
 import { getQueryViewStateStore } from "../core.queryengine/QueryViewStateStore";
-import { getCoreSettingsService } from "../core.settings/service";
 import { JdbcConnectionsSettingsEditor } from "./JdbcConnectionsSettingsEditor";
 import { JdbcConnectWelcome } from "./JdbcConnectWelcome";
 import {
@@ -29,7 +29,7 @@ import { TREE_ACTIONS_SETTING_ID } from "./tree-action-types";
 import type { TreeAction } from "./tree-action-types";
 import { TreeActionsSettingsEditor } from "./tree-action-settings";
 import { createTreeActionProvider } from "./tree-action-provider";
-import { onCoreSettingsServiceInitialized } from "../core.settings/service";
+import { setJdbcPluginContext } from "./jdbc-context";
 import { getEditorRegistryHost } from "../../core/plugin-runtime/ExtensionRegistry";
 import { createJdbcAssistantTools, loadDeepSnapshot } from "./jdbc-assistant-tools";
 import {
@@ -110,6 +110,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     providesCapabilities: ["query.engine.jdbc"]
   },
   activate: (context) => {
+    setJdbcPluginContext(context);
     context.whenExpressions.registerVariables([
       { name: "activeFile.metadata.core.queryengine.jdbc.database", type: "string", description: "Selected JDBC database name" },
       { name: "activeFile.metadata.core.queryengine.jdbc.connectionTitle", type: "string", description: "Human-readable title of the active JDBC connection" },
@@ -219,7 +220,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       id: "core.queryengine.jdbc.welcome.connect",
       section: "connect",
       order: 10,
-      render: () => <JdbcConnectWelcome openSettings={() => getCoreSettingsService()?.openModalForSetting(JDBC_CONNECTIONS_SETTING_ID)} />
+      render: () => <JdbcConnectWelcome settings={context.settings} openSettings={() => context.settings.open(JDBC_CONNECTIONS_SETTING_ID)} />
     });
 
     context.settings.registerSettings({
@@ -265,12 +266,6 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
         },
       ]
     });
-
-    const settingsService = getCoreSettingsService();
-    if (settingsService) {
-      settingsService.refreshSchemaFromRegistry();
-      void settingsService.syncRegistryModules();
-    }
 
     getJdbcNavigationStore().loadConnectionRoots();
 
@@ -455,7 +450,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       getGraphDocumentRepository().seedFile(file, graph, { notifyDirty: true });
       context.files.markDirty(file.fileId);
 
-      void getQueryEngineService().invoke({
+      void getJdbcPluginContext().queryEngines.invoke({
         engineId: "jdbc",
         action: "jdbc.schema.refresh",
         payload: {
@@ -652,25 +647,14 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       ]
     });
 
-    // Sync tree actions from settings to the runtime registry when the settings service is ready.
-    onCoreSettingsServiceInitialized((settingsService) => {
-      settingsService.subscribe(() => {
-        const current = settingsService.getValue(TREE_ACTIONS_SETTING_ID);
-        if (Array.isArray(current)) {
-          getTreeActionRegistry().setActions(current as TreeAction[]);
-        }
-        // Reload navigation tree when connections or any other setting changes
-        getJdbcNavigationStore().loadConnectionRoots();
-      });
-
-      settingsService.refreshSchemaFromRegistry();
-
-      const initial = settingsService.getValue(TREE_ACTIONS_SETTING_ID);
-      if (Array.isArray(initial)) {
-        getTreeActionRegistry().setActions(initial as TreeAction[]);
+    // Sync tree actions from settings to the runtime registry, once settings load and on each change
+    context.settings.subscribe(() => {
+      const current = context.settings.getValue(TREE_ACTIONS_SETTING_ID);
+      if (Array.isArray(current)) {
+        getTreeActionRegistry().setActions(current as TreeAction[]);
       }
-
-      void settingsService.syncRegistryModules();
+      // Reload navigation tree when connections or any other setting changes
+      getJdbcNavigationStore().loadConnectionRoots();
     });
 
     // Write metadata for any JDBC file the first time it appears in the registry

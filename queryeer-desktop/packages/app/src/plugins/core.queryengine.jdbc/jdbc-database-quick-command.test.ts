@@ -8,8 +8,9 @@ const mocks = vi.hoisted(() => ({
   getConfiguredJdbcConnectionsMock: vi.fn<() => JdbcConnectionDefinition[]>(() => [])
 }));
 
-vi.mock("../core.queryengine/QueryEngineService", () => ({
-  getQueryEngineService: () => ({ invoke: mocks.invokeMock })
+vi.mock("./jdbc-context", () => ({
+  getJdbcPluginContext: () => ({ queryEngines: { invoke: mocks.invokeMock } }),
+  findJdbcPluginContext: () => undefined
 }));
 
 vi.mock("./jdbc-settings", () => ({

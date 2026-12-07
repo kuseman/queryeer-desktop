@@ -1,6 +1,6 @@
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 import type { AssistantToolContribution, AssistantToolInvocation, AssistantToolResult } from "@queryeer/api/assistant/Assistant";
-import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
+import { getJdbcPluginContext } from "./jdbc-context";
 import { JDBC_NAV_DB_KEY, type JdbcSchemaObject, type JdbcSelectedDatabase } from "./jdbc-navigation-types";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
 
@@ -130,7 +130,7 @@ async function getJdbcObjectDetails(context: PluginContext, request: AssistantTo
 }
 
 export async function loadDeepSnapshot(connectionId: string): Promise<JdbcSchemaObject[]> {
-  const result = await getQueryEngineService().invoke(
+  const result = await getJdbcPluginContext().queryEngines.invoke(
     { engineId: "jdbc", action: "jdbc.schema.snapshot", payload: { connectionId, scope: "deep" } },
     { silent: true }
   );

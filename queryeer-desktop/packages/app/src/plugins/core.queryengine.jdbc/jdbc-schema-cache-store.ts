@@ -1,4 +1,4 @@
-import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
+import { getJdbcPluginContext } from "./jdbc-context";
 import type { JdbcSchemaCrawlStatus } from "@queryeer/api/backend/Types";
 
 const JDBC_SCHEMA_STATUS_ACTION = "jdbc.schema.status";
@@ -19,7 +19,7 @@ class JdbcSchemaCacheStore {
     this.notify();
 
     try {
-      const result = await getQueryEngineService().invoke(
+      const result = await getJdbcPluginContext().queryEngines.invoke(
         { engineId: "jdbc", action: JDBC_SCHEMA_STATUS_ACTION, payload: connectionId ? { connectionId } : undefined },
         { silent: true }
       );
@@ -61,7 +61,7 @@ class JdbcSchemaCacheStore {
     if (scope === "deep" && databaseKey) {
       payload.target = { database: databaseKey };
     }
-    await getQueryEngineService().invoke(
+    await getJdbcPluginContext().queryEngines.invoke(
       { engineId: "jdbc", action: "jdbc.schema.refresh", payload },
       { silent: false }
     );

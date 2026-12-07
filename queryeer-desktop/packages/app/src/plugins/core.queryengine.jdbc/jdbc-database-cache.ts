@@ -1,4 +1,4 @@
-import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
+import { getJdbcPluginContext } from "./jdbc-context";
 import type { JdbcSchemaObject } from "./jdbc-navigation-types";
 
 const TTL_MS = 30_000;
@@ -52,7 +52,7 @@ class JdbcDatabaseCache {
 
   private async fetchAndStore(connectionId: string): Promise<string[]> {
     try {
-      const snapshot = (await getQueryEngineService().invoke(
+      const snapshot = (await getJdbcPluginContext().queryEngines.invoke(
         { engineId: "jdbc", action: "jdbc.schema.snapshot", payload: { connectionId, scope: "top" } },
         { silent: true }
       )) as JdbcSchemaObject[];

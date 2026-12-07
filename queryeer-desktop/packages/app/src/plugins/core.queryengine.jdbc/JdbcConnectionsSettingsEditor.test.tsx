@@ -7,9 +7,18 @@ const { invoke, securityHolder } = vi.hoisted(() => ({
   securityHolder: { current: undefined as unknown }
 }));
 
-vi.mock("../core.queryengine/QueryEngineService", () => ({
-  getQueryEngineService: () => ({ invoke })
-}));
+// The host's real settings components, as context.components hands them to the plugin
+vi.mock("./jdbc-context", async () => {
+  const { CollectionSettingsListEditor, useCollectionSettingsPersistence } = await import("../core.settings/CollectionSettingsListEditor");
+  const { PasswordFieldInput } = await import("../core.settings/PasswordFieldInput");
+  const { copySettingSecrets } = await import("../core.settings/copy-secrets");
+  const context = {
+    queryEngines: { invoke },
+    components: { CollectionSettingsListEditor, useCollectionSettingsPersistence, PasswordFieldInput },
+    settings: { copySecrets: copySettingSecrets }
+  };
+  return { getJdbcPluginContext: () => context, findJdbcPluginContext: () => context };
+});
 
 vi.mock("../core.security/service", () => ({
   getCoreSecurityService: () => securityHolder.current

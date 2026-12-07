@@ -1,4 +1,4 @@
-import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
+import { getJdbcPluginContext } from "./jdbc-context";
 
 const JDBC_CONNECTION_SESSIONS_ACTION = "jdbc.connection.sessions";
 const JDBC_CONNECTION_SESSION_CLOSE_ACTION = "jdbc.connection.session.close";
@@ -45,7 +45,7 @@ class JdbcSessionStore {
   }
 
   async forceClose(fileId: string): Promise<void> {
-    await getQueryEngineService().invoke(
+    await getJdbcPluginContext().queryEngines.invoke(
       { engineId: "jdbc", action: JDBC_CONNECTION_SESSION_CLOSE_ACTION, payload: { fileId } },
       { silent: true }
     );
@@ -54,7 +54,7 @@ class JdbcSessionStore {
 
   async refresh(): Promise<void> {
     try {
-      const result = await getQueryEngineService().invoke(
+      const result = await getJdbcPluginContext().queryEngines.invoke(
         { engineId: "jdbc", action: JDBC_CONNECTION_SESSIONS_ACTION },
         { silent: true }
       );

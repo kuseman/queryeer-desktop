@@ -1,0 +1,42 @@
+{
+  "plugins/core.queryengine.jdbc": {
+    "allowed": [
+      "core/plugin-runtime/ExtensionRegistry",
+      "plugins/core.commands/WhenExpressionEditor",
+      "plugins/core.commands/command-context-accessor",
+      "plugins/core.commands/context-chain",
+      "plugins/core.commands/context-priority",
+      "plugins/core.commands/context-values",
+      "plugins/core.commands/files-registry-accessor",
+      "plugins/core.expressions/runtime",
+      "plugins/core.flow/flow-environment",
+      "plugins/core.flow/flow-node-type-contributions",
+      "plugins/core.flow/qflow-codelens",
+      "plugins/core.flow/types",
+      "plugins/core.graph/GraphDocumentRepository",
+      "plugins/core.graph/GraphIcon",
+      "plugins/core.graph/constants",
+      "plugins/core.graph/graph-primitives",
+      "plugins/core.graph/graph-visible-vertices-store",
+      "plugins/core.panel.console/console-state",
+      "plugins/core.queryengine/QueryEngineService",
+      "plugins/core.queryengine/QueryViewStateStore",
+      "plugins/core.queryengine/flow-query-execution",
+      "plugins/core.queryengine/output/OutputRegistry",
+      "plugins/core.queryengine/query-plan/constants",
+      "plugins/core.queryengine/query-plan/supported-dialects",
+      "plugins/core.queryengine/query-session",
+      "plugins/core.quickcommand/service",
+      "renderer/components/ContextMenuSurface",
+      "renderer/shell/backend-status-service"
+    ],
+    "allowedInTests": [
+      "core/plugin-runtime/plugin-services",
+      "plugins/core.security/service",
+      "plugins/core.settings/CollectionSettingsListEditor",
+      "plugins/core.settings/PasswordFieldInput",
+      "plugins/core.settings/copy-secrets",
+      "plugins/core.settings/service"
+    ]
+  }
+}
