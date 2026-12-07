@@ -1081,6 +1081,37 @@ describe("BackendGateway", () => {
     await gateway.stop();
   });
 
+  it("logs a notification that can't be sent before the backend started at debug, not as an error", () => {
+    const { gateway, transport } = createGatewayWithTestTransport();
+    transport.sendEnvelope.mockImplementation(() => {
+      throw new Error("Backend stdio process is not running");
+    });
+
+    gateway.notifySettingsModuleChanged({ moduleId: "core.settings.runonce", version: 1 });
+    gateway.notifyFileChange({ fileId: "file-1", version: 2, text: "select 1" });
+
+    const logs = gateway.getStatus().backendLogs;
+    expect(logs.some((entry) => entry.level === "error")).toBe(false);
+    expect(
+      logs.filter((entry) => entry.level === "debug" && entry.message.startsWith("Skipped ")).map((entry) => entry.message.split(",")[0])
+    ).toEqual(["Skipped settings.module.changed", "Skipped file.change"]);
+  });
+
+  it("logs a notification that can't be sent while the backend is healthy as an error", async () => {
+    const { gateway, transport } = createGatewayWithTestTransport();
+    await gateway.start();
+    transport.sendEnvelope.mockImplementation(() => {
+      throw new Error("Backend stdin write failed");
+    });
+
+    gateway.notifySettingsModuleChanged({ moduleId: "core.editor.texteditor", version: 6 });
+
+    const logs = gateway.getStatus().backendLogs;
+    expect(logs.some((entry) => entry.level === "error" && entry.message.startsWith("Send settings.module.changed failed"))).toBe(true);
+
+    await gateway.stop();
+  });
+
   it("emits status changes via statusChangedSink", async () => {
     const { gateway } = createGatewayWithTestTransport();
     const statuses: { state: string }[] = [];

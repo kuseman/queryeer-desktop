@@ -453,12 +453,7 @@ export class BackendGateway {
     if (this.tracePayloads) {
       this.appendLog("trace", "gateway", `  payload: ${JSON.stringify(envelope)}`);
     }
-    try {
-      this.transport.sendEnvelope(envelope);
-    } catch (error) {
-      const message = redactErrorMessage(error);
-      this.appendLog("error", "gateway", `Send file.change failed: ${message}`);
-    }
+    this.sendNotification(envelope);
   }
 
   public notifySettingsModuleChanged(params: SettingsModuleChangedNotification): void {
@@ -472,11 +467,24 @@ export class BackendGateway {
     if (this.tracePayloads) {
       this.appendLog("trace", "gateway", `  payload: ${JSON.stringify(envelope)}`);
     }
+    this.sendNotification(envelope);
+  }
+
+  /**
+   * Sends a best-effort notification. A send that fails while the backend isn't healthy (not started yet, restarting or
+   * down) is expected, for example settings saved at first start before the backend process runs, and is logged at
+   * debug. A failure while it's healthy is an error.
+   */
+  private sendNotification(envelope: BackendNotificationEnvelope): void {
     try {
       this.transport.sendEnvelope(envelope);
     } catch (error) {
       const message = redactErrorMessage(error);
-      this.appendLog("error", "gateway", `Send settings.module.changed failed: ${message}`);
+      if (this.statusStore.get().state === "healthy") {
+        this.appendLog("error", "gateway", `Send ${envelope.method} failed: ${message}`);
+      } else {
+        this.appendLog("debug", "gateway", `Skipped ${envelope.method}, the backend isn't running: ${message}`);
+      }
     }
   }
 
