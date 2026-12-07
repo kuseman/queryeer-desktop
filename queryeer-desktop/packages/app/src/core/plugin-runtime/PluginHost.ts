@@ -16,6 +16,7 @@ import type { PluginManifest } from "@queryeer/api/plugin/PluginManifest";
 import { PluginRegistry } from "./PluginRegistry";
 import { createPluginBackend } from "./plugin-backend";
 import { createPluginMetadataCache } from "./plugin-metadata-cache";
+import { PluginServiceHost } from "./plugin-services";
 import { createTimeSeriesRegistry } from "../../plugins/core.timeseries/dashboard-registry";
 import { TimeSeriesChart } from "../../plugins/core.timeseries/TimeSeriesChart";
 import type { ContextValues } from "../../plugins/core.commands/context-values";
@@ -99,6 +100,7 @@ export class PluginHost {
   private readonly activePlugins: Plugin[] = [];
   private readonly contributionOwnership = new ContributionOwnership();
   private readonly jdbcDriverRegistry = new JdbcDriverRegistryHost();
+  private readonly services = new PluginServiceHost();
   private startedAt: Date | null = null;
   private diagnostics: PluginDiagnostics = {
     discoveredManifestIds: [],
@@ -167,7 +169,10 @@ export class PluginHost {
     };
 
     const settingsContributions = this.extensionRegistry.createSettingsRegistry();
-    const sharedContext: Omit<PluginContext, "jdbcDrivers" | "plugin" | "isDependencyActive" | "backend" | "metadataCache" | "timeseries"> = {
+    const sharedContext: Omit<
+      PluginContext,
+      "jdbcDrivers" | "plugin" | "isDependencyActive" | "services" | "backend" | "metadataCache" | "timeseries"
+    > = {
       commands: this.extensionRegistry.createCommandRegistry(),
       filesystems: this.extensionRegistry.createFileSystemRegistry(),
       files: this.extensionRegistry.createFilesRegistry(),
@@ -267,15 +272,19 @@ export class PluginHost {
         continue;
       }
       const activeDependencies = new Set([...(plan.dependencies.get(pluginId) ?? [])].filter((dependencyId) => activatedIds.has(dependencyId)));
+      const identity = Object.freeze({
+        id: pluginId,
+        name: plugin.manifest.name,
+        version: plugin.manifest.version,
+        ...(plugin.manifest.description !== undefined ? { description: plugin.manifest.description } : {})
+      });
+      const isDependencyActive = (dependencyId: string) => activeDependencies.has(dependencyId);
       const context: PluginContext = attributeContext({
         ...sharedContext,
-        plugin: Object.freeze({
-          id: pluginId,
-          name: plugin.manifest.name,
-          version: plugin.manifest.version,
-          ...(plugin.manifest.description !== undefined ? { description: plugin.manifest.description } : {})
-        }),
-        isDependencyActive: (dependencyId: string) => activeDependencies.has(dependencyId),
+        plugin: identity,
+        isDependencyActive,
+        // Only services of its dependencies
+        services: this.services.forPlugin(identity, isDependencyActive),
         // Only this plugin's own backend actions
         backend: createPluginBackend(pluginId),
         // Only this plugin's own cache changes
@@ -299,6 +308,8 @@ export class PluginHost {
         failedIds.add(pluginId);
         // Its one-time tasks (e.g. a migration into settings it no longer registers) don't run
         dropPendingCoreSettingsTasks(`${pluginId}/`);
+        // Its services don't keep their keys from a plugin that provides them later
+        this.services.withdrawAll(pluginId);
         // Let it undo what it registered before it threw
         try {
           await plugin.deactivate?.();

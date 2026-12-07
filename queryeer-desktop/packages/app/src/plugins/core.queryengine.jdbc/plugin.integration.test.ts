@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
+import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
+import { PluginServiceHost } from "../../core/plugin-runtime/plugin-services";
+import { getJdbcDialect } from "./jdbc-dialect-registry";
 import {
   registerJdbcQueryPlanDialectSupport,
   unregisterJdbcQueryPlanDialectSupport
@@ -108,6 +111,7 @@ function createContext(): PluginContext {
   return {
     plugin: { id: "test.plugin", name: "Test plugin", version: "0.0.0" },
     isDependencyActive: () => false,
+    services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services in this test"); } },
     backend: { invoke: async () => undefined as never },
     metadataCache: { onChanged: () => ({ dispose: () => undefined }) },
     timeseries: { registerDashboard: () => ({ dispose: () => undefined }), openDashboard: async () => undefined },
@@ -328,6 +332,23 @@ describe("core.queryengine.jdbc plugin integration", () => {
     clearFlowNodeTypeContributionsForTests();
     resetJdbcTreeContextMenuRegistry();
     getGraphDocumentRepository().clearForTests();
+  });
+
+  it("offers dialect plugins its registries as JDBC_SERVICE", () => {
+    const services = new PluginServiceHost();
+    const provider = { id: "core.queryengine.jdbc", name: "JDBC", version: "0.1.0" };
+    coreQueryEngineJdbcPlugin.activate({ ...createContext(), services: services.forPlugin(provider, () => false) });
+
+    const jdbc = services
+      .forPlugin({ id: "dialect", name: "Dialect", version: "1.0.0" }, (id) => id === provider.id)
+      .require(JDBC_SERVICE);
+    expect(Object.keys(jdbc).sort()).toEqual(["dialects", "treeActions", "treeContextMenu"]);
+    // The same registry as the deprecated context.jdbcDialects
+    const registration = jdbc.dialects.registerDialect({ dialectId: "service-test" });
+    expect(getJdbcDialect("service-test")).toEqual({ dialectId: "service-test" });
+    registration.dispose();
+    expect(getJdbcDialect("service-test")).toBeUndefined();
+    expect(jdbc.treeActions.registerTemplate).toBeTypeOf("function");
   });
 
   it("keeps driver management in a dedicated settings section", () => {
