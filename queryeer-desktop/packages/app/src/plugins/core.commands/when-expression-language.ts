@@ -36,7 +36,7 @@ export const CONTEXT_VARIABLES: CtxVar[] = [
   { name: "hasActiveTextEditor", type: "boolean", description: "True when a text editor is active" },
   { name: "editorTextFocus", type: "boolean", description: "True when the editor text area has keyboard focus" },
   { name: "hasActiveQueryExecutableFile", type: "boolean", description: "True when the active file can be executed as a query" },
-  { name: "hasActiveQueryPlanDialect", type: "boolean", description: "True when the active query file uses a dialect that supports query plans" },
+  { name: "hasActiveQueryPlanDialect", type: "boolean", description: "True when the active query file's engine supports query plans, e.g. a JDBC dialect that does" },
   { name: "hasMultipleEditorGroups", type: "boolean", description: "True when the editor area contains multiple editor groups" },
   { name: "backendHealthy", type: "boolean", description: "True when the backend service is running and healthy" },
 ];

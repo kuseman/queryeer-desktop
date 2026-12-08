@@ -1,7 +1,7 @@
 import type { FilesRegistry } from "@queryeer/api/files/FilesRegistry";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
 import { JDBC_NAV_DB_KEY } from "./jdbc-navigation-types";
-import { supportsQueryPlanForJdbcDialect } from "../core.queryengine/query-plan/supported-dialects";
+import { jdbcDialectSupportsQueryPlan } from "./jdbc-dialect-registry";
 
 export const JDBC_CTX_DATABASE = "core.queryengine.jdbc.database";
 export const JDBC_CTX_CONNECTION_TITLE = "core.queryengine.jdbc.connectionTitle";
@@ -27,7 +27,7 @@ export function writeJdbcContextMetadata(
     const dialectId = conn.dialectId ?? "jdbc";
     metadata[JDBC_CTX_CONNECTION_TITLE] = conn?.title?.trim() || connectionId;
     metadata[JDBC_CTX_DIALECT_ID] = dialectId;
-    metadata[JDBC_CTX_SUPPORTS_QUERY_PLAN] = supportsQueryPlanForJdbcDialect(dialectId);
+    metadata[JDBC_CTX_SUPPORTS_QUERY_PLAN] = jdbcDialectSupportsQueryPlan(dialectId);
   } else {
     delete metadata[JDBC_CTX_CONNECTION_TITLE];
     delete metadata[JDBC_CTX_DIALECT_ID];

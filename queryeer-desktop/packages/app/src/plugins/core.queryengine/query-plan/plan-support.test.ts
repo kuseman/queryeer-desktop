@@ -1,0 +1,87 @@
+import { describe, expect, it, vi } from "vitest";
+import type { FileEntity } from "@queryeer/api/files/FileEntity";
+import { getQueryPlanSupportVersion, registerQueryPlanSupport, subscribeQueryPlanSupport, supportsQueryPlan } from "./plan-support";
+
+function createFile(overrides: Partial<FileEntity> = {}): FileEntity {
+  return {
+    fileId: "file-1",
+    version: 1,
+    uri: "file:///tmp/test.sql",
+    mimeType: "application/sql",
+    dirtyVsBackend: false,
+    dirtyVsDisk: false,
+    diskState: "inSync",
+    openedAt: new Date().toISOString(),
+    ...overrides
+  };
+}
+
+describe("query plan support", () => {
+  it("asks the registrations of the file's engine", () => {
+    const registration = registerQueryPlanSupport("engine-a", { supportsQueryPlan: (file) => file.metadata?.plans === true });
+    try {
+      expect(supportsQueryPlan(createFile({ engineBinding: { engineId: "engine-a" }, metadata: { plans: true } }))).toBe(true);
+      expect(supportsQueryPlan(createFile({ engineBinding: { engineId: "engine-a" }, metadata: { plans: false } }))).toBe(false);
+      // Another engine's file, an unbound one, none
+      expect(supportsQueryPlan(createFile({ engineBinding: { engineId: "engine-b" }, metadata: { plans: true } }))).toBe(false);
+      expect(supportsQueryPlan(createFile({ metadata: { plans: true } }))).toBe(false);
+      expect(supportsQueryPlan(undefined)).toBe(false);
+    } finally {
+      registration.dispose();
+    }
+    expect(supportsQueryPlan(createFile({ engineBinding: { engineId: "engine-a" }, metadata: { plans: true } }))).toBe(false);
+  });
+
+  it("supports a file when any registration for its engine does, and a throwing one counts as no", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failing = registerQueryPlanSupport("engine-c", { supportsQueryPlan: () => { throw new Error("broken"); } });
+    const file = createFile({ engineBinding: { engineId: "engine-c" } });
+    try {
+      expect(supportsQueryPlan(file)).toBe(false);
+      const accepting = registerQueryPlanSupport("engine-c", { supportsQueryPlan: () => true });
+      expect(supportsQueryPlan(file)).toBe(true);
+      accepting.dispose();
+    } finally {
+      failing.dispose();
+      error.mockRestore();
+    }
+  });
+
+  it("notifies on registration, on the engine's own changes and on dispose, and stops listening to the engine", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeQueryPlanSupport(listener);
+    let engineListener: (() => void) | undefined;
+    const engineSubscription = { dispose: vi.fn(() => { engineListener = undefined; }) };
+    const versionBefore = getQueryPlanSupportVersion();
+
+    const registration = registerQueryPlanSupport("engine-d", {
+      supportsQueryPlan: () => true,
+      subscribe: (next) => {
+        engineListener = next;
+        return engineSubscription;
+      }
+    });
+    expect(listener).toHaveBeenCalledTimes(1);
+    engineListener?.();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    registration.dispose();
+    registration.dispose();
+    expect(engineSubscription.dispose).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(3);
+    expect(getQueryPlanSupportVersion()).toBe(versionBefore + 3);
+    unsubscribe();
+  });
+
+  it("leaves nothing registered when the engine's subscribe throws", () => {
+    expect(() => registerQueryPlanSupport("engine-e", {
+      supportsQueryPlan: () => true,
+      subscribe: () => { throw new Error("broken"); }
+    })).toThrow("broken");
+    expect(supportsQueryPlan(createFile({ engineBinding: { engineId: "engine-e" } }))).toBe(false);
+  });
+
+  it("requires an engine id", () => {
+    expect(() => registerQueryPlanSupport(" ", { supportsQueryPlan: () => true })).toThrow("engineId");
+  });
+});

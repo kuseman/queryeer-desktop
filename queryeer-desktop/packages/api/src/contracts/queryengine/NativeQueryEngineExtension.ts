@@ -1,6 +1,7 @@
 import type { EngineInvokeParams } from "../backend/Types.js";
 import type { QueryExecuteOptions, QueryLargeValueReadResult } from "../backend/Types.js";
 import type { Disposable } from "../editor/EditorApi.js";
+import type { FileEntity } from "../files/FileEntity.js";
 import type { QueryEditorHeaderItemContribution } from "./QueryEditorHeaderExtension.js";
 import type { QueryEditorStatusItemContribution } from "./QueryEditorStatusExtension.js";
 
@@ -48,6 +49,19 @@ export type NativeQueryExecuteRequest = {
   text?: string;
 };
 
+/**
+ * Says which of an engine's files can show query plans. For those core shows the Estimated Plan and Actual Plan
+ * toolbar actions and commands: Estimated Plan runs the query with the intent `plan.estimated`, and a run with Actual
+ * Plan pressed with `plan.actual`, both asking for a `{ capability: "plan", kind: "graph" }` artifact, which core
+ * shows in the Query Plan output. The backend engine produces the plan. Since 0.27.
+ */
+export type NativeQueryPlanSupport = {
+  /** Whether the file, bound to this engine, can show its query plans now, e.g. by its connection's database. */
+  supportsQueryPlan: (file: FileEntity) => boolean;
+  /** Optional: calls `listener` when `supportsQueryPlan` may answer differently, so the toolbar updates. */
+  subscribe?: (listener: () => void) => Disposable;
+};
+
 export type NativeQueryEngineRegistry = {
   registerEngine: (contribution: NativeQueryEngineContribution) => Disposable;
   /**
@@ -63,6 +77,11 @@ export type NativeQueryEngineRegistry = {
     provider: NativeQueryExecutionContextProvider
   ) => Disposable;
   onQueryEvent: (engineId: string, listener: NativeQueryEventListener) => Disposable;
+  /**
+   * Turns on core's query plan actions for files bound to `engineId` that `support` accepts; see
+   * {@link NativeQueryPlanSupport}. A file is supported when any registration for its engine accepts it. Since 0.27.
+   */
+  registerQueryPlanSupport: (engineId: string, support: NativeQueryPlanSupport) => Disposable;
   registerEditorHeaderItem: (contribution: QueryEditorHeaderItemContribution) => Disposable;
   registerEditorStatusItem: (contribution: QueryEditorStatusItemContribution) => Disposable;
   /**

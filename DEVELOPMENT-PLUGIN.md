@@ -1287,6 +1287,18 @@ const text = cell !== null && typeof cell === "object" && cell.kind === "largeVa
 
 A value is kept until its query file runs again, closes, or the backend restarts; after that the call rejects. Read it when the user acts on the cell, not later.
 
+**Query plans** (since 0.27). An engine whose backend can explain a query registers which of its files support plans, and core shows Estimated Plan and the Actual Plan toggle for them, in the toolbar and as the commands `core.queryengine.showEstimatedPlan` and `core.queryengine.toggleActualPlan`:
+
+```ts
+disposables.push(context.queryEngines.registerQueryPlanSupport("example", {
+  supportsQueryPlan: (file) => file.engineBinding?.connectionId !== undefined,
+  // Optional: when the answer may change, e.g. after a connection's server version is known. Returns a Disposable.
+  subscribe: (listener) => ({ dispose: connectionStore.subscribe(listener) })
+}));
+```
+
+Estimated Plan runs the query with the intent `plan.estimated`, and a normal run with Actual Plan pressed with `plan.actual`; both ask for `{ capability: "plan", kind: "graph" }` in `requestedArtifacts`. The backend engine reads them from `QueryExecuteOptions` and returns the plan as a graph artifact with `QueryPublisher.completed(..., artifacts, ...)` ([BACKEND_PROTOCOL.md](documentation/BACKEND_PROTOCOL.md)); core shows it in the Query Plan output. `supportsQueryPlan` is asked for files bound to the engine; it also sets the when-expression value `hasActiveQueryPlanDialect` for the active file. A file is supported when any registration for its engine accepts it.
+
 A MIME type claimed through `queryEngines.registerEngine` is owned by that engine. `fileMediator.bindEngine` rejects attempts to bind a file with that MIME type to another engine; MIME types not claimed by an engine remain freely bindable.
 
 Execution-context providers and query-event listeners are filtered by the supplied engine ID, so a contribution only observes and decorates that engine's executions. Providers may return `engineState`, query `options`, or both. Returned `options` replace the existing options object, so spread `context.options` when returning options to preserve values such as `maxRows` and `timeoutMs`. The provider also decorates `queryEngines.invoke` calls that include a `fileId` and object payload without an explicit `engineState`. `queryEngines.invoke` resolves to exactly what the backend provider's `QueryEngineProvider.invoke(fileId, action, payload)` returns, serialized as JSON (`undefined` when it returns `null`). The promise rejects with an `Error` when the provider throws (with its message) or when the backend isn't running. When a secret is needed and the vault is locked, it asks the user to unlock it and retries; with `{ silent: true }` it doesn't ask, and rejects unless the vault can be unlocked without asking. Tests or tools that talk the stdio protocol directly see the same value one level deeper: the `queryengine.invoke` response is `{ "result": { "result": <value> } }`. External plugins are loaded once at startup and are not hot-reloaded.
@@ -1366,7 +1378,7 @@ public Optional<JdbcConnectionSetupDefinition> connectionSetup()
 | `ConnectionForm` | A hand-written form replacing the one rendered from the fields (`JdbcDialectConnectionFormProps`); provide `subtitle` and `validate` with it |
 | `subtitle(properties)` | The connection's line in the connections list |
 | `validate(properties)` | Problems; any problem marks the connection invalid |
-| `supportsQueryPlan` | The backend dialect implements `queryPlanExecutor()`. Turns on Estimated Plan and the Actual Plan toggle for the dialect's files; core then runs the query with the intent `plan.estimated` or `plan.actual` and asks for a plan graph (`{ capability: "plan", kind: "graph" }`), and the backend routes it to `queryPlanExecutor()` |
+| `supportsQueryPlan` | The backend dialect implements `queryPlanExecutor()`. Turns on Estimated Plan and the Actual Plan toggle for the dialect's files (the JDBC engine registers them with core's query plan support, §7.8); core then runs the query with the intent `plan.estimated` or `plan.actual` and asks for a plan graph (`{ capability: "plan", kind: "graph" }`), and the backend routes it to `queryPlanExecutor()` |
 
 The SQL Server, PostgreSQL and SQLite plugins, which moved out of core in 0.24, use the fields only: SQL Server's (`SqlServerConnectionSetup`) with `visibleWhen` and a Windows-only option, SQLite's file as a `FILE_PATH` field.
 
@@ -2030,7 +2042,8 @@ Frontend:
   | `isDependencyActive("core.queryengine.payloadbuilder")` and `context.payloadbuilderCatalog` | `context.services.get(PAYLOADBUILDER_SERVICE)?.catalogs` |
 
   `context.jdbcDrivers` stays, and gains the driver-state members `getDriverState`, `subscribeToDriverStates`, `offerInstall`, `installDriver`, `restartBackend` and `openDriverSettings` (§7.12). A plugin that uses `context.services` or these members needs Queryeer 0.27: declare `>=0.27.0 <1.0.0` as its `frontend.apiVersion`.
-- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too.
+- **Query plans for any engine** (§7.8): `context.queryEngines.registerQueryPlanSupport(engineId, { supportsQueryPlan, subscribe? })`. Estimated Plan and Actual Plan are core's now, for every engine that registers it; JDBC dialects still turn them on with `supportsQueryPlan`. Their command ids changed from `core.queryengine.jdbc.showEstimatedPlan` and `core.queryengine.jdbc.toggleActualPlan` to `core.queryengine.showEstimatedPlan` and `core.queryengine.toggleActualPlan`.
+- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, and a fake `queryEngines` needs `registerQueryPlanSupport`.
 - **Settings:** the Database Drivers settings moved from the JDBC plugin's settings module to core's `core.jdbcdrivers`. The update check is now `core.jdbcdrivers.updateCheck.enabled`; a saved value is moved once at startup.
 
 ## Reference: Example Plugins

@@ -1,24 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const mocks = vi.hoisted(() => ({
-  registerJdbcQueryPlanDialectSupportMock: vi.fn(),
-  unregisterJdbcQueryPlanDialectSupportMock: vi.fn()
-}));
-
-vi.mock("../core.queryengine/query-plan/supported-dialects", () => ({
-  registerJdbcQueryPlanDialectSupport: mocks.registerJdbcQueryPlanDialectSupportMock,
-  unregisterJdbcQueryPlanDialectSupport: mocks.unregisterJdbcQueryPlanDialectSupportMock
-}));
-
-import { registerJdbcDialect, getJdbcDialect, subscribeJdbcDialects, createJdbcDialectRegistry } from "./jdbc-dialect-registry";
+import { describe, expect, it, vi } from "vitest";
+import { registerJdbcDialect, getJdbcDialect, subscribeJdbcDialects, createJdbcDialectRegistry, jdbcDialectSupportsQueryPlan } from "./jdbc-dialect-registry";
 
 describe("jdbc-dialect-registry", () => {
-  beforeEach(() => {
-    mocks.registerJdbcQueryPlanDialectSupportMock.mockReset();
-    mocks.unregisterJdbcQueryPlanDialectSupportMock.mockReset();
-    // Clear the registry before each test by unregistering
-    // (module-level Map, so we re-register per test)
-  });
 
   it("returns undefined for unregistered dialect", () => {
     expect(getJdbcDialect("nonexistent")).toBeUndefined();
@@ -46,16 +29,15 @@ describe("jdbc-dialect-registry", () => {
     expect(getJdbcDialect("dialect-b")).toBe(b);
   });
 
-  it("registers query-plan capability when dialect opts in", () => {
+  it("supports query plans for a dialect that opts in", () => {
     registerJdbcDialect({ dialectId: "plan-dialect", supportsQueryPlan: true });
-
-    expect(mocks.registerJdbcQueryPlanDialectSupportMock).toHaveBeenCalledWith("plan-dialect");
-  });
-
-  it("does not register query-plan capability when dialect does not opt in", () => {
     registerJdbcDialect({ dialectId: "non-plan-dialect" });
 
-    expect(mocks.registerJdbcQueryPlanDialectSupportMock).not.toHaveBeenCalled();
+    expect(jdbcDialectSupportsQueryPlan("plan-dialect")).toBe(true);
+    expect(jdbcDialectSupportsQueryPlan(" plan-dialect ")).toBe(true);
+    expect(jdbcDialectSupportsQueryPlan("non-plan-dialect")).toBe(false);
+    expect(jdbcDialectSupportsQueryPlan("unregistered")).toBe(false);
+    expect(jdbcDialectSupportsQueryPlan(undefined)).toBe(false);
   });
 
   it("removes a dialect and its query-plan support when disposed", () => {
@@ -64,7 +46,14 @@ describe("jdbc-dialect-registry", () => {
     registration.dispose();
 
     expect(getJdbcDialect("disposable")).toBeUndefined();
-    expect(mocks.unregisterJdbcQueryPlanDialectSupportMock).toHaveBeenCalledWith("disposable");
+    expect(jdbcDialectSupportsQueryPlan("disposable")).toBe(false);
+  });
+
+  it("drops query-plan support when a dialect is registered again without it", () => {
+    registerJdbcDialect({ dialectId: "replanned", supportsQueryPlan: true });
+    registerJdbcDialect({ dialectId: "replanned" });
+
+    expect(jdbcDialectSupportsQueryPlan("replanned")).toBe(false);
   });
 
   it("disposing a replaced registration leaves the newer one", () => {
