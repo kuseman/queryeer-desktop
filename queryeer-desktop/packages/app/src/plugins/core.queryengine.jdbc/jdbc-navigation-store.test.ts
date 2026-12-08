@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./jdbc-context", () => ({
-  getJdbcPluginContext: () => ({ queryEngines: { invoke: mocks.invokeMock } }),
+  getJdbcPluginContext: () => ({ queryEngines: { invoke: mocks.invokeMock }, jdbcDrivers: { offerInstall: () => undefined } }),
   findJdbcPluginContext: () => undefined
 }));
 

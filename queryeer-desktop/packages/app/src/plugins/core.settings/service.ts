@@ -45,6 +45,11 @@ export function getCoreSettingsService(): SettingsService | null {
   return coreSettingsService;
 }
 
+/** Whether settings loaded: before that, or when loading failed, nothing should be written from what's cached. */
+export function isCoreSettingsServiceReady(): boolean {
+  return coreSettingsServiceReady;
+}
+
 export function onCoreSettingsServiceInitialized(
   listener: (service: SettingsService) => void
 ): () => void {

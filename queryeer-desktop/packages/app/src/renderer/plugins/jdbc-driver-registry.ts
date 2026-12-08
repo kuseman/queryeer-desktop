@@ -1,5 +1,6 @@
 import type { Disposable } from "@queryeer/api/editor/EditorApi";
 import { setDisposable, toDisposable } from "../../core/plugin-runtime/disposables";
+import { getJdbcDriverManagementService } from "../jdbc-drivers/jdbc-driver-management-service";
 import type {
   JdbcDriverRegistry,
   JdbcDriverSubscriber,
@@ -16,7 +17,25 @@ export class JdbcDriverRegistryHost {
       registerDriver: (contribution) => this.registerDriver(ownerPluginId, contribution),
       listDrivers: () => this.listDrivers(),
       getDriver: (dialectId) => this.getDriver(dialectId),
-      subscribe: (subscriber) => this.subscribe(subscriber)
+      subscribe: (subscriber) => this.subscribe(subscriber),
+      // Driver states come from core's driver management, started from bootstrap
+      getDriverState: (dialectId) => getJdbcDriverManagementService().driverStateFor(dialectId),
+      subscribeToDriverStates: (listener) => {
+        // A wrapper, so the same function subscribed twice is two subscriptions
+        const unsubscribe = getJdbcDriverManagementService().subscribe(() => listener());
+        return toDisposable(() => {
+          unsubscribe();
+        });
+      },
+      offerInstall: (dialectId) => getJdbcDriverManagementService().offerInstall(dialectId),
+      installDriver: (dialectId) => getJdbcDriverManagementService().installWithFeedback(dialectId),
+      restartBackend: () => getJdbcDriverManagementService().restartBackend(),
+      openDriverSettings: () => {
+        // Before driver management started there is nothing to open
+        void Promise.resolve()
+          .then(() => getJdbcDriverManagementService().openSettings())
+          .catch(() => undefined);
+      }
     };
   }
 

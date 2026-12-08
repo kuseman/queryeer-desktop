@@ -1,23 +1,24 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { JdbcDialectDriverState } from "./jdbc-driver-management-service";
+import type { JdbcDialectDriverState } from "@queryeer/api/queryengine/JdbcDriverExtension";
 
 void React;
 
+// The plugin context's `jdbcDrivers`
 const service = vi.hoisted(() => ({
   state: "missing" as JdbcDialectDriverState,
   listeners: new Set<() => void>(),
-  driverStateFor: vi.fn(),
-  getStatuses: vi.fn(),
-  subscribe: vi.fn(),
-  installWithFeedback: vi.fn(async () => {}),
-  openSettings: vi.fn(async () => {}),
+  getDriverState: vi.fn(),
+  getDriver: vi.fn(),
+  subscribeToDriverStates: vi.fn(),
+  installDriver: vi.fn(async () => {}),
+  openDriverSettings: vi.fn(),
   restartBackend: vi.fn(async () => {})
 }));
 
-vi.mock("./jdbc-driver-management-service", () => ({
-  getJdbcDriverManagementService: () => service
+vi.mock("./jdbc-context", () => ({
+  getJdbcPluginContext: () => ({ jdbcDrivers: service })
 }));
 
 import { JdbcDriverNotice } from "./JdbcDriverNotice";
@@ -30,14 +31,14 @@ describe("JdbcDriverNotice", () => {
     (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     service.state = "missing";
     service.listeners.clear();
-    service.driverStateFor.mockImplementation(() => service.state);
-    service.getStatuses.mockImplementation(() => [{ contribution: { dialectId: "sqlite", displayName: "SQLite JDBC Driver" } }]);
-    service.subscribe.mockImplementation((listener: () => void) => {
+    service.getDriverState.mockImplementation(() => service.state);
+    service.getDriver.mockImplementation((dialectId: string) => (dialectId === "sqlite" ? { dialectId, displayName: "SQLite JDBC Driver" } : undefined));
+    service.subscribeToDriverStates.mockImplementation((listener: () => void) => {
       service.listeners.add(listener);
-      return () => service.listeners.delete(listener);
+      return { dispose: () => service.listeners.delete(listener) };
     });
-    service.installWithFeedback.mockClear();
-    service.openSettings.mockClear();
+    service.installDriver.mockClear();
+    service.openDriverSettings.mockClear();
     service.restartBackend.mockClear();
     element = document.createElement("div");
     document.body.appendChild(element);
@@ -69,7 +70,7 @@ describe("JdbcDriverNotice", () => {
     expect(install.textContent).toBe("Install driver");
 
     await act(async () => install.click());
-    expect(service.installWithFeedback).toHaveBeenCalledWith("sqlite");
+    expect(service.installDriver).toHaveBeenCalledWith("sqlite");
 
     await changeState("restartPending");
     expect(element.textContent).toContain("works after the backend restarts");
@@ -91,7 +92,7 @@ describe("JdbcDriverNotice", () => {
     await render();
     expect(element.textContent).toContain("files don't match");
     await act(async () => element.querySelector("button")!.click());
-    expect(service.openSettings).toHaveBeenCalled();
+    expect(service.openDriverSettings).toHaveBeenCalled();
   });
 
   it("doesn't install from a read-only editor", async () => {

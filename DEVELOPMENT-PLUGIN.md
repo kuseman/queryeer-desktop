@@ -1317,7 +1317,18 @@ Every type with content category `"text"` gets `@outline-pattern` sections from 
 
 ### 7.12 JDBC Drivers
 
-JDBC dialect frontend plugins can register driver metadata through `jdbcDrivers.registerDriver(contribution)`. It stays on the context in 0.27, not on `JDBC_SERVICE`: Queryeer manages drivers for the whole app, and the user's approval belongs to the plugin that registers the driver. The common JDBC settings UI handles status, periodic update checks, notifications, and managed installation. The plugin host records the activating plugin as the contribution owner.
+JDBC dialect frontend plugins can register driver metadata through `jdbcDrivers.registerDriver(contribution)`. It stays on the context in 0.27, not on `JDBC_SERVICE`: Queryeer manages drivers for the whole app, and the user's approval belongs to the plugin that registers the driver. Core's Database Drivers settings (the built-in `core.jdbcdrivers` plugin since 0.27) handle status, periodic update checks, notifications, and managed installation. The plugin host records the activating plugin as the contribution owner.
+
+Since 0.27 a plugin that opens connections can also ask about a dialect's driver and act on it, without core internals:
+
+| Member | Description |
+|--------|-------------|
+| `getDriverState(dialectId)` | `JdbcDialectDriverState`: `installed`, `missing` (core can install it), `restartPending`, `incomplete` (its files don't match; an update repairs it) or `unmanaged` (no registered driver, so the user places it in `libShared/`) |
+| `subscribeToDriverStates(listener)` | Called when a state may have changed; returns a `Disposable` |
+| `offerInstall(dialectId)` | After a failed connection: offers to install a missing driver, or to repair an incomplete one. Once per dialect in a session |
+| `installDriver(dialectId)` | Installs the driver, asking the user first; a failure is shown to the user |
+| `restartBackend()` | Restarts the backend so installed drivers load; deferred while queries run |
+| `openDriverSettings()` | Opens the Database Drivers settings |
 
 The primary artifact uses Maven Central coordinates. Contributions may add typed, platform-constrained native companion archive declarations. Set `versionLockedToDriver: true` when an applicable companion must share the primary driver's lifecycle and derived release version; the UI keeps separate status rows but exposes one package action. Core manages any plugin's driver, after the user confirms its first install: until then its status has `approvalRequired: true`, and the settings UI shows an approval dialog with the plugin, the Maven coordinates, the companions' sources and the `downloadPageUrl`, so set that to the driver's licence or download page. Changing what the declaration downloads asks again. Since 0.24 there are no built-in drivers that skip it. For approved providers, duplicate runtime files are moved to recoverable provider-specific `disabled` folders before Java starts; retained version sets are exposed through `JdbcDriverStatus.disabledSets` and can be restored through the common settings UI. A native companion installs under its archive entry's file name. See [`documentation/JDBC_DRIVER_MANAGEMENT.md`](./documentation/JDBC_DRIVER_MANAGEMENT.md).
 
@@ -2018,8 +2029,9 @@ Frontend:
   | `context.jdbcTreeContextMenu` | `context.services.require(JDBC_SERVICE).treeContextMenu` |
   | `isDependencyActive("core.queryengine.payloadbuilder")` and `context.payloadbuilderCatalog` | `context.services.get(PAYLOADBUILDER_SERVICE)?.catalogs` |
 
-  `context.jdbcDrivers` stays. A plugin that uses `context.services` needs Queryeer 0.27: declare `>=0.27.0 <1.0.0` as its `frontend.apiVersion`.
-- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`.
+  `context.jdbcDrivers` stays, and gains the driver-state members `getDriverState`, `subscribeToDriverStates`, `offerInstall`, `installDriver`, `restartBackend` and `openDriverSettings` (§7.12). A plugin that uses `context.services` or these members needs Queryeer 0.27: declare `>=0.27.0 <1.0.0` as its `frontend.apiVersion`.
+- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too.
+- **Settings:** the Database Drivers settings moved from the JDBC plugin's settings module to core's `core.jdbcdrivers`. The update check is now `core.jdbcdrivers.updateCheck.enabled`; a saved value is moved once at startup.
 
 ## Reference: Example Plugins
 

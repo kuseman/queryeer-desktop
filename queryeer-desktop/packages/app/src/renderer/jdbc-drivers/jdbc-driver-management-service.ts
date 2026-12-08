@@ -1,5 +1,6 @@
 import type { NotificationService } from "@queryeer/api/extensions/NotificationExtension";
 import type {
+  JdbcDialectDriverState,
   JdbcDriverArtifactStatus,
   JdbcDriverDisabledSetStatus,
   JdbcDriverOperationResult,
@@ -8,8 +9,12 @@ import type {
 } from "@queryeer/api/queryengine/JdbcDriverExtension";
 import type { ShellApi } from "@queryeer/api/shell/Api";
 
-export const JDBC_DRIVER_UPDATE_CHECK_SETTING_ID = "core.queryengine.jdbc.driverUpdateCheck.enabled";
-export const JDBC_DRIVERS_SETTING_ID = "core.queryengine.jdbc.drivers";
+/** The settings module of the Database Drivers settings, registered by the `core.jdbcdrivers` plugin */
+export const JDBC_DRIVERS_SETTINGS_MODULE_ID = "core.jdbcdrivers";
+export const JDBC_DRIVER_UPDATE_CHECK_SETTING_ID = "core.jdbcdrivers.updateCheck.enabled";
+export const JDBC_DRIVERS_SETTING_ID = "core.jdbcdrivers.drivers";
+/** Where the update check setting was until 0.27, in the JDBC plugin's module */
+export const LEGACY_JDBC_DRIVER_UPDATE_CHECK = { moduleId: "core.queryengine.jdbc", settingId: "core.queryengine.jdbc.driverUpdateCheck.enabled" };
 export const JDBC_DRIVER_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 const LAST_CHECK_STORAGE_KEY = "queryeer.jdbcDrivers.lastCheck";
@@ -484,19 +489,6 @@ export class JdbcDriverManagementService {
     return this.options;
   }
 }
-
-/**
- * - `missing`: core can install the driver and it isn't installed
- * - `restartPending`: installed, active after the backend restarts
- * - `installed`: the driver is there
- * - `incomplete`: installed, but its version-locked native library is missing or of another version, so it may not
- *   load; an update in the driver settings repairs it
- * - `unmanaged`: core doesn't manage this dialect's driver (no plugin registered one, or management is unavailable),
- *   so it is placed in libShared/ by hand
- *
- * A driver whose removal is pending counts as installed: it works until the restart.
- */
-export type JdbcDialectDriverState = "missing" | "restartPending" | "installed" | "incomplete" | "unmanaged";
 
 export function dialectDriverState(status: JdbcDriverStatus | undefined): JdbcDialectDriverState {
   if (!status) return "unmanaged";

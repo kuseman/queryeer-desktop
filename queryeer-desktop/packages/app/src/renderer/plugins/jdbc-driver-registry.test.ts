@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { JdbcManagedDriverContribution } from "@queryeer/api/queryengine/JdbcDriverExtension";
+import { getJdbcDriverManagementService } from "../jdbc-drivers/jdbc-driver-management-service";
 import { JdbcDriverRegistryHost } from "./jdbc-driver-registry";
 
 const postgresDriver: JdbcManagedDriverContribution = {
@@ -95,5 +96,36 @@ describe("JdbcDriverRegistryHost", () => {
 
     expect(() => host.createRegistry("plugin.two").registerDriver(postgresDriver))
       .toThrow("already registered by 'plugin.one'");
+  });
+
+  describe("driver states, from core's driver management", () => {
+    it("answers unmanaged and opens nothing before driver management started", async () => {
+      getJdbcDriverManagementService().reset();
+      const registry = new JdbcDriverRegistryHost().createRegistry("plugin.postgres");
+
+      expect(registry.getDriverState("postgres")).toBe("unmanaged");
+      expect(() => registry.openDriverSettings()).not.toThrow();
+      registry.offerInstall("postgres");
+      await expect(registry.installDriver("postgres")).rejects.toThrow("not initialized");
+    });
+
+    it("subscribes the same listener twice as two subscriptions, each disposed on its own", () => {
+      const registry = new JdbcDriverRegistryHost().createRegistry("plugin.postgres");
+      const listener = vi.fn();
+      const first = registry.subscribeToDriverStates(listener);
+      const second = registry.subscribeToDriverStates(listener);
+
+      // A reset tells the subscribers
+      getJdbcDriverManagementService().reset();
+      expect(listener).toHaveBeenCalledTimes(2);
+
+      first.dispose();
+      getJdbcDriverManagementService().reset();
+      expect(listener).toHaveBeenCalledTimes(3);
+
+      second.dispose();
+      getJdbcDriverManagementService().reset();
+      expect(listener).toHaveBeenCalledTimes(3);
+    });
   });
 });

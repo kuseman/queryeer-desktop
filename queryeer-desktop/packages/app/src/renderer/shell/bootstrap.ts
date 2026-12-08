@@ -33,14 +33,20 @@ import { setKeybindingsRuntimeState } from "../../plugins/core.commands/keybindi
 import { requestMessageDialog } from "../../plugins/core.dialog/message-dialog-service";
 import { getRegisteredQueryExecutableEngines } from "../../plugins/core.queryengine/engine-registration";
 import { hasActiveQueryPlanDialect } from "../../plugins/core.queryengine/query-plan/supported-dialects";
-import { getCoreSettingsService, runPendingCoreSettingsTasks, setStartVersions } from "../../plugins/core.settings/service";
+import {
+  getCoreSettingsService,
+  isCoreSettingsServiceReady,
+  runPendingCoreSettingsTasks,
+  setStartVersions
+} from "../../plugins/core.settings/service";
 import { deliverUpgradeReport, settleWhatsNewDecision } from "../../plugins/core.about/whats-new-service";
 import {
   getJdbcDriverManagementService,
   JDBC_DRIVERS_SETTING_ID,
   JDBC_DRIVER_UPDATE_CHECK_SETTING_ID
-} from "../../plugins/core.queryengine.jdbc/jdbc-driver-management-service";
-import { describeJdbcDriverApproval } from "../../plugins/core.queryengine.jdbc/jdbc-driver-approval";
+} from "../jdbc-drivers/jdbc-driver-management-service";
+import { describeJdbcDriverApproval } from "../jdbc-drivers/jdbc-driver-approval";
+import { migrateJdbcDriverUpdateCheckSetting } from "../jdbc-drivers/jdbc-driver-settings-migration";
 import { createPluginToastGate, watchPluginUpgrade } from "./plugin-upgrade-report";
 import type { NotificationRequest } from "@queryeer/api/extensions/NotificationExtension";
 
@@ -335,6 +341,10 @@ export async function bootstrapShell() {
   await settings?.syncRegistryModules();
   // Settings are loaded: plugins' one-time tasks (e.g. migrations) can run, and the per-version ones such as What's New
   setStartVersions(await window.appShell.getStartVersions().catch(() => ({ currentVersion: "" })));
+  // Before the one-time tasks start, so their writes don't interleave, and before the driver service reads the setting
+  if (settings && isCoreSettingsServiceReady()) {
+    await migrateJdbcDriverUpdateCheckSetting(settings);
+  }
   void runPendingCoreSettingsTasks().finally(() => settleWhatsNewDecision(false));
   // What's New decides as its task runs; should the tasks before it take long, the upgrade report doesn't wait for them
   setTimeout(() => settleWhatsNewDecision(false), 30_000);

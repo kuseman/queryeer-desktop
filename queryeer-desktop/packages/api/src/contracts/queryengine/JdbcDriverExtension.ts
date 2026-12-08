@@ -118,4 +118,44 @@ export type JdbcDriverRegistry = {
   listDrivers: () => readonly RegisteredJdbcManagedDriverContribution[];
   getDriver: (dialectId: string) => RegisteredJdbcManagedDriverContribution | undefined;
   subscribe: (subscriber: JdbcDriverSubscriber) => Disposable;
+  /** Whether connections of `dialectId` have their driver; see {@link JdbcDialectDriverState}. Since 0.27. */
+  getDriverState: (dialectId: string) => JdbcDialectDriverState;
+  /**
+   * Called when what `getDriverState` answers may have changed: drivers were listed or checked, or one was installed,
+   * updated, removed or restored. Since 0.27.
+   */
+  subscribeToDriverStates: (listener: () => void) => Disposable;
+  /**
+   * After a connection failed, perhaps for want of its driver: offers to install a missing driver, or to repair an
+   * incomplete one in the driver settings. Once per dialect in a session, also when the user declines; nothing when
+   * the driver is there or core doesn't manage it. Since 0.27.
+   */
+  offerInstall: (dialectId: string) => void;
+  /**
+   * Installs the dialect's driver, asking the user first (approval for a plugin's driver). A failure is shown to the
+   * user; a cancel isn't. The driver loads after the backend restarts (`restartBackend`). Rejects, with nothing shown,
+   * before driver management has started at startup; until then `getDriverState` answers `unmanaged`. Since 0.27.
+   */
+  installDriver: (dialectId: string) => Promise<void>;
+  /**
+   * Restarts the backend so installed or updated drivers load. Deferred, and the user told, while queries run.
+   * Rejects, like `installDriver`, before driver management has started. Since 0.27.
+   */
+  restartBackend: () => Promise<void>;
+  /** Opens the Database Drivers settings. Since 0.27. */
+  openDriverSettings: () => void;
 };
+
+/**
+ * What connections of a dialect need before they can connect. Since 0.27.
+ * - `missing`: core can install the driver and it isn't installed
+ * - `restartPending`: installed, active after the backend restarts
+ * - `installed`: the driver is there
+ * - `incomplete`: installed, but its version-locked native library is missing or of another version, so it may not
+ *   load; an update in the driver settings repairs it
+ * - `unmanaged`: core doesn't manage this dialect's driver (no plugin registered one, or management is unavailable),
+ *   so it is placed in libShared/ by hand
+ *
+ * A driver whose removal is pending counts as installed: it works until the restart.
+ */
+export type JdbcDialectDriverState = "missing" | "restartPending" | "installed" | "incomplete" | "unmanaged";
