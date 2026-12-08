@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import { writeJdbcContextMetadata } from "./jdbc-metadata";
-import { registerJdbcQueryPlanDialectSupport } from "../core.queryengine/query-plan/supported-dialects";
+import { registerJdbcDialect } from "./jdbc-dialect-registry";
 
 const mocks = vi.hoisted(() => ({
   getConfiguredJdbcConnectionsMock: vi.fn()
@@ -13,7 +13,7 @@ vi.mock("./jdbc-settings", () => ({
 
 describe("jdbc metadata", () => {
   it("writes supportsQueryPlan metadata from dialect", () => {
-    registerJdbcQueryPlanDialectSupport("sqlserver");
+    registerJdbcDialect({ dialectId: "sqlserver", supportsQueryPlan: true });
 
     const file: FileEntity = {
       fileId: "file-1",

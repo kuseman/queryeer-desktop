@@ -25,6 +25,7 @@ vi.mock("./QueryEngineService", () => ({
     initialize: mocks.initializeMock,
     onQueryEvent: mocks.onQueryEventMock,
     registerEngineResolver: mocks.registerEngineResolverMock,
+    registerExecutionContextProvider: () => () => undefined,
     requestExecute: mocks.requestExecuteMock,
     requestCancel: mocks.requestCancelMock,
     requestSchedule: mocks.requestScheduleMock,
@@ -274,7 +275,7 @@ function createContext(fileOrFiles: FileEntity | FileEntity[]): PluginContext {
     about: { registerChangelog: vi.fn() },
     notifications: createNotificationMock(),
     assistant: createAssistantRegistryMock(),
-    queryEngines: { registerEngine: vi.fn(), invoke: vi.fn(), registerExecutionContextProvider: vi.fn(), onQueryEvent: vi.fn(), registerEditorHeaderItem: vi.fn(), registerEditorStatusItem: vi.fn(), execute: vi.fn(), readLargeValue: vi.fn() },
+    queryEngines: { registerEngine: vi.fn(), invoke: vi.fn(), registerExecutionContextProvider: vi.fn(), onQueryEvent: vi.fn(), registerQueryPlanSupport: vi.fn(), registerEditorHeaderItem: vi.fn(), registerEditorStatusItem: vi.fn(), execute: vi.fn(), readLargeValue: vi.fn() },
     editorLanguages: {
       registerMimeType: vi.fn(() => ({ dispose: vi.fn() })),
       registerLanguage: vi.fn(() => ({ dispose: vi.fn() })),

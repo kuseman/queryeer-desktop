@@ -197,6 +197,7 @@ function createContext(file: FileEntity): PluginContext {
       invoke: vi.fn(),
       registerExecutionContextProvider: vi.fn(() => ({ dispose: vi.fn() })),
       onQueryEvent: vi.fn(() => ({ dispose: vi.fn() })),
+      registerQueryPlanSupport: vi.fn(() => ({ dispose: vi.fn() })),
       registerEditorHeaderItem: vi.fn(() => ({ dispose: vi.fn() })),
       registerEditorStatusItem: vi.fn(() => ({ dispose: vi.fn() })),
       execute: vi.fn(),

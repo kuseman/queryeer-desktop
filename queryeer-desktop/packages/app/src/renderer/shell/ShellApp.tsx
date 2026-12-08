@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useCallback, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { Fragment, useEffect, useMemo, useCallback, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 import type { ExtensionSnapshot } from "../../core/plugin-runtime/ExtensionRegistry";
 import type {
   LayoutZone,
@@ -44,7 +44,7 @@ import { getOutlineRegistry } from "../../core/plugin-runtime/ExtensionRegistry"
 import { getCoreSettingsService, onCoreSettingsServiceInitialized } from "../../plugins/core.settings/service";
 import { getKeybindingLabel } from "../../plugins/core.commands/keybinding-label-accessor";
 import { subscribeKeybindingsRuntime } from "../../plugins/core.commands/keybindings-runtime-accessor";
-import { hasActiveQueryPlanDialect } from "../../plugins/core.queryengine/query-plan/supported-dialects";
+import { getQueryPlanSupportVersion, subscribeQueryPlanSupport, supportsQueryPlan } from "../../plugins/core.queryengine/query-plan/plan-support";
 import {
   createPersistedEditorLayout,
   focusEditorGroup,
@@ -246,6 +246,9 @@ export function ShellApp({
     [extensions.layout.statusItems]
   );
 
+  // Re-evaluates hasActiveQueryPlanDialect when an engine's query plan support changes
+  const queryPlanSupportVersion = useSyncExternalStore(subscribeQueryPlanSupport, getQueryPlanSupportVersion);
+
   const viewContext = useMemo(() => {
     const activeFileForViewContext =
       activeFileId != null ? files.find((file) => file.fileId === activeFileId) : undefined;
@@ -271,10 +274,10 @@ export function ShellApp({
         : null,
       activeFileEditorId: activeFileForViewContext?.editorId,
       hasActiveQueryExecutableFile,
-      hasActiveQueryPlanDialect: hasActiveQueryPlanDialect(activeFileForViewContext),
+      hasActiveQueryPlanDialect: supportsQueryPlan(activeFileForViewContext),
       outlineSupported
     };
-  }, [activeFileId, editorWorkbench, files, filesRegistry]);
+  }, [activeFileId, editorWorkbench, files, filesRegistry, queryPlanSupportVersion]);
 
   const toolbarActions = useMemo(
     () => filterToolbarActions(extensions.layout.toolbarActions, viewContext),

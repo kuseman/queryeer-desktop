@@ -248,6 +248,7 @@ function createContext(): PluginContext {
       invoke: vi.fn(),
       registerExecutionContextProvider: mocks.registerExecutionContextProviderMock,
       onQueryEvent: mocks.onQueryEventMock,
+      registerQueryPlanSupport: vi.fn(),
       registerEditorHeaderItem: vi.fn(),
       registerEditorStatusItem: vi.fn(),
       execute: vi.fn(),

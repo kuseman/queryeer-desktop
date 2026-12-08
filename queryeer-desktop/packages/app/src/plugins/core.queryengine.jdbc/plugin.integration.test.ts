@@ -2,11 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
 import { PluginServiceHost } from "../../core/plugin-runtime/plugin-services";
-import { getJdbcDialect } from "./jdbc-dialect-registry";
-import {
-  registerJdbcQueryPlanDialectSupport,
-  unregisterJdbcQueryPlanDialectSupport
-} from "../core.queryengine/query-plan/supported-dialects";
+import { getJdbcDialect, registerJdbcDialect } from "./jdbc-dialect-registry";
 import {
   clearFlowNodeTypeContributionsForTests,
   getFlowNodeTypeContribution
@@ -20,7 +16,6 @@ import {
 } from "./jdbc-schema-graph-constants";
 import { createContextChain } from "../core.commands/context-chain";
 import { setCommandContextChain } from "../core.commands/command-context-accessor";
-import { ContextPriority } from "../core.commands/context-priority";
 
 const mocks = vi.hoisted(() => ({
   registerExecutionContextProviderMock: vi.fn(),
@@ -32,8 +27,7 @@ const mocks = vi.hoisted(() => ({
   getConfiguredJdbcConnectionsMock: vi.fn<() => unknown[]>(() => []),
   loadConnectionRootsMock: vi.fn(),
   openQuickCommandMock: vi.fn(),
-  readViewStateMock: vi.fn(() => ({})),
-  setIncludeActualPlanMock: vi.fn(),
+  registerQueryPlanSupportMock: vi.fn((_engineId: string, _support: unknown) => ({ dispose: vi.fn() })),
   getCoreSettingsServiceMock: vi.fn<() => unknown | null>(() => null),
   onSettingsInitializedMock: vi.fn<(listener: (service: unknown) => void) => () => void>(() => () => {})
 }));
@@ -45,13 +39,6 @@ vi.mock("../core.queryengine/QueryEngineService", () => ({
     onQueryEvent: mocks.onQueryEventMock,
     requestExecute: mocks.requestExecuteMock,
     invoke: mocks.invokeMock
-  })
-}));
-
-vi.mock("../core.queryengine/QueryViewStateStore", () => ({
-  getQueryViewStateStore: () => ({
-    read: mocks.readViewStateMock,
-    setIncludeActualPlan: mocks.setIncludeActualPlanMock
   })
 }));
 
@@ -278,6 +265,7 @@ function createContext(): PluginContext {
       invoke: mocks.invokeMock as unknown as PluginContext["queryEngines"]["invoke"],
       registerExecutionContextProvider: mocks.registerExecutionContextProviderMock,
       onQueryEvent: mocks.onQueryEventMock,
+      registerQueryPlanSupport: mocks.registerQueryPlanSupportMock,
       registerEditorHeaderItem: vi.fn(() => ({ dispose: vi.fn() })),
       registerEditorStatusItem: vi.fn(() => ({ dispose: vi.fn() })),
       execute: vi.fn(),
@@ -333,9 +321,7 @@ describe("core.queryengine.jdbc plugin integration", () => {
     mocks.getConfiguredJdbcConnectionsMock.mockReturnValue(defaultJdbcConnections);
     mocks.getCoreSettingsServiceMock.mockReset();
     mocks.onSettingsInitializedMock.mockReset();
-    mocks.readViewStateMock.mockReset();
-    mocks.readViewStateMock.mockReturnValue({});
-    mocks.setIncludeActualPlanMock.mockReset();
+    mocks.registerQueryPlanSupportMock.mockClear();
     mocks.getCoreSettingsServiceMock.mockReturnValue(null);
     mocks.onSettingsInitializedMock.mockReturnValue(() => {});
     mocks.executeQueryForFlowMock.mockResolvedValue({ rowsAffected: 1, rows: [{ ok: true }], preview: "select 1" });
@@ -1021,175 +1007,35 @@ describe("core.queryengine.jdbc plugin integration", () => {
     expect(mocks.openQuickCommandMock).toHaveBeenCalledWith("$", { when: "activeFile.mimeType == 'application/sql'" });
   });
 
-  it("registers generic query plan commands and toolbar actions", () => {
+  it("leaves the query plan actions to core, and tells it which files' dialects support query plans", () => {
     const context = createContext();
     coreQueryEngineJdbcPlugin.activate(context);
 
-    const registerCommandMock = context.commands.registerCommand as ReturnType<typeof vi.fn>;
-    expect(registerCommandMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "core.queryengine.jdbc.showEstimatedPlan",
-        enablement: expect.stringContaining("backendHealthy &&")
-      })
-    );
-    expect(registerCommandMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "core.queryengine.jdbc.toggleActualPlan",
-        enablement: expect.stringContaining("hasActiveQueryPlanDialect")
-      })
-    );
+    const commandIds = (context.commands.registerCommand as ReturnType<typeof vi.fn>).mock.calls.map((call: unknown[]) => (call[0] as { id: string }).id);
+    expect(commandIds.filter((id: string) => /Plan$/i.test(id))).toEqual([]);
+    expect(mocks.registerExecutionContextProviderMock.mock.calls.filter((call: unknown[]) => call[0] === "jdbc")).toHaveLength(1);
 
-    const registerToolbarActionMock = context.layout.registerToolbarAction as ReturnType<typeof vi.fn>;
-    expect(registerToolbarActionMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "core.queryengine.jdbc.toolbar.showEstimatedPlan",
-        commandId: "core.queryengine.jdbc.showEstimatedPlan",
-        when: expect.stringContaining("hasActiveQueryPlanDialect")
-      })
-    );
-    expect(registerToolbarActionMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "core.queryengine.jdbc.toolbar.includeActualPlan",
-        commandId: "core.queryengine.jdbc.toggleActualPlan",
-        when: expect.stringContaining("hasActiveQueryPlanDialect")
-      })
-    );
-  });
+    expect(mocks.registerQueryPlanSupportMock).toHaveBeenCalledTimes(1);
+    const [engineId, support] = mocks.registerQueryPlanSupportMock.mock.calls[0] as [string, {
+      supportsQueryPlan: (file: FileEntity) => boolean;
+      subscribe: (listener: () => void) => { dispose: () => void };
+    }];
+    expect(engineId).toBe("jdbc");
+    const file = { ...context.files.getFile("file-1")!, metadata: { "core.queryengine.jdbc.dialectId": "external-plan-dialect" } };
+    const listener = vi.fn();
+    const subscription = support.subscribe(listener);
+    expect(support.supportsQueryPlan(file)).toBe(false);
 
-  it("does not register dialect-specific plan commands from the generic JDBC plugin", () => {
-    const context = createContext();
-    coreQueryEngineJdbcPlugin.activate(context);
-
-    const registerCommandMock = context.commands.registerCommand as ReturnType<typeof vi.fn>;
-    const sqlServerCommandCall = registerCommandMock.mock.calls.find(
-      (call: unknown[]) => (call[0] as { id?: string } | undefined)?.id === "core.queryengine.jdbc.sqlserver.toggleActualPlan"
-    );
-    const postgresCommandCall = registerCommandMock.mock.calls.find(
-      (call: unknown[]) => (call[0] as { id?: string } | undefined)?.id === "core.queryengine.jdbc.postgres.toggleActualPlan"
-    );
-    expect(sqlServerCommandCall).toBeUndefined();
-    expect(postgresCommandCall).toBeUndefined();
-  });
-
-  it("estimated plan command requests query plan output", async () => {
-    const context = createContext();
-    coreQueryEngineJdbcPlugin.activate(context);
-
-    const registerCommandMock = context.commands.registerCommand as ReturnType<typeof vi.fn>;
-    const commandCall = registerCommandMock.mock.calls.find(
-      (call: unknown[]) => (call[0] as { id?: string } | undefined)?.id === "core.queryengine.jdbc.showEstimatedPlan"
-    );
-    const handler = commandCall![0].handler as () => Promise<void>;
-
-    await handler();
-
-    expect(mocks.requestExecuteMock).toHaveBeenCalledWith({
-      outputIdOverride: "core.graph.queryPlanOutput",
-      optionsOverride: {
-        intent: "plan.estimated",
-        requestedArtifacts: [{ capability: "plan", kind: "graph" }]
-      }
-    });
-  });
-
-  it("actual plan command toggles active file view state", async () => {
-    const context = createContext();
-    (context.fileMediator.getActiveFileId as ReturnType<typeof vi.fn>).mockReturnValue("file-1");
-    mocks.readViewStateMock.mockReturnValue({ includeActualPlan: false });
-    coreQueryEngineJdbcPlugin.activate(context);
-
-    const registerCommandMock = context.commands.registerCommand as ReturnType<typeof vi.fn>;
-    const commandCall = registerCommandMock.mock.calls.find(
-      (call: unknown[]) => (call[0] as { id?: string } | undefined)?.id === "core.queryengine.jdbc.toggleActualPlan"
-    );
-    const handler = commandCall![0].handler as () => Promise<void>;
-
-    await handler();
-
-    expect(mocks.setIncludeActualPlanMock).toHaveBeenCalledWith("file-1", "file-1", true);
-  });
-
-  it("actual plan command prefers focused command context over stale mediator active file", async () => {
-    const context = createContext();
-    const file1 = context.files.getFile("file-1")!;
-    const file2: FileEntity = { ...file1, fileId: "file-2", uri: "file:///file-2.sql" };
-    (context.files.getFile as ReturnType<typeof vi.fn>).mockImplementation((fileId: string) => {
-      if (fileId === "file-2") {
-        return file2;
-      }
-      if (fileId === "file-1") {
-        return file1;
-      }
-      return undefined;
-    });
-    (context.fileMediator.getActiveFileId as ReturnType<typeof vi.fn>).mockReturnValue("file-1");
-    const chain = createContextChain();
-    chain.register({
-      id: "focused-editor",
-      priority: ContextPriority.EDITOR_INSTANCE,
-      context: {
-        editorFocus: true,
-        activeFileId: "file-2",
-        activeEditorGroupId: "group-2"
-      }
-    });
-    setCommandContextChain(chain);
-    mocks.readViewStateMock.mockReturnValue({ includeActualPlan: false });
-    coreQueryEngineJdbcPlugin.activate(context);
-
-    const registerCommandMock = context.commands.registerCommand as ReturnType<typeof vi.fn>;
-    const commandCall = registerCommandMock.mock.calls.find(
-      (call: unknown[]) => (call[0] as { id?: string } | undefined)?.id === "core.queryengine.jdbc.toggleActualPlan"
-    );
-    const handler = commandCall![0].handler as () => Promise<void>;
-
-    await handler();
-
-    expect(mocks.setIncludeActualPlanMock).toHaveBeenCalledWith("file-2", "core.queryengine:group-2", true);
-  });
-
-  it("Actual Plan asks for the actual plan for any dialect that supports query plans, external ones included", () => {
-    const context = createContext();
-    const file = context.files.getFile("file-1")!;
-    coreQueryEngineJdbcPlugin.activate(context);
-    type Provider = (params: {
-      engineId: string;
-      text: string;
-      fileId?: string;
-      targetOutputSessionId?: string;
-      options?: Record<string, unknown>;
-    }) => { options?: Record<string, unknown> } | undefined;
-    const providers = mocks.registerExecutionContextProviderMock.mock.calls
-      .filter((call: unknown[]) => call[0] === "jdbc")
-      .map((call: unknown[]) => call[1] as Provider);
-    // Every "jdbc" provider's options, merged: only the Actual Plan provider sets them for this file
-    const run = (options?: Record<string, unknown>) => {
-      const patches = providers
-        .map((provider) => provider({ engineId: "jdbc", text: "select 1", fileId: "file-1", targetOutputSessionId: "session-1", options })?.options)
-        .filter((patch) => patch !== undefined);
-      return patches.length === 0 ? undefined : Object.assign({}, ...patches);
-    };
-
-    file.metadata = { "core.queryengine.jdbc.dialectId": "external-plan-dialect" };
-    mocks.readViewStateMock.mockReturnValue({ includeActualPlan: true });
-    expect(run()).toBeUndefined();
-
-    registerJdbcQueryPlanDialectSupport("external-plan-dialect");
+    const dialect = registerJdbcDialect({ dialectId: "external-plan-dialect", supportsQueryPlan: true });
     try {
-      expect(run({ dialectOptions: { a: 1 } })).toEqual({
-        dialectOptions: { a: 1 },
-        intent: "plan.actual",
-        requestedArtifacts: [{ capability: "plan", kind: "graph" }]
-      });
-      expect(mocks.readViewStateMock).toHaveBeenLastCalledWith("file-1", "session-1");
-
-      // Another intent (Estimated Plan) wins, and the toggle off changes nothing
-      expect(run({ intent: "plan.estimated" })).toBeUndefined();
-      mocks.readViewStateMock.mockReturnValue({ includeActualPlan: false });
-      expect(run()).toBeUndefined();
+      expect(listener).toHaveBeenCalled();
+      expect(support.supportsQueryPlan(file)).toBe(true);
+      expect(support.supportsQueryPlan({ ...file, metadata: { "core.queryengine.jdbc.dialectId": "other" } })).toBe(false);
     } finally {
-      unregisterJdbcQueryPlanDialectSupport("external-plan-dialect");
+      dialect.dispose();
+      subscription.dispose();
     }
+    expect(support.supportsQueryPlan(file)).toBe(false);
   });
 
   it("applies connection color to tab header style for JDBC files", () => {
@@ -1289,8 +1135,9 @@ describe("core.queryengine.jdbc plugin integration", () => {
 
     expect(context.files.getFile("file-1")?.metadata?.["core.queryengine.jdbc.supportsQueryPlan"]).toBe(false);
 
-    registerJdbcQueryPlanDialectSupport(dynamicDialectId);
+    const dialect = registerJdbcDialect({ dialectId: dynamicDialectId, supportsQueryPlan: true });
 
     expect(context.files.getFile("file-1")?.metadata?.["core.queryengine.jdbc.supportsQueryPlan"]).toBe(true);
+    dialect.dispose();
   });
 });

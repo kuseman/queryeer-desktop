@@ -13,6 +13,7 @@ import { getOutputRegistry } from "./output/OutputRegistry";
 import { getQueryOutputFormatRegistry } from "./QueryOutputFormatRegistry";
 import { getQueryViewStateStore, TEXT_OUTPUT_PRIMARY_ID } from "./QueryViewStateStore";
 import { registerQueryPlanOutput } from "./query-plan/output";
+import { registerQueryPlanActions } from "./query-plan/plan-actions";
 import { getEditorRegistryHost } from "../../core/plugin-runtime/ExtensionRegistry";
 import { getOutlineRegistry } from "../../core/plugin-runtime/ExtensionRegistry";
 import { registerShortcuts } from "./shortcuts";
@@ -137,6 +138,7 @@ export const coreQueryEnginePlugin: Plugin = {
     getEditorRegistryHost().registerContentRepository(queryTextRegistry);
     getQueryViewStateStore().initialize(context.files);
     registerQueryPlanOutput(context);
+    registerQueryPlanActions(context);
 
     const getActiveQueryFile = () => {
       const fileId = context.fileMediator.getActiveFileId();

@@ -7,6 +7,7 @@ import type {
 import { getQueryEngineService } from "./QueryEngineService";
 import { registerQueryEditorStatusItem } from "./query-editor-status-registry";
 import { registerQueryEditorHeaderItem } from "./query-editor-header-registry";
+import { registerQueryPlanSupport } from "./query-plan/plan-support";
 import {
   getQueryEngineMimeOwner,
   registerQueryEngineMimeOwner
@@ -126,6 +127,7 @@ export function createNativeQueryEngineRegistry(files: FilesRegistry): NativeQue
       });
       return { dispose: unregister };
     },
+    registerQueryPlanSupport,
     registerEditorHeaderItem: registerQueryEditorHeaderItem,
     registerEditorStatusItem: registerQueryEditorStatusItem,
     execute: ({ fileId, text }) => {

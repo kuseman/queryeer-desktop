@@ -1,9 +1,5 @@
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
-import type { LayoutToolbarContext } from "@queryeer/api/extensions/LayoutExtension";
-import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
 import { getJdbcPluginContext } from "./jdbc-context";
-import { QUERY_PLAN_ARTIFACT_REQUEST, QUERY_PLAN_OUTPUT_ID as PLAN_OUTPUT_ID } from "../core.queryengine/query-plan/constants";
-import { getQueryViewStateStore } from "../core.queryengine/QueryViewStateStore";
 import { JdbcConnectionsSettingsEditor } from "./JdbcConnectionsSettingsEditor";
 import { JdbcConnectWelcome } from "./JdbcConnectWelcome";
 import {
@@ -22,7 +18,7 @@ import { createJdbcDatabaseQuickCommandProvider } from "./jdbc-database-quick-co
 import { JdbcPanel } from "./JdbcPanel";
 import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
 import { getJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
-import { createJdbcDialectRegistry } from "./jdbc-dialect-registry";
+import { createJdbcDialectRegistry, jdbcDialectSupportsQueryPlan, subscribeJdbcDialects } from "./jdbc-dialect-registry";
 import { createJdbcTreeActionRegistry } from "./tree-action-template-registry";
 import { getTreeActionRegistry } from "./tree-action-registry";
 import { TREE_ACTIONS_SETTING_ID } from "./tree-action-types";
@@ -32,10 +28,6 @@ import { createTreeActionProvider } from "./tree-action-provider";
 import { setJdbcPluginContext } from "./jdbc-context";
 import { getEditorRegistryHost } from "../../core/plugin-runtime/ExtensionRegistry";
 import { createJdbcAssistantTools, loadDeepSnapshot } from "./jdbc-assistant-tools";
-import {
-  subscribeJdbcQueryPlanDialectSupport,
-  supportsQueryPlanForJdbcDialect
-} from "../core.queryengine/query-plan/supported-dialects";
 import { registerJdbcFlowNodeContribution } from "./flow-node-contribution";
 import { buildSchemaGraph } from "./jdbc-schema-graph-builder";
 import { SchemaTableNode } from "./SchemaTableNode";
@@ -49,26 +41,14 @@ import {
 } from "./jdbc-schema-graph-constants";
 import { JdbcConnectionStatus } from "./JdbcConnectionStatus";
 import { getCommandContext } from "../core.commands/command-context-accessor";
-import { toQueryOutputSessionId } from "../core.queryengine/query-session";
 
 const JDBC_SESSION_ID_METADATA_KEY = "core.queryengine.jdbc.sessionId";
 const JDBC_SESSION_CONNECTION_TITLE_KEY = "core.queryengine.jdbc.sessionConnection";
 const JDBC_SESSION_STATE_METADATA_KEY = "core.queryengine.jdbc.sessionState";
-const JDBC_QUERY_PLAN_WHEN = "hasActiveQueryExecutableFile && hasActiveQueryPlanDialect";
-const JDBC_QUERY_PLAN_ENABLEMENT = `backendHealthy && ${JDBC_QUERY_PLAN_WHEN}`;
 // Tracks which connectionId (UUID) each file's session was established with.
 // Kept in memory — same lifetime as metadata, which is also not persisted.
 const sessionConnectionUuidMap = new Map<string, string>();
 type ConfiguredJdbcConnection = ReturnType<typeof getConfiguredJdbcConnections>[number];
-
-function getToolbarSessionId(toolbarContext: LayoutToolbarContext, fallbackFileId: string): string {
-  return toQueryOutputSessionId(toolbarContext.activeEditorGroupId, fallbackFileId);
-}
-
-function getCommandSessionId(fallbackFileId: string): string {
-  const activeEditorGroupId = getCommandContext().activeEditorGroupId;
-  return toQueryOutputSessionId(typeof activeEditorGroupId === "string" ? activeEditorGroupId : undefined, fallbackFileId);
-}
 
 function findEnabledJdbcConnection(connectionId: string | undefined): ConfiguredJdbcConnection | undefined {
   if (!connectionId) {
@@ -249,68 +229,11 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
         : context.fileMediator.getActiveFileId();
     };
 
-    const getActiveQueryFile = () => {
-      const fileId = getCommandActiveFileId();
-      return fileId ? context.files.getFile(fileId) : undefined;
-    };
-
-    const getToolbarQueryFile = (toolbarContext: LayoutToolbarContext) => toolbarContext.activeFile ?? getActiveQueryFile();
-
-    context.commands.registerCommand({
-      id: "core.queryengine.jdbc.showEstimatedPlan",
-      title: "Show Estimated Query Plan",
-      category: "Query",
-      enablement: JDBC_QUERY_PLAN_ENABLEMENT,
-      handler: async () => {
-        getQueryEngineService().requestExecute({
-          outputIdOverride: PLAN_OUTPUT_ID,
-          optionsOverride: {
-            intent: "plan.estimated",
-            requestedArtifacts: QUERY_PLAN_ARTIFACT_REQUEST
-          }
-        });
-      }
-    });
-
-    context.commands.registerCommand({
-      id: "core.queryengine.jdbc.toggleActualPlan",
-      title: "Include Actual Query Plan",
-      category: "Query",
-      enablement: JDBC_QUERY_PLAN_ENABLEMENT,
-      handler: async () => {
-        const file = getActiveQueryFile();
-        if (!file) {
-          return;
-        }
-        const store = getQueryViewStateStore();
-        const sessionId = getCommandSessionId(file.fileId);
-        const current = store.read(file.fileId, sessionId).includeActualPlan === true;
-        store.setIncludeActualPlan(file.fileId, sessionId, !current);
-      }
-    });
-
-    context.layout.registerToolbarAction({
-      id: "core.queryengine.jdbc.toolbar.showEstimatedPlan",
-      title: "Estimated Plan",
-      order: 44,
-      commandId: "core.queryengine.jdbc.showEstimatedPlan",
-      when: JDBC_QUERY_PLAN_WHEN
-    });
-
-    context.layout.registerToolbarAction({
-      id: "core.queryengine.jdbc.toolbar.includeActualPlan",
-      title: "Actual Plan",
-      order: 45,
-      commandId: "core.queryengine.jdbc.toggleActualPlan",
-      when: JDBC_QUERY_PLAN_WHEN,
-      pressed: (toolbarContext) => {
-        const file = getToolbarQueryFile(toolbarContext);
-        if (!file) {
-          return false;
-        }
-        const sessionId = getToolbarSessionId(toolbarContext, file.fileId);
-        return getQueryViewStateStore().read(file.fileId, sessionId).includeActualPlan === true;
-      }
+    // Core shows Estimated Plan and Actual Plan for files whose dialect supports query plans; its backend makes them
+    // (`JdbcDialect.queryPlanExecutor()`)
+    context.queryEngines.registerQueryPlanSupport("jdbc", {
+      supportsQueryPlan: (file) => jdbcDialectSupportsQueryPlan(file.metadata?.["core.queryengine.jdbc.dialectId"]),
+      subscribe: (listener) => ({ dispose: subscribeJdbcDialects(listener) })
     });
 
     context.quickcommand.registerProvider(createJdbcDatabaseQuickCommandProvider(context));
@@ -486,29 +409,6 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       return { engineState };
     });
 
-    // "Actual Plan" toggle: a normal run asks for the actual plan, for every dialect registered with
-    // `supportsQueryPlan`. The dialect's backend handles the intent (`JdbcDialect.queryPlanExecutor()`).
-    context.queryEngines.registerExecutionContextProvider("jdbc", (params) => {
-      if (!params.fileId || params.options?.intent) {
-        return undefined;
-      }
-      const file = context.files.getFile(params.fileId);
-      if (!supportsQueryPlanForJdbcDialect(file?.metadata?.["core.queryengine.jdbc.dialectId"])) {
-        return undefined;
-      }
-      const viewState = getQueryViewStateStore().read(params.fileId, params.targetOutputSessionId ?? params.fileId);
-      if (viewState.includeActualPlan !== true) {
-        return undefined;
-      }
-      return {
-        options: {
-          ...params.options,
-          intent: "plan.actual",
-          requestedArtifacts: params.options?.requestedArtifacts ?? QUERY_PLAN_ARTIFACT_REQUEST
-        }
-      };
-    });
-
     context.queryEngines.onQueryEvent("jdbc", (event, executeContext) => {
       if (event.method === "queryengine.failed" && executeContext.fileId) {
         // A query on a connection whose driver isn't installed: offer to install it
@@ -671,7 +571,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       }
     });
 
-    subscribeJdbcQueryPlanDialectSupport(() => {
+    subscribeJdbcDialects(() => {
       for (const file of context.files.listFiles()) {
         if (file.engineBinding?.engineId !== "jdbc") {
           continue;

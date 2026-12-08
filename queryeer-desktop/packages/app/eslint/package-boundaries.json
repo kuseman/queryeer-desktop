@@ -20,12 +20,8 @@
       "plugins/core.graph/graph-visible-vertices-store",
       "plugins/core.panel.console/console-state",
       "plugins/core.queryengine/QueryEngineService",
-      "plugins/core.queryengine/QueryViewStateStore",
       "plugins/core.queryengine/flow-query-execution",
       "plugins/core.queryengine/output/OutputRegistry",
-      "plugins/core.queryengine/query-plan/constants",
-      "plugins/core.queryengine/query-plan/supported-dialects",
-      "plugins/core.queryengine/query-session",
       "plugins/core.quickcommand/service",
       "renderer/components/ContextMenuSurface",
       "renderer/shell/backend-status-service"
