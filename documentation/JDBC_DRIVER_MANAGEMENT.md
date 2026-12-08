@@ -4,7 +4,7 @@ Queryeer loads JDBC driver JARs from `libShared` and managed native companion li
 
 ## User Workflow
 
-Open **Settings > Query Engine > JDBC > JDBC Drivers** to inspect drivers contributed by installed frontend plugins.
+Open **Settings > Query Engine > SQL Databases > Drivers** to inspect drivers contributed by installed frontend plugins.
 
 - Each card has separate artifact status rows. SQL Server shows `JDBC JAR` and, on Windows x64/x86, `Windows Native Authentication`; these two artifacts are version-locked and managed as one package.
 - `Install` downloads the latest compatible stable artifact release.
@@ -16,7 +16,7 @@ Open **Settings > Query Engine > JDBC > JDBC Drivers** to inspect drivers contri
 - `Restart backend` activates pending changes without reloading the Electron window.
 - `Check now` refreshes release information immediately.
 
-Driver update checks run after application startup and every 24 hours while the application remains open. An overdue check also runs when the renderer returns online or becomes visible. The setting `core.queryengine.jdbc.driverUpdateCheck.enabled` disables automatic checks but does not disable `Check now`.
+Driver update checks run after application startup and every 24 hours while the application remains open. An overdue check also runs when the renderer returns online or becomes visible. The setting `core.jdbcdrivers.updateCheck.enabled` (until 0.27 `core.queryengine.jdbc.driverUpdateCheck.enabled`, moved once at startup) disables automatic checks but does not disable `Check now`.
 
 An available-version notification is shown at most once per application session by default and can return after restart if it was merely closed. Choosing `Don't show again for this version` persists suppression for that specific driver, artifact, and release; a later release or different companion can still produce a notification.
 
@@ -39,7 +39,7 @@ Before every backend startup, Queryeer inspects top-level provider artifacts. A 
 
 JAR versions are read from `Implementation-Version` or `Bundle-Version`, with the artifact filename as fallback, including Queryeer-managed filenames. On startup, if an inventory-owned version-locked companion was previously moved into a native-only retained set, Queryeer restores the newest hash-, path-, and version-matched managed file to repair the package; duplicate retained copies remain available for explicit cleanup. Legacy `.queryeer-managed.dll` files are migrated to Microsoft's canonical native-library filename so the JDBC driver's later `System.loadLibrary` lookup resolves the preloaded library. Ownership of canonical filenames is tracked by inventory path and hash. A same-version package update is also allowed when any recorded package member is missing or fails its recorded hash.
 
-Disabled SQL Server JARs and matching authentication DLLs are retained as one version set. The JDBC Drivers settings page lists retained filenames, source, version, and reason. Activation is applied only while Java is stopped; the active set is moved to retained storage before the selected set returns to its original top-level paths. File hashes and containment are validated before activation, and failed moves are rolled back. Disable and activation move plans are persisted before the first rename, allowing startup to finish an operation interrupted by process or machine failure.
+Disabled SQL Server JARs and matching authentication DLLs are retained as one version set. The Database Drivers settings list retained filenames, source, version, and reason. Activation is applied only while Java is stopped; the active set is moved to retained storage before the selected set returns to its original top-level paths. File hashes and containment are validated before activation, and failed moves are rolled back. Disable and activation move plans are persisted before the first rename, allowing startup to finish an operation interrupted by process or machine failure.
 
 SQL Server native authentication is a `versionLockedToDriver` companion. Installing, updating, or removing either artifact operates on the entire SQL Server package. The main process resolves one Maven version, maps a version such as `13.4.0.jre11` to release `13.4.0`, requests the fixed `microsoft/mssql-jdbc` GitHub tag `v13.4.0`, and selects only `mssql-jdbc_auth.zip`. The versions must match exactly: the driver loads the library by a name built from its own version (`13.6.3.jre11` loads `mssql-jdbc_auth-13.6.3.x64`), so a library from another release never loads and Windows authentication fails with "This driver is not configured for integrated authentication". When the newest driver's tag is missing, because a patch reached Maven Central before its GitHub release, the package is the newest driver version whose tag exists; for example, with `13.6.1.jre11` on Maven Central and only `v13.6.0` on GitHub, the package is `13.6.0.jre11` with the `v13.6.0` library, and `13.6.1` becomes the update once its release is published. A package whose library doesn't match its driver, which earlier versions could install, shows as a version mismatch, and its update installs a matching pair. The service requires GitHub's `sha256:` asset digest, verifies the complete archive, extracts only `{arch}/mssql-jdbc_auth-{releaseVersion}.{arch}.dll`, and validates the `MZ` header.
 

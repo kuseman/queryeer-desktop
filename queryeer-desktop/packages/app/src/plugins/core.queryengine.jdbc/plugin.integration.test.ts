@@ -235,7 +235,18 @@ function createContext(): PluginContext {
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },
-    jdbcDrivers: { registerDriver: vi.fn(), listDrivers: vi.fn(() => []), getDriver: vi.fn(), subscribe: vi.fn(() => ({ dispose: vi.fn() })) },
+    jdbcDrivers: {
+      registerDriver: vi.fn(),
+      listDrivers: vi.fn(() => []),
+      getDriver: vi.fn(),
+      subscribe: vi.fn(() => ({ dispose: vi.fn() })),
+      getDriverState: vi.fn(() => "unmanaged" as const),
+      subscribeToDriverStates: vi.fn(() => ({ dispose: vi.fn() })),
+      offerInstall: vi.fn(),
+      installDriver: vi.fn(async () => undefined),
+      restartBackend: vi.fn(async () => undefined),
+      openDriverSettings: vi.fn()
+    },
     jdbcDialects: { registerDialect: vi.fn(() => ({ dispose: vi.fn() })) },
     jdbcTreeActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     symbolActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
@@ -351,7 +362,7 @@ describe("core.queryengine.jdbc plugin integration", () => {
     expect(jdbc.treeActions.registerTemplate).toBeTypeOf("function");
   });
 
-  it("keeps driver management in a dedicated settings section", () => {
+  it("registers its settings, without the driver settings core's core.jdbcdrivers registers", () => {
     const context = createContext();
     coreQueryEngineJdbcPlugin.activate(context);
 
@@ -366,10 +377,7 @@ describe("core.queryengine.jdbc plugin integration", () => {
     const contribution = vi.mocked(context.settings.registerSettings).mock.calls[0][0];
     expect(contribution.settings.find((setting) => setting.title === "Database Connections")?.sectionPath)
       .toEqual(["Query Engine", "SQL Databases"]);
-    expect(contribution.settings.find((setting) => setting.title === "Database Drivers")?.sectionPath)
-      .toEqual(["Query Engine", "SQL Databases", "Drivers"]);
-    expect(contribution.settings.find((setting) => setting.title === "Check for Database Driver Updates")?.sectionPath)
-      .toEqual(["Query Engine", "SQL Databases", "Drivers"]);
+    expect(contribution.settings.some((setting) => setting.sectionPath?.includes("Drivers"))).toBe(false);
   });
 
   it("contributes JDBC flow query node type", () => {

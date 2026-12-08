@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { pathToFileUri } from "@queryeer/api/files/Resolvers";
 import type { JdbcDriverStatus } from "@queryeer/api/queryengine/JdbcDriverExtension";
-import { getJdbcDriverManagementService } from "./jdbc-driver-management-service";
-import "./jdbc-settings.css";
+import { getJdbcDriverManagementService } from "../../renderer/jdbc-drivers/jdbc-driver-management-service";
+import "./jdbc-drivers.css";
 
 type Props = { readonly: boolean };
 
@@ -33,13 +33,13 @@ export function JdbcDriversSettingsEditor({ readonly }: Props): JSX.Element {
   return (
     <div className="jdbc-driver-settings" aria-live="polite">
       <div className="jdbc-driver-toolbar">
-        <button className="jdbc-settings-button" disabled={busy !== null} onClick={() => void run("check", () => service.checkNow(true))}>Check now</button>
-        <button className="jdbc-settings-button" onClick={() => void openDriverFolder()}>Open driver folder</button>
+        <button className="jdbc-drivers-button" disabled={busy !== null} onClick={() => void run("check", () => service.checkNow(true))}>Check now</button>
+        <button className="jdbc-drivers-button" onClick={() => void openDriverFolder()}>Open driver folder</button>
         {restartRequired && (
-          <button className="jdbc-settings-button" disabled={readonly || busy !== null} onClick={() => void run("restart", () => service.restartBackend())}>Restart backend</button>
+          <button className="jdbc-drivers-button" disabled={readonly || busy !== null} onClick={() => void run("restart", () => service.restartBackend())}>Restart backend</button>
         )}
       </div>
-      {statuses.length === 0 && <div className="jdbc-settings-empty">No database drivers are available.</div>}
+      {statuses.length === 0 && <div className="jdbc-drivers-empty">No database drivers are available.</div>}
       <div className="jdbc-driver-list">
         {statuses.map((status) => {
           const id = status.contribution.dialectId;
@@ -82,23 +82,23 @@ export function JdbcDriversSettingsEditor({ readonly }: Props): JSX.Element {
                     <span>Latest: {artifact.latestVersion || "Not checked"}</span>
                   </div>
                   {artifact.managedWithPrimary && artifact.kind === "nativeLibrary" && (
-                    <div className="jdbc-settings-help">Managed with the JDBC JAR as one version-locked package.</div>
+                    <div className="jdbc-drivers-help">Managed with the JDBC JAR as one version-locked package.</div>
                   )}
                   {artifact.versionMismatch && (
-                    <div className="jdbc-settings-error" role="status">The version-locked JDBC package is incomplete or mismatched.</div>
+                    <div className="jdbc-drivers-error" role="status">The version-locked JDBC package is incomplete or mismatched.</div>
                   )}
-                  {artifact.warning && <div className="jdbc-settings-warning" role="status">{artifact.warning}</div>}
-                  {artifact.error && <div className="jdbc-settings-error" role="status">{artifact.error}</div>}
-                  {!artifact.managementAvailable && <div className="jdbc-settings-help">Automatic management is unavailable for this contribution.</div>}
+                  {artifact.warning && <div className="jdbc-drivers-warning" role="status">{artifact.warning}</div>}
+                  {artifact.error && <div className="jdbc-drivers-error" role="status">{artifact.error}</div>}
+                  {!artifact.managementAvailable && <div className="jdbc-drivers-help">Automatic management is unavailable for this contribution.</div>}
                   <div className="jdbc-driver-actions">
                     {artifact.managementAvailable && (!artifact.managedWithPrimary || artifact.kind === "driver") && (artifact.source === "missing" || artifact.source === "manual") && (
-                      <button className="jdbc-settings-button" disabled={readonly || working || artifact.pendingOperation !== undefined} aria-label={`Install ${artifact.managedWithPrimary ? `${status.contribution.displayName} package` : artifact.displayName}`} onClick={() => void run(busyId, () => service.install(id, artifact.id))}>{artifact.managedWithPrimary ? "Install package" : "Install"}</button>
+                      <button className="jdbc-drivers-button" disabled={readonly || working || artifact.pendingOperation !== undefined} aria-label={`Install ${artifact.managedWithPrimary ? `${status.contribution.displayName} package` : artifact.displayName}`} onClick={() => void run(busyId, () => service.install(id, artifact.id))}>{artifact.managedWithPrimary ? "Install package" : "Install"}</button>
                     )}
                     {artifact.managementAvailable && (!artifact.managedWithPrimary || artifact.kind === "driver") && artifact.source === "managed" && artifact.updateAvailable && (
-                      <button className="jdbc-settings-button" disabled={readonly || working || artifact.pendingOperation !== undefined} aria-label={`Update ${artifact.managedWithPrimary ? `${status.contribution.displayName} package` : artifact.displayName}`} onClick={() => void run(busyId, () => service.update(id, artifact.id))}>{artifact.managedWithPrimary ? "Update package" : "Update"}</button>
+                      <button className="jdbc-drivers-button" disabled={readonly || working || artifact.pendingOperation !== undefined} aria-label={`Update ${artifact.managedWithPrimary ? `${status.contribution.displayName} package` : artifact.displayName}`} onClick={() => void run(busyId, () => service.update(id, artifact.id))}>{artifact.managedWithPrimary ? "Update package" : "Update"}</button>
                     )}
                     {artifact.managementAvailable && (!artifact.managedWithPrimary || artifact.kind === "driver") && artifact.source === "managed" && (
-                      <button className="jdbc-settings-button" disabled={readonly || working || artifact.pendingOperation !== undefined} aria-label={`Remove ${artifact.managedWithPrimary ? `${status.contribution.displayName} package` : artifact.displayName}`} onClick={() => void run(busyId, () => service.remove(id, artifact.id))}>{artifact.managedWithPrimary ? "Remove managed package" : "Remove managed"}</button>
+                      <button className="jdbc-drivers-button" disabled={readonly || working || artifact.pendingOperation !== undefined} aria-label={`Remove ${artifact.managedWithPrimary ? `${status.contribution.displayName} package` : artifact.displayName}`} onClick={() => void run(busyId, () => service.remove(id, artifact.id))}>{artifact.managedWithPrimary ? "Remove managed package" : "Remove managed"}</button>
                     )}
                   </div>
                 </div>;
@@ -109,7 +109,7 @@ export function JdbcDriversSettingsEditor({ readonly }: Props): JSX.Element {
                   <strong>Retained versions</strong>{" "}
                   <span>{status.disabledSets?.length}</span>
                 </div>
-                <div className="jdbc-settings-help">Activating a retained version moves the current active version here for rollback. Only one version remains active.</div>
+                <div className="jdbc-drivers-help">Activating a retained version moves the current active version here for rollback. Only one version remains active.</div>
                 {status.disabledSets?.map((disabledSet) => {
                   const busyId = `${id}:restore:${disabledSet.id}`;
                   return <div className="jdbc-driver-artifact" key={disabledSet.id}>
@@ -123,29 +123,29 @@ export function JdbcDriversSettingsEditor({ readonly }: Props): JSX.Element {
                         {artifact.fileName} ({artifact.source})
                       </span>)}
                     </div>
-                    <div className="jdbc-settings-help">Retained {new Date(disabledSet.disabledAt).toLocaleString()}</div>
-                    <div className="jdbc-settings-help">{disabledSet.reason}</div>
+                    <div className="jdbc-drivers-help">Retained {new Date(disabledSet.disabledAt).toLocaleString()}</div>
+                    <div className="jdbc-drivers-help">{disabledSet.reason}</div>
                     <div className="jdbc-driver-actions">
                       <button
-                        className="jdbc-settings-button"
+                        className="jdbc-drivers-button"
                         disabled={readonly || busy !== null || disabledSet.pendingRestore || !disabledSet.restorable}
                         aria-label={`Activate ${status.contribution.displayName} ${disabledSet.version ?? "retained artifacts"}`}
                         onClick={() => void run(busyId, () => service.restore(id, disabledSet.id))}
                       >Activate</button>
                       <button
-                        className="jdbc-settings-button"
+                        className="jdbc-drivers-button"
                         disabled={readonly || busy !== null || disabledSet.pendingRestore}
                         aria-label={`Move ${status.contribution.displayName} ${disabledSet.version ?? "retained artifacts"} to Recycle Bin`}
                         onClick={() => void run(`${busyId}:discard`, () => service.discardRetainedSet(id, disabledSet.id))}
                       >Move to Recycle Bin</button>
-                      {!disabledSet.restorable && <span className="jdbc-settings-help">A matching JDBC JAR is required for safe activation.</span>}
+                      {!disabledSet.restorable && <span className="jdbc-drivers-help">A matching JDBC JAR is required for safe activation.</span>}
                     </div>
                   </div>;
                 })}
               </div>}
               <div className="jdbc-driver-actions">
                 {status.contribution.downloadPageUrl && (
-                  <button className="jdbc-settings-button" onClick={() => void window.appShell.openExternal(status.contribution.downloadPageUrl!)}>Open download page</button>
+                  <button className="jdbc-drivers-button" onClick={() => void window.appShell.openExternal(status.contribution.downloadPageUrl!)}>Open download page</button>
                 )}
               </div>
             </section>

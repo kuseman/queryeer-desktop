@@ -15,7 +15,9 @@ vi.mock("./jdbc-context", async () => {
   const context = {
     queryEngines: { invoke },
     components: { CollectionSettingsListEditor, useCollectionSettingsPersistence, PasswordFieldInput },
-    settings: { copySecrets: copySettingSecrets }
+    settings: { copySecrets: copySettingSecrets },
+    // Drivers are installed, so no driver notice shows
+    jdbcDrivers: { getDriverState: () => "installed", subscribeToDriverStates: () => ({ dispose: () => undefined }), getDriver: () => undefined }
   };
   return { getJdbcPluginContext: () => context, findJdbcPluginContext: () => context };
 });

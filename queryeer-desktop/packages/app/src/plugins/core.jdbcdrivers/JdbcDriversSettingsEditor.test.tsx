@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationService } from "@queryeer/api/extensions/NotificationExtension";
 import type { JdbcDriverStatus, RegisteredJdbcManagedDriverContribution } from "@queryeer/api/queryengine/JdbcDriverExtension";
 import { JdbcDriversSettingsEditor } from "./JdbcDriversSettingsEditor";
-import { getJdbcDriverManagementService } from "./jdbc-driver-management-service";
+import { getJdbcDriverManagementService } from "../../renderer/jdbc-drivers/jdbc-driver-management-service";
 
 void React;
 

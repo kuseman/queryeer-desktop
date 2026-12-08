@@ -50,12 +50,6 @@ import {
 import { JdbcConnectionStatus } from "./JdbcConnectionStatus";
 import { getCommandContext } from "../core.commands/command-context-accessor";
 import { toQueryOutputSessionId } from "../core.queryengine/query-session";
-import { JdbcDriversSettingsEditor } from "./JdbcDriversSettingsEditor";
-import {
-  JDBC_DRIVERS_SETTING_ID,
-  JDBC_DRIVER_UPDATE_CHECK_SETTING_ID,
-  getJdbcDriverManagementService
-} from "./jdbc-driver-management-service";
 
 const JDBC_SESSION_ID_METADATA_KEY = "core.queryengine.jdbc.sessionId";
 const JDBC_SESSION_CONNECTION_TITLE_KEY = "core.queryengine.jdbc.sessionConnection";
@@ -211,11 +205,6 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       )
     });
 
-    context.settings.registerAdvancedRenderer({
-      id: "core.queryengine.jdbc.drivers.renderer",
-      render: ({ readonly }) => <JdbcDriversSettingsEditor readonly={readonly} />
-    });
-
     context.layout.registerWelcome({
       id: "core.queryengine.jdbc.welcome.connect",
       section: "connect",
@@ -242,27 +231,6 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
             rendererId: "core.queryengine.jdbc.connections.renderer",
             validatorId: "core.queryengine.jdbc.connections.validator"
           }
-        },
-        {
-          id: JDBC_DRIVERS_SETTING_ID,
-          moduleId: "core.queryengine.jdbc",
-          title: "Database Drivers",
-          description: "Inspect, install, update, and remove database driver files.",
-          sectionPath: ["Query Engine", "SQL Databases", "Drivers"],
-          tags: ["jdbc", "driver", "update", "install"],
-          type: "json",
-          defaultValue: [],
-          advanced: { rendererId: "core.queryengine.jdbc.drivers.renderer" }
-        },
-        {
-          id: JDBC_DRIVER_UPDATE_CHECK_SETTING_ID,
-          moduleId: "core.queryengine.jdbc",
-          title: "Check for Database Driver Updates",
-          description: "Check for database driver updates at startup and every 24 hours.",
-          sectionPath: ["Query Engine", "SQL Databases", "Drivers"],
-          tags: ["jdbc", "driver", "updates"],
-          type: "boolean",
-          defaultValue: true
         },
       ]
     });
@@ -546,7 +514,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
         // A query on a connection whose driver isn't installed: offer to install it
         const connection = findEnabledJdbcConnection(context.files.getFile(executeContext.fileId)?.engineBinding?.connectionId);
         if (connection) {
-          getJdbcDriverManagementService().offerInstall(connection.dialectId);
+          context.jdbcDrivers.offerInstall(connection.dialectId);
         }
         return;
       }

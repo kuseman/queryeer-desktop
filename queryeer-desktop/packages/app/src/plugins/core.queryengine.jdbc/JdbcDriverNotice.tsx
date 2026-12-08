@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getJdbcDriverManagementService } from "./jdbc-driver-management-service";
+import { getJdbcPluginContext } from "./jdbc-context";
 
 type Props = {
   dialectId: string;
@@ -13,14 +13,15 @@ type Props = {
  * install, or (for a driver core doesn't manage) place the JAR by hand. Nothing when the driver is there.
  */
 export function JdbcDriverNotice({ dialectId, readonly, manualHint }: Props): JSX.Element | null {
-  const service = getJdbcDriverManagementService();
-  const [state, setState] = useState(() => service.driverStateFor(dialectId));
+  const drivers = getJdbcPluginContext().jdbcDrivers;
+  const [state, setState] = useState(() => drivers.getDriverState(dialectId));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setState(service.driverStateFor(dialectId));
-    return service.subscribe(() => setState(service.driverStateFor(dialectId)));
-  }, [service, dialectId]);
+    setState(drivers.getDriverState(dialectId));
+    const subscription = drivers.subscribeToDriverStates(() => setState(drivers.getDriverState(dialectId)));
+    return () => subscription.dispose();
+  }, [drivers, dialectId]);
 
   const run = async (action: () => Promise<unknown>): Promise<void> => {
     setBusy(true);
@@ -37,7 +38,7 @@ export function JdbcDriverNotice({ dialectId, readonly, manualHint }: Props): JS
   if (state === "unmanaged") {
     return <div className="jdbc-settings-cell">{manualHint}</div>;
   }
-  const name = service.getStatuses().find((status) => status.contribution.dialectId === dialectId)?.contribution.displayName ?? "The driver";
+  const name = drivers.getDriver(dialectId)?.displayName ?? "The driver";
   return (
     <div className="jdbc-settings-cell jdbc-driver-notice" role="status">
       {state === "missing" ? (
@@ -47,7 +48,7 @@ export function JdbcDriverNotice({ dialectId, readonly, manualHint }: Props): JS
             type="button"
             className="jdbc-settings-button"
             disabled={readonly || busy}
-            onClick={() => void run(() => service.installWithFeedback(dialectId))}
+            onClick={() => void run(() => drivers.installDriver(dialectId))}
           >
             {busy ? "Installing..." : "Install driver"}
           </button>
@@ -55,7 +56,7 @@ export function JdbcDriverNotice({ dialectId, readonly, manualHint }: Props): JS
       ) : state === "incomplete" ? (
         <>
           <span>{name}&apos;s files don&apos;t match, so it may not load. Updating it repairs it.</span>
-          <button type="button" className="jdbc-settings-button" onClick={() => void service.openSettings()}>
+          <button type="button" className="jdbc-settings-button" onClick={() => drivers.openDriverSettings()}>
             Open driver settings
           </button>
         </>
@@ -66,7 +67,7 @@ export function JdbcDriverNotice({ dialectId, readonly, manualHint }: Props): JS
             type="button"
             className="jdbc-settings-button"
             disabled={readonly || busy}
-            onClick={() => void run(() => service.restartBackend())}
+            onClick={() => void run(() => drivers.restartBackend())}
           >
             {busy ? "Restarting..." : "Restart backend"}
           </button>
