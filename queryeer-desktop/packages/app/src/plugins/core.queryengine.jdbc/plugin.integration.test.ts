@@ -14,8 +14,6 @@ import {
   JDBC_SCHEMA_GRAPH_EXTENSION,
   JDBC_SCHEMA_GRAPH_MIME_TYPE
 } from "./jdbc-schema-graph-constants";
-import { createContextChain } from "../core.commands/context-chain";
-import { setCommandContextChain } from "../core.commands/command-context-accessor";
 
 const mocks = vi.hoisted(() => ({
   registerExecutionContextProviderMock: vi.fn(),
@@ -91,7 +89,10 @@ function createContext(): PluginContext {
     commands: {
       registerCommand: vi.fn(),
       executeCommand: vi.fn(async () => ({ commandId: "noop", executed: true })),
-      canExecuteCommand: vi.fn(() => true)
+      canExecuteCommand: vi.fn(() => true),
+      getContext: vi.fn(() => ({})),
+      onContextChanged: vi.fn(() => ({ dispose: vi.fn() })),
+      createContextScope: vi.fn(() => ({ update: vi.fn(), activate: vi.fn(), dispose: vi.fn() }))
     },
     filesystems: { registerFileSystem: vi.fn() },
     files: {
@@ -227,7 +228,7 @@ function createContext(): PluginContext {
       registerTemplates: vi.fn(() => ({ dispose: vi.fn() })),
       registerVariables: vi.fn(() => ({ dispose: vi.fn() }))
     },
-    expressions: { registerNamespace: vi.fn(() => ({ dispose: vi.fn() })) },
+    expressions: { registerNamespace: vi.fn(() => ({ dispose: vi.fn() })), evaluateWhen: vi.fn(() => true), renderTemplate: vi.fn(async (template: string) => template) },
     graphNodeTypes: { registerNodeType: vi.fn(), unregisterNodeType: vi.fn(), getComponent: vi.fn(), getAll: vi.fn(() => new Map()) },
     outline: {
       registerOutlineProvider: vi.fn(),
@@ -311,7 +312,6 @@ describe("core.queryengine.jdbc plugin integration", () => {
     mocks.getCoreSettingsServiceMock.mockReturnValue(null);
     mocks.onSettingsInitializedMock.mockReturnValue(() => {});
     mocks.executeQueryForFlowMock.mockResolvedValue({ rowsAffected: 1, rows: [{ ok: true }], preview: "select 1" });
-    setCommandContextChain(createContextChain());
     clearFlowNodeTypeContributionsForTests();
     resetJdbcTreeContextMenuRegistry();
     getGraphDocumentRepository().clearForTests();

@@ -6,7 +6,7 @@ import type { JdbcTreeNode } from "./jdbc-navigation-types";
 import { getJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
 import { ContextMenuSurface } from "../../renderer/components/ContextMenuSurface";
 import type { ContextMenuSurfaceItem } from "../../renderer/components/ContextMenuSurface";
-import { activateTreeNode } from "./jdbc-tree-context-chain";
+import { activateTreeNode } from "./jdbc-tree-node-context";
 
 type Props = {
   store: JdbcNavigationStore;

@@ -39,7 +39,6 @@ import {
   JDBC_SCHEMA_GRAPH_MIME_TYPE
 } from "./jdbc-schema-graph-constants";
 import { JdbcConnectionStatus } from "./JdbcConnectionStatus";
-import { getCommandContext } from "../core.commands/command-context-accessor";
 
 const JDBC_SESSION_ID_METADATA_KEY = "core.queryengine.jdbc.sessionId";
 const JDBC_SESSION_CONNECTION_TITLE_KEY = "core.queryengine.jdbc.sessionConnection";
@@ -222,7 +221,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     };
 
     const getCommandActiveFileId = (): string | null => {
-      const commandContext = getCommandContext();
+      const commandContext = context.commands.getContext();
       return typeof commandContext.activeFileId === "string" && commandContext.activeFileId.length > 0
         ? commandContext.activeFileId
         : context.fileMediator.getActiveFileId();
@@ -479,6 +478,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     createTreeActionProvider({
       treeContextMenu: getJdbcTreeContextMenuRegistry(),
       queryEngines: context.queryEngines,
+      expressions: context.expressions,
       createUntitledFile: (options) => context.fileMediator.createUntitledFile(options),
       applyRecoveredContent: (fileId, content) => {
         getEditorRegistryHost().applyRecoveredContent(fileId, content);

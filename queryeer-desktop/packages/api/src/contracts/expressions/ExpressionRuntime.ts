@@ -82,4 +82,16 @@ export type ExpressionFunctionRegistry = {
     functions: Record<string, ExpressionFunction>,
     metadata?: Record<string, ExpressionFunctionMeta>
   ) => Disposable;
+  /**
+   * Evaluates a when-expression against the command context (`commands.getContext()`), with `values` added over it,
+   * e.g. to decide whether a context menu item applies. Synchronous, for menus that decide at once; it blocks briefly,
+   * so don't call it in a loop over many items. True for a blank expression, as for an item without `when`; false when
+   * it fails or times out, and the failure is logged. Since 0.27.
+   */
+  evaluateWhen: (expression: string, values?: Record<string, unknown>) => boolean;
+  /**
+   * Renders a template, e.g. `select * from ${node.name}`, against the command context with `values` added over it.
+   * Rejects with an `Error` whose message says why when it fails. Since 0.27.
+   */
+  renderTemplate: (template: string, values?: Record<string, unknown>) => Promise<string>;
 };

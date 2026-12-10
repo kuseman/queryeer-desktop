@@ -93,7 +93,10 @@ function createHarness(): Harness {
     commands: {
       registerCommand: vi.fn(),
       executeCommand: vi.fn(async () => ({ commandId: "noop", executed: true })),
-      canExecuteCommand: vi.fn(() => true)
+      canExecuteCommand: vi.fn(() => true),
+      getContext: vi.fn(() => ({})),
+      onContextChanged: vi.fn(() => ({ dispose: vi.fn() })),
+      createContextScope: vi.fn(() => ({ update: vi.fn(), activate: vi.fn(), dispose: vi.fn() }))
     },
     filesystems: { registerFileSystem: vi.fn() },
     graphNodeTypes: { registerNodeType: vi.fn(), unregisterNodeType: vi.fn(), getComponent: vi.fn(), getAll: vi.fn(() => new Map()) },

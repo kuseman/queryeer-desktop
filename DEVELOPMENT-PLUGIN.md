@@ -1103,6 +1103,9 @@ const registration = context.editorLanguages.registerDiagnosticsProvider("mongod
 |--------|------|-------------|
 | `commands.registerCommand(cmd)` | `CommandHandler` | Register a command |
 | `commands.executeCommand(id)` | `Promise<CommandExecutionResult>` | Execute a command |
+| `commands.getContext()` | `Readonly<Record<string, unknown>>` | The command context: what when-expressions and enablement see now, e.g. `activeFileId`, `editorFocus`, or `node` while a tree node is selected. Since 0.27 |
+| `commands.onContextChanged(listener)` | `Disposable` | Called when the command context changes. Since 0.27 |
+| `commands.createContextScope(id)` | `CommandContextScope` | Values the plugin adds to the command context for a selection in its view. Since 0.27, see below |
 | `keybindings.registerKeybinding(kb)` | `KeybindingContribution` | Register a keybinding |
 | `whenExpressions.registerVariables(vars)` | `Disposable` | Context variables offered by when-expression autocompletion in settings, typically your `activeFile.metadata.<plugin id>.*` keys (`CtxVar`: `name`, `type`, `description`). Listed once per name, with the first registration's description |
 | `whenExpressions.registerTemplates(templates)` | `Disposable` | Ready-made expressions offered in the when-expression editor (`WhenExpressionTemplate`: `name`, `when`, `description?`). Listed once per name and expression |
@@ -1121,6 +1124,27 @@ context.expressions.registerNamespace("example", {
 });
 // In a template's query: select * from ${fn.example.quote(node.name)}
 ```
+
+**A view's selection in the command context** (since 0.27). A plugin with a tree or list makes its selection visible to when-expressions with a context scope, and evaluates its own when-expressions and templates against the command context with `expressions.evaluateWhen` and `expressions.renderTemplate`:
+
+```ts
+const selection = context.commands.createContextScope("com.example.tree.selection");
+disposables.push(selection);
+
+function onSelect(item: Collection) {
+  selection.update({ node: { kind: "collection", name: item.name, connectionId: item.connectionId } });
+  selection.activate();
+}
+
+// A menu that shows the user's actions whose `when` matches the selected node
+const items = actions.filter((action) => context.expressions.evaluateWhen(action.when ?? ""));
+const query = await context.expressions.renderTemplate("db.${node.name}.find({})");
+```
+
+- A scope adds keys to the context. A key Queryeer sets itself, such as `activeFileId`, `editorFocus` or `hasActiveFile`, keeps Queryeer's value, so use keys of your own (`node`, or one prefixed with your plugin id).
+- The scopes of all plugins share one level: of several, the last activated one counts; a lone scope counts once it has values, without being activated. `update` replaces the values and doesn't activate; `dispose` removes them. The id must be unique; prefix it with your plugin id. `createContextScope` throws for an id in use.
+- `evaluateWhen(expression, values?)` and `renderTemplate(template, values?)` use the command context with `values` added over it, and can call `fn.*` functions. `evaluateWhen` is synchronous, for menus that decide at once: it blocks briefly, so don't call it in a loop over many items. It is true for a blank expression and false when the expression fails, which is logged once per expression. `renderTemplate` rejects with the reason.
+- `commands.getContext().activeFileId` is the focused editor's file. In a command handler, prefer it over `fileMediator.getActiveFileId()`, which can lag while focus moves between editor groups.
 
 ### 7.5 Context Menus
 
@@ -1650,7 +1674,11 @@ import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 
 function createMockContext(): PluginContext {
   return {
-    commands: { registerCommand: vi.fn(), executeCommand: vi.fn(), canExecuteCommand: vi.fn() },
+    commands: {
+      registerCommand: vi.fn(), executeCommand: vi.fn(), canExecuteCommand: vi.fn(),
+      getContext: vi.fn(() => ({})), onContextChanged: vi.fn(() => ({ dispose: vi.fn() })),
+      createContextScope: vi.fn(() => ({ update: vi.fn(), activate: vi.fn(), dispose: vi.fn() }))
+    },
     layout: {
       registerView: vi.fn(),
       registerEditor: vi.fn(),
@@ -2065,8 +2093,9 @@ Frontend:
 
   `context.jdbcDrivers` stays, and gains the driver-state members `getDriverState`, `subscribeToDriverStates`, `offerInstall`, `installDriver`, `restartBackend` and `openDriverSettings` (§7.12). A plugin that uses `context.services` or these members needs Queryeer 0.27: declare `>=0.27.0 <1.0.0` as its `frontend.apiVersion`.
 - **Query plans for any engine** (§7.8): `context.queryEngines.registerQueryPlanSupport(engineId, { supportsQueryPlan, subscribe? })`. Estimated Plan and Actual Plan are core's now, for every engine that registers it; JDBC dialects still turn them on with `supportsQueryPlan`. Their command ids changed from `core.queryengine.jdbc.showEstimatedPlan` and `core.queryengine.jdbc.toggleActualPlan` to `core.queryengine.showEstimatedPlan` and `core.queryengine.toggleActualPlan`.
+- **The command context** (§7.4): `context.commands.getContext()`, `onContextChanged(listener)` and `createContextScope(id)`, so a plugin's view can put its selection in the context, and `context.expressions.evaluateWhen(expression, values?)` and `renderTemplate(template, values?)` to evaluate against it.
 - **Smaller additions:** `context.backend.getState()` and `onStateChanged(listener)` (§5.5.1), `context.quickcommand.open(query?, { when? })` (§7.9), `outputId` and `format` on `queryEngines.execute`, and `queryEngines.executeAndCollect` (§7.8).
-- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport` and `executeAndCollect`, a fake `backend` needs `getState` and `onStateChanged`, and a fake `quickcommand` needs `open`.
+- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport` and `executeAndCollect`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
 - **Settings:** the Database Drivers settings moved from the JDBC plugin's settings module to core's `core.jdbcdrivers`. The update check is now `core.jdbcdrivers.updateCheck.enabled`; a saved value is moved once at startup.
 
 ## Reference: Example Plugins

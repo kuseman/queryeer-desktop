@@ -1,7 +1,7 @@
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
 import { JDBC_NAV_DB_KEY, type JdbcSelectedDatabase } from "./jdbc-navigation-types";
-import { getFilesRegistry } from "../core.commands/files-registry-accessor";
+import { findJdbcPluginContext } from "./jdbc-context";
 
 type Props = {
   file: FileEntity | undefined;
@@ -22,7 +22,7 @@ export function JdbcConnectionStatus({ file }: Props): JSX.Element | null {
     return null;
   }
 
-  const filesRegistry = getFilesRegistry();
+  const filesRegistry = findJdbcPluginContext()?.files;
   const raw = filesRegistry?.getEditorState(file.fileId, JDBC_NAV_DB_KEY);
   const selectedDatabase: JdbcSelectedDatabase | undefined =
     raw !== null &&

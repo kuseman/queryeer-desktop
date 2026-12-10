@@ -1,4 +1,6 @@
 export const ContextPriority = {
+  /** Plugins' scopes (`commands.createContextScope`): below every core scope, so a key core sets always wins. */
+  PLUGIN: -10,
   WORKBENCH: 10,
   ACTIVE_FILE: 15,
   ZONE: 20,

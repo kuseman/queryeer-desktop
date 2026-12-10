@@ -63,6 +63,7 @@ import type {
 import type { ContextValues } from "../../plugins/core.commands/context-values";
 import { getExpressionRuntime } from "../../plugins/core.expressions/runtime";
 import { getQuickCommandService } from "../../plugins/core.quickcommand/service";
+import { createCommandContextScope, getCommandContext, subscribeCommandContext } from "../../plugins/core.commands/command-context-accessor";
 import { CommandBus } from "./CommandBus";
 import { FileRegistry } from "./FileRegistry";
 import { pushDisposable, setDisposable, toDisposable } from "./disposables";
@@ -352,7 +353,10 @@ export class ExtensionRegistry {
       },
       canExecuteCommand: (commandId) => {
         return this.commandBus.canExecute(commandId);
-      }
+      },
+      getContext: () => getCommandContext(),
+      onContextChanged: (listener) => toDisposable(subscribeCommandContext(listener)),
+      createContextScope: (id) => createCommandContextScope(id)
     };
   }
 

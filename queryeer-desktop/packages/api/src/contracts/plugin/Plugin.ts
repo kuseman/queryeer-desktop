@@ -149,6 +149,32 @@ export type CommandRegistry = {
   }) => Disposable;
   executeCommand: (commandId: string) => Promise<CommandExecutionResult>;
   canExecuteCommand: (commandId: string) => boolean;
+  /**
+   * The command context: the values when-expressions and command enablement see now, e.g. `activeFileId` (the
+   * focused editor's file, which can be ahead of `fileMediator.getActiveFileId()` while focus moves between editor
+   * groups), `editorFocus`, or `node` while a tree node is selected. Since 0.27.
+   */
+  getContext: () => Readonly<Record<string, unknown>>;
+  /** Called when the command context changes. Since 0.27. */
+  onContextChanged: (listener: () => void) => Disposable;
+  /**
+   * A scope of values this plugin adds to the command context, for a selection in one of its views, e.g. the
+   * selected node of a tree: `scope.update({ node: { kind, name } })`, then `scope.activate()` when it's selected.
+   * It adds keys: one Queryeer sets (`activeFileId`, `editorFocus`, …) keeps Queryeer's value. Scopes of all plugins
+   * share one level, where the last activated one counts (a lone scope counts without being activated); disposing
+   * removes its values. `id` must be unique; prefix it with the plugin id. Since 0.27.
+   */
+  createContextScope: (id: string) => CommandContextScope;
+};
+
+/** See {@link CommandRegistry.createContextScope}. Since 0.27. */
+export type CommandContextScope = {
+  /** Replaces the scope's values; it doesn't activate the scope. */
+  update: (values: Record<string, unknown>) => void;
+  /** Makes this the scope that counts at its level, e.g. when its view's selection changes. */
+  activate: () => void;
+  /** Removes the scope and its values. */
+  dispose: () => void;
 };
 
 export type FileSystemRegistry = {

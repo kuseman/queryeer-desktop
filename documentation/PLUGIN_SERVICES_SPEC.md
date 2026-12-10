@@ -139,7 +139,7 @@ This replaces `isDependencyActive(PAYLOADBUILDER_PLUGIN_ID)` followed by `contex
    - When the JDBC plugin moves, its frontend could keep `core.queryengine.jdbc`. That's the least churn, but the name is wrong once it's no longer core.
    - Or core resolves the old ids as aliases of the moved plugin for one release.
    - Not needed for 0.27: services are found by key, not by plugin id. Only the dependency check needs to resolve the provider.
-3. **Core's own consumers.** Several core files reach into JDBC directly: `ExplorerView`, `query-plan/supported-dialects` (done: `queryEngines.registerQueryPlanSupport`), `sql-completion-language`, `sql-hover-language`, `symbol-action-invoke`, `PluginHost` and `bootstrap`. They aren't plugins with a context, so they don't use services. Step 2 turns each around into a core extension point that the JDBC plugin registers with (for example query plan support per engine instead of per JDBC dialect). Each one is recorded in `API-GAPS.md`.
+3. **Core's own consumers.** Several core files reach into JDBC directly: `ExplorerView`, `query-plan/supported-dialects` (done: `queryEngines.registerQueryPlanSupport`), `sql-completion-language`, `sql-hover-language`, `symbol-action-invoke`, `PluginHost` and `bootstrap` (done: `commands.createContextScope`). They aren't plugins with a context, so they don't use services. Step 2 turns each around into a core extension point that the JDBC plugin registers with (for example query plan support per engine instead of per JDBC dialect). Each one is recorded in `API-GAPS.md`.
 
 ## Steps after this
 
