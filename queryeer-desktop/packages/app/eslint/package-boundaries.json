@@ -3,12 +3,6 @@
     "allowed": [
       "core/plugin-runtime/ExtensionRegistry",
       "plugins/core.commands/WhenExpressionEditor",
-      "plugins/core.commands/command-context-accessor",
-      "plugins/core.commands/context-chain",
-      "plugins/core.commands/context-priority",
-      "plugins/core.commands/context-values",
-      "plugins/core.commands/files-registry-accessor",
-      "plugins/core.expressions/runtime",
       "plugins/core.flow/flow-environment",
       "plugins/core.flow/flow-node-type-contributions",
       "plugins/core.flow/qflow-codelens",

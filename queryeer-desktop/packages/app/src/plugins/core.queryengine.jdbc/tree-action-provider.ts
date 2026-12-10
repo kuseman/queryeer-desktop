@@ -3,13 +3,14 @@ import type { JdbcTreeContextMenuContribution, JdbcTreeContextMenuRegistry } fro
 import type { TreeAction } from "./tree-action-types";
 import type { NativeQueryEngineRegistry } from "@queryeer/api/queryengine/NativeQueryEngineExtension";
 import { getTreeActionRegistry } from "./tree-action-registry";
-import { getCommandContext } from "../core.commands/command-context-accessor";
-import { getExpressionRuntime } from "../core.expressions/runtime";
+import type { ExpressionFunctionRegistry } from "@queryeer/api/expressions/ExpressionRuntime";
 import { addFrontendLogEntry } from "../core.panel.console/console-state";
 
 type TreeActionProviderDeps = {
   treeContextMenu: JdbcTreeContextMenuRegistry;
   queryEngines: Pick<NativeQueryEngineRegistry, "execute" | "executeAndCollect">;
+  /** Renders queries and evaluates `when` against the command context, which has the selected node. */
+  expressions: Pick<ExpressionFunctionRegistry, "evaluateWhen" | "renderTemplate">;
   createUntitledFile: (options: { mimeType: string; extension: string; title?: string }) => Promise<{ fileId: string }>;
   applyRecoveredContent: (fileId: string, content: string) => void;
   setFileEngineBinding: (fileId: string, connectionId: string, database: string | undefined) => void;
@@ -59,14 +60,8 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
   }
 
   async function executeAction(action: TreeAction, node: JdbcTreeNode): Promise<void> {
-    const runtime = getExpressionRuntime();
-    const mergedContext = getCommandContext();
-
     try {
-      const rendered = await runtime.renderTemplate(action.query, mergedContext, {
-        mode: "template",
-        source: `tree-action:${action.id}:query`,
-      });
+      const rendered = await deps.expressions.renderTemplate(action.query);
 
       if (action.mode === "render") {
         if (action.outputTarget === "clipboard") {
@@ -153,19 +148,7 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
         label: action.label,
         order: action.order ?? 100,
         section: "tree-actions",
-        matches: (_node: JdbcTreeNode) => {
-          const expr = action.when?.trim();
-          if (!expr) return true;
-          try {
-            const runtime = getExpressionRuntime();
-            return runtime.evaluateBooleanSync(expr, getCommandContext(), {
-              mode: "when",
-              source: `tree-action:${action.id}:when`,
-            });
-          } catch {
-            return false;
-          }
-        },
+        matches: (_node: JdbcTreeNode) => deps.expressions.evaluateWhen(action.when ?? ""),
         run: async (node: JdbcTreeNode) => {
           await executeAction(action, node);
         }

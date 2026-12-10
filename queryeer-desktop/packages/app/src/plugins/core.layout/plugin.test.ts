@@ -41,7 +41,10 @@ function createContext(file?: FileEntity) {
         return { dispose: vi.fn() };
       },
       executeCommand: vi.fn(async () => ({ commandId: "x", executed: true })),
-      canExecuteCommand: vi.fn(() => true)
+      canExecuteCommand: vi.fn(() => true),
+      getContext: vi.fn(() => ({})),
+      onContextChanged: vi.fn(() => ({ dispose: vi.fn() })),
+      createContextScope: vi.fn(() => ({ update: vi.fn(), activate: vi.fn(), dispose: vi.fn() }))
     },
     filesystems: { registerFileSystem: vi.fn() },
     graphNodeTypes: { registerNodeType: vi.fn(), unregisterNodeType: vi.fn(), getComponent: vi.fn(), getAll: vi.fn(() => new Map()) },
@@ -162,7 +165,7 @@ function createContext(file?: FileEntity) {
       registerTemplates: vi.fn(() => ({ dispose: vi.fn() })),
       registerVariables: vi.fn(() => ({ dispose: vi.fn() }))
     },
-    expressions: { registerNamespace: vi.fn(() => ({ dispose: vi.fn() })) },
+    expressions: { registerNamespace: vi.fn(() => ({ dispose: vi.fn() })), evaluateWhen: vi.fn(() => true), renderTemplate: vi.fn(async (template: string) => template) },
     outline: {
       registerOutlineProvider: vi.fn(),
       registerSupplementaryOutlineProvider: vi.fn(),

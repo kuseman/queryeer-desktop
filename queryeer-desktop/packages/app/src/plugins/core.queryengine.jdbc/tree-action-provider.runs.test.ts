@@ -5,17 +5,6 @@ import type { TreeAction } from "./tree-action-types";
 import { createTreeActionProvider } from "./tree-action-provider";
 import { getTreeActionRegistry } from "./tree-action-registry";
 
-vi.mock("../core.expressions/runtime", () => ({
-  getExpressionRuntime: () => ({
-    renderTemplate: async (template: string) => template,
-    evaluateBooleanSync: () => true
-  })
-}));
-
-vi.mock("../core.commands/command-context-accessor", () => ({
-  getCommandContext: () => ({})
-}));
-
 vi.mock("../core.panel.console/console-state", () => ({
   addFrontendLogEntry: vi.fn()
 }));
@@ -47,6 +36,10 @@ function setup(action: Omit<TreeAction, "id" | "label" | "when">) {
     queryEngines: {
       execute: vi.fn(),
       executeAndCollect: vi.fn(async () => ({ resultSets: [{ schema: { columns: [{ name: "n" }] }, rows: [[1]] }] }))
+    },
+    expressions: {
+      renderTemplate: vi.fn(async (template: string) => template),
+      evaluateWhen: vi.fn(() => true)
     },
     createUntitledFile: vi.fn(async () => ({ fileId: "new-file" })),
     applyRecoveredContent: vi.fn(),
