@@ -13,7 +13,6 @@ import { getJdbcNavigationStore } from "./jdbc-navigation-store";
 import { JdbcNavigationView } from "./JdbcNavigationView";
 import { JDBC_NAV_DB_KEY, type JdbcSelectedDatabase, type JdbcTreeNode } from "./jdbc-navigation-types";
 import { writeJdbcContextMetadata, initJdbcFileBinding } from "./jdbc-metadata";
-import { getQuickCommandService } from "../core.quickcommand/service";
 import { createJdbcDatabaseQuickCommandProvider } from "./jdbc-database-quick-command";
 import { JdbcPanel } from "./JdbcPanel";
 import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
@@ -243,7 +242,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       title: "Select Database",
       category: "Quick Command",
       handler: () => {
-        getQuickCommandService()?.open("$", { when: "activeFile.mimeType == 'application/sql'" });
+        context.quickcommand.open("$", { when: "activeFile.mimeType == 'application/sql'" });
       }
     });
 
@@ -479,6 +478,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     // Tree Actions: register context menu provider
     createTreeActionProvider({
       treeContextMenu: getJdbcTreeContextMenuRegistry(),
+      queryEngines: context.queryEngines,
       createUntitledFile: (options) => context.fileMediator.createUntitledFile(options),
       applyRecoveredContent: (fileId, content) => {
         getEditorRegistryHost().applyRecoveredContent(fileId, content);

@@ -1,6 +1,6 @@
+import { getJdbcPluginContext } from "./jdbc-context";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JdbcNavigationStore } from "./jdbc-navigation-store";
-import { getBackendStatusService } from "../../renderer/shell/backend-status-service";
 import { getNodeIcon } from "./jdbc-tree-contribution";
 import type { JdbcTreeNode } from "./jdbc-navigation-types";
 import { getJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
@@ -99,10 +99,9 @@ export function JdbcNavigationTree({ store, activeFileConnectionId, activeFileDa
 
   // Auto-recover: re-expand active connection/database when backend becomes healthy
   useEffect(() => {
-    const service = getBackendStatusService();
-    return service.subscribe((status) => {
+    const subscription = getJdbcPluginContext().backend.onStateChanged((state) => {
       if (
-        status.state === "healthy"
+        state === "healthy"
         && prevBackendStateRef.current !== "healthy"
         && store.getState().linkToActiveFile
         && activeFileConnectionId
@@ -112,8 +111,9 @@ export function JdbcNavigationTree({ store, activeFileConnectionId, activeFileDa
           requestAnimationFrame(() => scrollToActiveNode());
         });
       }
-      prevBackendStateRef.current = status.state;
+      prevBackendStateRef.current = state;
     });
+    return () => subscription.dispose();
   }, [store, activeFileConnectionId, activeFileDatabase, scrollToActiveNode]);
 
   const state = store.getState();

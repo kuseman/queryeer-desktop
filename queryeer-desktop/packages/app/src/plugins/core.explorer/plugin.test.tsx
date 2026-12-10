@@ -118,7 +118,7 @@ function createContext(args: {
     plugin: { id: "test.plugin", name: "Test plugin", version: "0.0.0" },
     isDependencyActive: () => false,
     services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services in this test"); } },
-    backend: { invoke: async () => undefined as never },
+    backend: { invoke: async () => undefined as never, getState: async () => "healthy", onStateChanged: () => ({ dispose: () => undefined }) },
     metadataCache: { onChanged: () => ({ dispose: () => undefined }) },
     timeseries: { registerDashboard: () => ({ dispose: () => undefined }), openDashboard: async () => undefined },
     commands: {
@@ -229,7 +229,8 @@ function createContext(args: {
       registerProvider: vi.fn((provider) => {
         providers.push(provider);
         return { dispose: vi.fn() };
-      })
+      }),
+      open: vi.fn()
     },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
@@ -271,7 +272,7 @@ function createContext(args: {
     about: { registerChangelog: vi.fn() },
     notifications: createNotificationMock(),
     assistant: createAssistantRegistryMock(),
-    queryEngines: { registerEngine: vi.fn(), invoke: vi.fn(), registerExecutionContextProvider: vi.fn(), onQueryEvent: vi.fn(), registerQueryPlanSupport: vi.fn(), registerEditorHeaderItem: vi.fn(), registerEditorStatusItem: vi.fn(), execute: vi.fn(), readLargeValue: vi.fn() },
+    queryEngines: { registerEngine: vi.fn(), invoke: vi.fn(), registerExecutionContextProvider: vi.fn(), onQueryEvent: vi.fn(), registerQueryPlanSupport: vi.fn(), registerEditorHeaderItem: vi.fn(), registerEditorStatusItem: vi.fn(), execute: vi.fn(), executeAndCollect: vi.fn(), readLargeValue: vi.fn() },
     editorLanguages: {
       registerMimeType: vi.fn(() => ({ dispose: vi.fn() })),
       registerLanguage: vi.fn(() => ({ dispose: vi.fn() })),

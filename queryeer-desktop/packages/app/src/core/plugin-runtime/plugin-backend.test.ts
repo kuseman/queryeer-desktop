@@ -11,6 +11,17 @@ vi.mock("../../plugins/core.security/service", () => ({
   getCoreSecurityService: securityMocks.getCoreSecurityServiceMock
 }));
 
+const statusMocks = vi.hoisted(() => ({ listeners: new Set<(status: { state: string }) => void>() }));
+
+vi.mock("../../renderer/shell/backend-status-service", () => ({
+  getBackendStatusService: () => ({
+    subscribe: (listener: (status: { state: string }) => void) => {
+      statusMocks.listeners.add(listener);
+      return () => statusMocks.listeners.delete(listener);
+    }
+  })
+}));
+
 function status(state: "healthy" | "starting") {
   return async () => ({
     mode: "mock-stdio" as const,
@@ -26,6 +37,35 @@ function status(state: "healthy" | "starting") {
 function stubShell(appShell: Partial<Window["appShell"]>): void {
   vi.stubGlobal("window", { appShell });
 }
+
+describe("createPluginBackend: the backend's state", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    statusMocks.listeners.clear();
+  });
+
+  it("answers the backend's state", async () => {
+    stubShell({ getBackendStatus: status("starting") });
+
+    await expect(createPluginBackend("com.example.kafka").getState()).resolves.toBe("starting");
+  });
+
+  it("reports only changes of the state, not every status update, until disposed", () => {
+    const listener = vi.fn();
+    const subscription = createPluginBackend("com.example.kafka").onStateChanged(listener);
+    const emit = (state: string) => statusMocks.listeners.forEach((statusListener) => statusListener({ state }));
+
+    emit("starting");
+    emit("healthy");
+    emit("healthy");
+    emit("unavailable");
+    expect(listener.mock.calls).toEqual([["starting"], ["healthy"], ["unavailable"]]);
+
+    subscription.dispose();
+    emit("healthy");
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+});
 
 describe("createPluginBackend", () => {
   afterEach(() => {

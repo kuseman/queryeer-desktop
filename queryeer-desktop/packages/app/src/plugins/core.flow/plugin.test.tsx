@@ -168,7 +168,7 @@ function createContext(): PluginContext {
       getAdvancedRenderer: vi.fn(),
       getAdvancedValidator: vi.fn()
     },
-    quickcommand: { registerProvider: vi.fn() },
+    quickcommand: { registerProvider: vi.fn(), open: vi.fn() },
     outline: {
       registerOutlineProvider: vi.fn(),
       registerSupplementaryOutlineProvider: vi.fn(),

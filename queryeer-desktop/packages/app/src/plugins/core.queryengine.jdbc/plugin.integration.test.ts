@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   registerExecutionContextProviderMock: vi.fn(),
   registerEngineResolverMock: vi.fn(),
   onQueryEventMock: vi.fn(),
-  requestExecuteMock: vi.fn(),
   executeQueryForFlowMock: vi.fn(),
   invokeMock: vi.fn(async (): Promise<unknown> => []),
   getConfiguredJdbcConnectionsMock: vi.fn<() => unknown[]>(() => []),
@@ -30,16 +29,6 @@ const mocks = vi.hoisted(() => ({
   registerQueryPlanSupportMock: vi.fn((_engineId: string, _support: unknown) => ({ dispose: vi.fn() })),
   getCoreSettingsServiceMock: vi.fn<() => unknown | null>(() => null),
   onSettingsInitializedMock: vi.fn<(listener: (service: unknown) => void) => () => void>(() => () => {})
-}));
-
-vi.mock("../core.queryengine/QueryEngineService", () => ({
-  getQueryEngineService: () => ({
-    registerExecutionContextProvider: mocks.registerExecutionContextProviderMock,
-    registerEngineResolver: mocks.registerEngineResolverMock,
-    onQueryEvent: mocks.onQueryEventMock,
-    requestExecute: mocks.requestExecuteMock,
-    invoke: mocks.invokeMock
-  })
 }));
 
 vi.mock("../core.queryengine/flow-query-execution", () => ({
@@ -64,9 +53,6 @@ vi.mock("./jdbc-settings", () => ({
   JDBC_CONNECTIONS_SETTING_ID: "core.queryengine.jdbc.connections"
 }));
 
-vi.mock("../core.quickcommand/service", () => ({
-  getQuickCommandService: () => ({ open: mocks.openQuickCommandMock })
-}));
 
 import { coreQueryEngineJdbcPlugin } from "./plugin";
 
@@ -99,7 +85,7 @@ function createContext(): PluginContext {
     plugin: { id: "test.plugin", name: "Test plugin", version: "0.0.0" },
     isDependencyActive: () => false,
     services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services in this test"); } },
-    backend: { invoke: async () => undefined as never },
+    backend: { invoke: async () => undefined as never, getState: async () => "healthy", onStateChanged: () => ({ dispose: () => undefined }) },
     metadataCache: { onChanged: () => ({ dispose: () => undefined }) },
     timeseries: { registerDashboard: () => ({ dispose: () => undefined }), openDashboard: async () => undefined },
     commands: {
@@ -218,7 +204,7 @@ function createContext(): PluginContext {
       copySecrets: async <T,>(value: T) => value,
       storeSecret: async () => ({ secretRef: "secret-1" })
     },
-    quickcommand: { registerProvider: vi.fn() },
+    quickcommand: { registerProvider: vi.fn(), open: mocks.openQuickCommandMock },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },
@@ -269,6 +255,7 @@ function createContext(): PluginContext {
       registerEditorHeaderItem: vi.fn(() => ({ dispose: vi.fn() })),
       registerEditorStatusItem: vi.fn(() => ({ dispose: vi.fn() })),
       execute: vi.fn(),
+      executeAndCollect: vi.fn(),
       readLargeValue: vi.fn()
     },
     editorLanguages: {
@@ -312,7 +299,6 @@ describe("core.queryengine.jdbc plugin integration", () => {
     mocks.registerExecutionContextProviderMock.mockReset();
     mocks.registerEngineResolverMock.mockReset();
     mocks.onQueryEventMock.mockReset();
-    mocks.requestExecuteMock.mockReset();
     mocks.executeQueryForFlowMock.mockReset();
     mocks.invokeMock.mockReset();
     mocks.invokeMock.mockResolvedValue([]);

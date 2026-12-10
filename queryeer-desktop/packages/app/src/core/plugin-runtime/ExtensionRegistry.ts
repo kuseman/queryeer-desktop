@@ -62,6 +62,7 @@ import type {
 } from "@queryeer/api/assistant/Assistant";
 import type { ContextValues } from "../../plugins/core.commands/context-values";
 import { getExpressionRuntime } from "../../plugins/core.expressions/runtime";
+import { getQuickCommandService } from "../../plugins/core.quickcommand/service";
 import { CommandBus } from "./CommandBus";
 import { FileRegistry } from "./FileRegistry";
 import { pushDisposable, setDisposable, toDisposable } from "./disposables";
@@ -475,7 +476,9 @@ export class ExtensionRegistry {
 
   public createQuickCommandRegistry(): QuickCommandRegistry {
     return {
-      registerProvider: (provider) => pushDisposable(this.quickCommandProviders, provider)
+      registerProvider: (provider) => pushDisposable(this.quickCommandProviders, provider),
+      // Nothing before the quick command panel has started
+      open: (query, options) => getQuickCommandService()?.open(query ?? "", options)
     };
   }
 

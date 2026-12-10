@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { QuickCommandService } from "./service";
+import { createQuickCommandRegistry, initializeQuickCommandService, QuickCommandService } from "./service";
 import type { QuickCommandContext, QuickCommandItem, QuickCommandProvider } from "@queryeer/api/extensions/QuickCommandExtension";
 
 const originalAppShell = window.appShell;
@@ -96,6 +96,25 @@ describe("QuickCommandService.open / close", () => {
     const svc = new QuickCommandService([]);
     svc.open("$", { when: "activeFile.mimeType == 'application/sql'" });
     expect(svc.getState().open).toBe(true);
+  });
+});
+
+describe("the plugins' quick command registry", () => {
+  it("opens the panel with a query, when the when-expression is true", () => {
+    let mimeType = "application/sql";
+    const service = initializeQuickCommandService([], () => ({ activeFile: { mimeType } }));
+    const registry = createQuickCommandRegistry([]);
+
+    registry.open("$", { when: "activeFile.mimeType == 'application/sql'" });
+    expect(service.getState()).toEqual({ open: true, query: "$" });
+
+    service.close();
+    mimeType = "text/plain";
+    registry.open("$", { when: "activeFile.mimeType == 'application/sql'" });
+    expect(service.getState().open).toBe(false);
+
+    registry.open();
+    expect(service.getState()).toEqual({ open: true, query: "" });
   });
 });
 

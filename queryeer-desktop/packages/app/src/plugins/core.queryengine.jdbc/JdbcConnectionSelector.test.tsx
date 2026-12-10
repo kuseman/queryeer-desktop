@@ -10,25 +10,24 @@ import { JDBC_NAV_DB_KEY } from "./jdbc-navigation-types";
 const mocks = vi.hoisted(() => ({
   invokeMock: vi.fn(),
   getConfiguredJdbcConnectionsMock: vi.fn<() => JdbcConnectionDefinition[]>(() => []),
-  backendStatusListeners: new Set<(status: { state: string }) => void>()
+  backendStateListeners: new Set<(state: string) => void>()
 }));
 
 vi.mock("./jdbc-context", () => ({
-  getJdbcPluginContext: () => ({ queryEngines: { invoke: mocks.invokeMock } }),
+  getJdbcPluginContext: () => ({
+    queryEngines: { invoke: mocks.invokeMock },
+    backend: {
+      onStateChanged: (listener: (state: string) => void) => {
+        mocks.backendStateListeners.add(listener);
+        return { dispose: () => mocks.backendStateListeners.delete(listener) };
+      }
+    }
+  }),
   findJdbcPluginContext: () => undefined
 }));
 
 vi.mock("./jdbc-settings", () => ({
   getConfiguredJdbcConnections: mocks.getConfiguredJdbcConnectionsMock
-}));
-
-vi.mock("../../renderer/shell/backend-status-service", () => ({
-  getBackendStatusService: () => ({
-    subscribe: vi.fn((listener: (status: { state: string }) => void) => {
-      mocks.backendStatusListeners.add(listener);
-      return () => mocks.backendStatusListeners.delete(listener);
-    })
-  })
 }));
 
 import { JdbcConnectionSelector } from "./JdbcConnectionSelector";
@@ -127,7 +126,7 @@ describe("JdbcConnectionSelector", () => {
     root = createRoot(container);
     resetJdbcDatabaseCacheForTests();
     mocks.invokeMock.mockReset();
-    mocks.backendStatusListeners.clear();
+    mocks.backendStateListeners.clear();
     mocks.getConfiguredJdbcConnectionsMock.mockReturnValue(connections);
   });
 

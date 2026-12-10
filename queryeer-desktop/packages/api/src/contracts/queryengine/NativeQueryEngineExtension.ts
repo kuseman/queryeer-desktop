@@ -1,5 +1,6 @@
 import type { EngineInvokeParams } from "../backend/Types.js";
 import type { QueryExecuteOptions, QueryLargeValueReadResult } from "../backend/Types.js";
+import type { CollectedResults } from "./QueryEngineTypes.js";
 import type { Disposable } from "../editor/EditorApi.js";
 import type { FileEntity } from "../files/FileEntity.js";
 import type { QueryEditorHeaderItemContribution } from "./QueryEditorHeaderExtension.js";
@@ -47,6 +48,22 @@ export type NativeQueryExecuteRequest = {
    * created, since the editor content may not be loaded yet when the run starts.
    */
   text?: string;
+  /** The output to show the result in, e.g. `"core.queryengine.output.text"`; the user's choice when omitted. Since 0.27. */
+  outputId?: string;
+  /** The text output's format for this run, e.g. `"plain"`; the user's choice when omitted. Since 0.27. */
+  format?: string;
+};
+
+/** A query run without an editor, by {@link NativeQueryEngineRegistry.executeAndCollect}. Since 0.27. */
+export type NativeQueryCollectRequest = {
+  engineId: string;
+  text: string;
+  /**
+   * What the engine needs to run it, e.g. its connection. The run's file id matches no file, so execution-context
+   * providers that look up the file add nothing, and those that don't must not change it.
+   */
+  engineState?: unknown;
+  options?: QueryExecuteOptions;
 };
 
 /**
@@ -90,6 +107,13 @@ export type NativeQueryEngineRegistry = {
    * (from any source) replaces one whose editor has not picked it up yet.
    */
   execute: (request: NativeQueryExecuteRequest) => void;
+  /**
+   * Runs a query without an editor and resolves to all its result sets, e.g. to copy a result or open it in a new
+   * tab. Keeps every row in memory, so for small results. Asks the user to unlock a locked vault. Rejects when the
+   * query fails, with the backend's message, or when the backend isn't running. Query-event listeners see the run,
+   * under a file id that matches no file. Since 0.27.
+   */
+  executeAndCollect: (request: NativeQueryCollectRequest) => Promise<CollectedResults>;
   /**
    * The full value of a cell larger than the backend's inline limit (16 KB by default): such a cell reaches the grid
    * as a `QueryLargeValueCell`, with a `preview` and a `ref`, and this reads it by its `ref`, as the value preview

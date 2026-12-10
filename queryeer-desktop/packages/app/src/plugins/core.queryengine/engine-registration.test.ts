@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   invokeMock: vi.fn(),
   registerExecutionContextProviderMock: vi.fn(),
   onQueryEventMock: vi.fn(),
-  requestExecuteMock: vi.fn()
+  requestExecuteMock: vi.fn(),
+  executeAndCollectMock: vi.fn(async (_params: unknown) => ({ resultSets: [] }))
 }));
 
 vi.mock("./QueryEngineService", () => ({
@@ -16,7 +17,8 @@ vi.mock("./QueryEngineService", () => ({
     invoke: mocks.invokeMock,
     registerExecutionContextProvider: mocks.registerExecutionContextProviderMock,
     onQueryEvent: mocks.onQueryEventMock,
-    requestExecute: mocks.requestExecuteMock
+    requestExecute: mocks.requestExecuteMock,
+    executeAndCollect: mocks.executeAndCollectMock
   })
 }));
 
@@ -44,7 +46,7 @@ function createContext(file: FileEntity): PluginContext {
     plugin: { id: "test.plugin", name: "Test plugin", version: "0.0.0" },
     isDependencyActive: () => false,
     services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services in this test"); } },
-    backend: { invoke: async () => undefined as never },
+    backend: { invoke: async () => undefined as never, getState: async () => "healthy", onStateChanged: () => ({ dispose: () => undefined }) },
     metadataCache: { onChanged: () => ({ dispose: () => undefined }) },
     timeseries: { registerDashboard: () => ({ dispose: () => undefined }), openDashboard: async () => undefined },
     commands: {
@@ -151,7 +153,7 @@ function createContext(file: FileEntity): PluginContext {
       copySecrets: async <T,>(value: T) => value,
       storeSecret: async () => ({ secretRef: "secret-1" })
     },
-    quickcommand: { registerProvider: vi.fn() },
+    quickcommand: { registerProvider: vi.fn(), open: vi.fn() },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },
@@ -201,6 +203,7 @@ function createContext(file: FileEntity): PluginContext {
       registerEditorHeaderItem: vi.fn(() => ({ dispose: vi.fn() })),
       registerEditorStatusItem: vi.fn(() => ({ dispose: vi.fn() })),
       execute: vi.fn(),
+      executeAndCollect: vi.fn(),
       readLargeValue: vi.fn()
     },
     editorLanguages: {
@@ -359,6 +362,38 @@ describe("registerQueryExecutableEngine", () => {
     expect(mocks.requestExecuteMock).toHaveBeenNthCalledWith(1, { fileIdOverride: "file-9", textOverride: "select 1" });
     expect(mocks.requestExecuteMock).toHaveBeenNthCalledWith(2, { fileIdOverride: "file-9" });
     expect(() => registry.execute({ fileId: " " })).toThrow("fileId");
+  });
+
+  it("requests a run into a given output and text format", () => {
+    const registry = createNativeQueryEngineRegistry(createContext(makeFile()).files);
+    mocks.requestExecuteMock.mockClear();
+
+    registry.execute({ fileId: "file-9", text: "select 1", outputId: "core.queryengine.output.text", format: "plain" });
+
+    expect(mocks.requestExecuteMock).toHaveBeenCalledWith({
+      fileIdOverride: "file-9",
+      textOverride: "select 1",
+      outputIdOverride: "core.queryengine.output.text",
+      formatOverride: "plain"
+    });
+
+    registry.execute({ fileId: "file-9", outputId: " ", format: "" });
+    expect(mocks.requestExecuteMock).toHaveBeenLastCalledWith({ fileIdOverride: "file-9" });
+  });
+
+  it("runs a query without an editor and resolves to its result sets", async () => {
+    const registry = createNativeQueryEngineRegistry(createContext(makeFile()).files);
+    const resultSets = [{ schema: { columns: [{ name: "a" }] }, rows: [[1]] }];
+    mocks.executeAndCollectMock.mockResolvedValueOnce({ resultSets } as never);
+
+    await expect(registry.executeAndCollect({ engineId: "jdbc", text: "select 1", engineState: { connectionId: "c" } })).resolves.toEqual({ resultSets });
+
+    const params = mocks.executeAndCollectMock.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(params).toMatchObject({ engineId: "jdbc", text: "select 1", engineState: { connectionId: "c" } });
+    // A file id of its own, so no file's state takes part
+    expect(params.fileId).toEqual(expect.any(String));
+    expect(params.fileId).not.toBe("file-1");
+    await expect(registry.executeAndCollect({ engineId: " ", text: "select 1" })).rejects.toThrow("engineId");
   });
 
   it("returns an engine registration disposable", () => {
