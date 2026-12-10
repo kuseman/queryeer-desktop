@@ -1,8 +1,8 @@
+import { getJdbcPluginContext } from "./jdbc-context";
 import { disposeOnCleanup } from "./jdbc-utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FileMediator } from "@queryeer/api/files/FileMediator";
 import type { FilesRegistry } from "@queryeer/api/files/FilesRegistry";
-import { getBackendStatusService } from "../../renderer/shell/backend-status-service";
 import { JDBC_NAV_DB_KEY, type JdbcSelectedDatabase } from "./jdbc-navigation-types";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
 import { writeJdbcContextMetadata } from "./jdbc-metadata";
@@ -141,14 +141,14 @@ export function JdbcConnectionSelector({ fileId, fileMediator, filesRegistry }: 
 
   // Auto-recover: reload databases when backend becomes healthy
   useEffect(() => {
-    const service = getBackendStatusService();
-    return service.subscribe((status) => {
-      if (status.state === "healthy" && prevBackendStateRef.current !== "healthy" && connectionId) {
+    const subscription = getJdbcPluginContext().backend.onStateChanged((state) => {
+      if (state === "healthy" && prevBackendStateRef.current !== "healthy" && connectionId) {
         getJdbcDatabaseCache().invalidate(connectionId);
         void loadDatabases(connectionId, { silent: true });
       }
-      prevBackendStateRef.current = status.state;
+      prevBackendStateRef.current = state;
     });
+    return () => subscription.dispose();
   }, [connectionId, loadDatabases]);
 
   const handleConnectionChange = async (newConnId: string) => {

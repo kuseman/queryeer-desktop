@@ -1,6 +1,7 @@
 import { BackendNotReadyError } from "@queryeer/api/backend/BackendNotReadyError";
 import type { PluginBackend, PluginBackendError, PluginBackendInvokeOptions } from "@queryeer/api/plugin/PluginBackend";
 import { getCoreSecurityService } from "../../plugins/core.security/service";
+import { getBackendStatusService } from "../../renderer/shell/backend-status-service";
 
 /** `context.backend` for one plugin: its calls reach only that plugin's backend actions (`plugin.invoke`). */
 export function createPluginBackend(pluginId: string): PluginBackend {
@@ -30,6 +31,19 @@ export function createPluginBackend(pluginId: string): PluginBackend {
     return (response.result ?? undefined) as TResult;
   };
   return {
+    getState: async () => (await window.appShell.getBackendStatus()).state,
+    onStateChanged: (listener) => {
+      // The status changes with every ping; a plugin hears only when the state changes
+      let previous: string | undefined;
+      const unsubscribe = getBackendStatusService().subscribe((status) => {
+        if (status.state === previous) {
+          return;
+        }
+        previous = status.state;
+        listener(status.state);
+      });
+      return { dispose: unsubscribe };
+    },
     invoke: <TResult>(action: string, payload?: unknown, options?: PluginBackendInvokeOptions): Promise<TResult> => {
       const signal = options?.signal;
       if (!signal) {

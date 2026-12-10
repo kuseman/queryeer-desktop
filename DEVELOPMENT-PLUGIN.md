@@ -712,6 +712,17 @@ const { topics } = await context.backend.invoke<{ topics: string[] }>("topics.li
 - **Time:** the frontend waits 10 seconds unless `{ timeoutMs }` says otherwise. The action is not cancelled when the wait runs out.
 - **Threads:** handlers run on request threads, possibly several at once.
 - **Versions:** since 0.23. A plugin whose `apiVersion` also allows older Queryeer versions checks that `context.backend` exists.
+- **The backend's state** (since 0.27): `context.backend.getState()` resolves to `"starting"`, `"healthy"` or `"unavailable"`, and `context.backend.onStateChanged(listener)` (returns a `Disposable`) is called when it changes. The backend is shared by every plugin and the query engines, so this is how a view loads again what failed while it restarted:
+
+  ```ts
+  let previous: string | undefined;
+  const subscription = context.backend.onStateChanged((state) => {
+    if (state === "healthy" && previous !== undefined && previous !== "healthy") {
+      void reload();
+    }
+    previous = state;
+  });
+  ```
 - **Versus `queryEngines.invoke`:** use that for calls tied to a query engine and a file (completion, a file's connection). Use backend actions for everything else, so the feature works without being an engine. Over the stdio protocol the request is `plugin.invoke` with `{ pluginId, action, payload }`, answered with `{ "result": <value> }`.
 - **Reserved names:** since 0.26 the `metadata.` prefix belongs to core (§5.5.2), and `register` rejects it with `IllegalArgumentException`.
 
@@ -1275,7 +1286,17 @@ context.files.setEditorState(file.fileId, "mongodb.database", { connectionId, da
 context.queryEngines.execute({ fileId: file.fileId, text });
 ```
 
-`initialContent` is applied when the file's editor model is created and leaves the file dirty, so it does not depend on the tab being active. `queryEngines.execute` runs the file now if its query editor shows it, otherwise as soon as the editor switches to it; there is no need to wait for the tab to mount. Pass `text` for a file you just created, since the editor content may not be loaded when the run starts; without `text` the file's current content (or selection) is run. Only one run request is pending at a time, so a later request replaces one that no editor has picked up yet. A request that no editor picks up within 10 seconds (the file isn't shown, sits in an inactive editor group, or was closed) is dropped rather than run later. If the editor is still starting another run when it switches to the file, the request waits and runs once that start finishes; the 10 seconds don't apply while it waits (e.g. on a vault unlock prompt), and restart if the user leaves the file before the request runs. Expired requests are logged with `console.debug`. Bind the engine and set editor state before calling `execute`, since the execution-context provider reads them when the run starts.
+`initialContent` is applied when the file's editor model is created and leaves the file dirty, so it does not depend on the tab being active. `queryEngines.execute` runs the file now if its query editor shows it, otherwise as soon as the editor switches to it; there is no need to wait for the tab to mount. Pass `text` for a file you just created, since the editor content may not be loaded when the run starts; without `text` the file's current content (or selection) is run. Only one run request is pending at a time, so a later request replaces one that no editor has picked up yet. A request that no editor picks up within 10 seconds (the file isn't shown, sits in an inactive editor group, or was closed) is dropped rather than run later. If the editor is still starting another run when it switches to the file, the request waits and runs once that start finishes; the 10 seconds don't apply while it waits (e.g. on a vault unlock prompt), and restart if the user leaves the file before the request runs. Expired requests are logged with `console.debug`. Bind the engine and set editor state before calling `execute`, since the execution-context provider reads them when the run starts. Since 0.27 `execute` also takes `outputId`, the output to show the result in (e.g. `"core.queryengine.output.text"`), and `format`, the text output's format for this run (e.g. `"plain"`); without them, or when blank, the user's choice applies. Neither changes the user's choice for later runs.
+
+To run a query without an editor, e.g. to copy a small result or put it in a new tab, use `queryEngines.executeAndCollect` (since 0.27). It resolves to every result set, `{ resultSets: [{ schema: { columns }, rows }] }`, and keeps all rows in memory, so use it for small results. The run has no file, so pass what the engine needs in `engineState`: its file id matches no file, so execution-context providers that look up the file add nothing (a provider that doesn't must leave such a run alone), and query-event listeners see it under that id. It asks the user to unlock a locked vault, and rejects with the backend's message when the query fails:
+
+```ts
+const { resultSets } = await context.queryEngines.executeAndCollect({
+  engineId: "mongodb",
+  text: "db.orders.countDocuments({})",
+  engineState: { connectionId }
+});
+```
 
 A cell larger than the backend's inline limit (16 KB by default) reaches the grid, and a table context menu item, as a `QueryLargeValueCell` (`kind: "largeValue"`) with a `preview` and a `ref`. `queryEngines.readLargeValue(ref)` (since 0.25) reads the full value, `{ ref, content, logicalType, byteLength, contentType? }`, as the value preview does, e.g. to copy a large document:
 
@@ -1308,6 +1329,7 @@ Execution-context providers and query-event listeners are filtered by the suppli
 | Method | Type | Description |
 |--------|------|-------------|
 | `quickcommand.registerProvider(p)` | `QuickCommandProvider` | Command palette items |
+| `quickcommand.open(query?, { when? })` | `void` | Opens the palette with `query` typed in, e.g. a provider's `prefix` to show only its items; with `when`, only when that when-expression is true. Since 0.27 |
 
 ### 7.10 Outline
 
@@ -2043,7 +2065,8 @@ Frontend:
 
   `context.jdbcDrivers` stays, and gains the driver-state members `getDriverState`, `subscribeToDriverStates`, `offerInstall`, `installDriver`, `restartBackend` and `openDriverSettings` (§7.12). A plugin that uses `context.services` or these members needs Queryeer 0.27: declare `>=0.27.0 <1.0.0` as its `frontend.apiVersion`.
 - **Query plans for any engine** (§7.8): `context.queryEngines.registerQueryPlanSupport(engineId, { supportsQueryPlan, subscribe? })`. Estimated Plan and Actual Plan are core's now, for every engine that registers it; JDBC dialects still turn them on with `supportsQueryPlan`. Their command ids changed from `core.queryengine.jdbc.showEstimatedPlan` and `core.queryengine.jdbc.toggleActualPlan` to `core.queryengine.showEstimatedPlan` and `core.queryengine.toggleActualPlan`.
-- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, and a fake `queryEngines` needs `registerQueryPlanSupport`.
+- **Smaller additions:** `context.backend.getState()` and `onStateChanged(listener)` (§5.5.1), `context.quickcommand.open(query?, { when? })` (§7.9), `outputId` and `format` on `queryEngines.execute`, and `queryEngines.executeAndCollect` (§7.8).
+- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport` and `executeAndCollect`, a fake `backend` needs `getState` and `onStateChanged`, and a fake `quickcommand` needs `open`.
 - **Settings:** the Database Drivers settings moved from the JDBC plugin's settings module to core's `core.jdbcdrivers`. The update check is now `core.jdbcdrivers.updateCheck.enabled`; a saved value is moved once at startup.
 
 ## Reference: Example Plugins

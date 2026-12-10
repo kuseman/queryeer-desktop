@@ -130,13 +130,29 @@ export function createNativeQueryEngineRegistry(files: FilesRegistry): NativeQue
     registerQueryPlanSupport,
     registerEditorHeaderItem: registerQueryEditorHeaderItem,
     registerEditorStatusItem: registerQueryEditorStatusItem,
-    execute: ({ fileId, text }) => {
+    execute: ({ fileId, text, outputId, format }) => {
       if (!fileId?.trim()) {
         throw new Error("queryEngines.execute requires a fileId");
       }
       getQueryEngineService().requestExecute({
         fileIdOverride: fileId,
-        ...(text !== undefined ? { textOverride: text } : {})
+        ...(text !== undefined ? { textOverride: text } : {}),
+        // A blank output or format means the user's choice
+        ...(outputId?.trim() ? { outputIdOverride: outputId } : {}),
+        ...(format?.trim() ? { formatOverride: format } : {})
+      });
+    },
+    executeAndCollect: async ({ engineId, text, engineState, options }) => {
+      if (!engineId?.trim()) {
+        throw new Error("queryEngines.executeAndCollect requires an engineId");
+      }
+      // A run of its own, not of a file: no editor or file state takes part
+      return getQueryEngineService().executeAndCollect({
+        engineId,
+        fileId: crypto.randomUUID(),
+        text,
+        ...(engineState !== undefined ? { engineState } : {}),
+        ...(options !== undefined ? { options } : {})
       });
     },
     readLargeValue: async (ref) => {

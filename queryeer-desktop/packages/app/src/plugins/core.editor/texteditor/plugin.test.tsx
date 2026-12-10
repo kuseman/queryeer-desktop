@@ -155,7 +155,7 @@ function createHarness(): Harness {
       getAdvancedRenderer: vi.fn(),
       getAdvancedValidator: vi.fn()
     },
-    quickcommand: { registerProvider: vi.fn() },
+    quickcommand: { registerProvider: vi.fn(), open: vi.fn() },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },

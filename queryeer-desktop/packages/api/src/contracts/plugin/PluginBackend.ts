@@ -1,3 +1,6 @@
+import type { BackendGatewayState } from "../backend/Gateway.js";
+import type { Disposable } from "../editor/EditorApi.js";
+
 /** Options for {@link PluginBackend.invoke}. */
 export type PluginBackendInvokeOptions = {
   /** Don't ask the user to unlock a locked vault; reject instead, unless it can be unlocked without asking. */
@@ -34,4 +37,14 @@ export type PluginBackend = {
    * waiting for it to start; since 0.26.0 its code is `BACKEND_NOT_READY`, which `isBackendNotReadyError` checks).
    */
   invoke: <TResult = unknown>(action: string, payload?: unknown, options?: PluginBackendInvokeOptions) => Promise<TResult>;
+  /**
+   * The state of Queryeer's backend, which runs every plugin's backend and the query engines: `starting`, `healthy`
+   * or `unavailable`. Calls and queries work while it is `healthy`. Rejects only when the app can't answer. Since 0.27.
+   */
+  getState: () => Promise<BackendGatewayState>;
+  /**
+   * Calls `listener` with the backend's state when it changes, e.g. to load again what failed while the backend
+   * restarted (`healthy` after another state). The first call can repeat the current state. Since 0.27.
+   */
+  onStateChanged: (listener: (state: BackendGatewayState) => void) => Disposable;
 };

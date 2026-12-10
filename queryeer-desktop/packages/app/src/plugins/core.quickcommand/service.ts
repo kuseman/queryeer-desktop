@@ -191,6 +191,7 @@ export function getQuickCommandService(): QuickCommandService | null {
 
 export function createQuickCommandRegistry(providers: QuickCommandProvider[]): QuickCommandRegistry {
   return {
-    registerProvider: (provider) => pushDisposable(providers, provider)
+    registerProvider: (provider) => pushDisposable(providers, provider),
+    open: (query, options) => getQuickCommandService()?.open(query ?? "", options)
   };
 }

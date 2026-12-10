@@ -8,25 +8,24 @@ import type { JdbcConnectionDefinition } from "./jdbc-settings";
 const mocks = vi.hoisted(() => ({
   invokeMock: vi.fn(),
   getConfiguredJdbcConnectionsMock: vi.fn<() => JdbcConnectionDefinition[]>(() => []),
-  backendStatusListeners: new Set<(status: { state: string }) => void>()
+  backendStateListeners: new Set<(state: string) => void>()
 }));
 
 vi.mock("./jdbc-context", () => ({
-  getJdbcPluginContext: () => ({ queryEngines: { invoke: mocks.invokeMock } }),
+  getJdbcPluginContext: () => ({
+    queryEngines: { invoke: mocks.invokeMock },
+    backend: {
+      onStateChanged: (listener: (state: string) => void) => {
+        mocks.backendStateListeners.add(listener);
+        return { dispose: () => mocks.backendStateListeners.delete(listener) };
+      }
+    }
+  }),
   findJdbcPluginContext: () => undefined
 }));
 
 vi.mock("./jdbc-settings", () => ({
   getConfiguredJdbcConnections: mocks.getConfiguredJdbcConnectionsMock
-}));
-
-vi.mock("../../renderer/shell/backend-status-service", () => ({
-  getBackendStatusService: () => ({
-    subscribe: vi.fn((listener: (status: { state: string }) => void) => {
-      mocks.backendStatusListeners.add(listener);
-      return () => mocks.backendStatusListeners.delete(listener);
-    })
-  })
 }));
 
 const connA: JdbcConnectionDefinition = {
@@ -137,7 +136,7 @@ describe("JdbcNavigationTree", () => {
     root = createRoot(container);
     store = new JdbcNavigationStore();
     mocks.invokeMock.mockReset();
-    mocks.backendStatusListeners.clear();
+    mocks.backendStateListeners.clear();
     mocks.getConfiguredJdbcConnectionsMock.mockReset();
     Element.prototype.scrollIntoView = vi.fn();
   });
@@ -320,14 +319,14 @@ describe("JdbcNavigationTree", () => {
     expandSpy.mockClear();
 
     await act(async () => {
-      for (const listener of mocks.backendStatusListeners) {
-        listener({ state: "unavailable" });
+      for (const listener of mocks.backendStateListeners) {
+        listener("unavailable");
       }
     });
 
     await act(async () => {
-      for (const listener of mocks.backendStatusListeners) {
-        listener({ state: "healthy" });
+      for (const listener of mocks.backendStateListeners) {
+        listener("healthy");
       }
     });
 

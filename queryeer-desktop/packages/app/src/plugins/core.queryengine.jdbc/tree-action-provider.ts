@@ -1,14 +1,15 @@
 import type { JdbcTreeNode } from "./jdbc-navigation-types";
 import type { JdbcTreeContextMenuContribution, JdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-types";
 import type { TreeAction } from "./tree-action-types";
+import type { NativeQueryEngineRegistry } from "@queryeer/api/queryengine/NativeQueryEngineExtension";
 import { getTreeActionRegistry } from "./tree-action-registry";
 import { getCommandContext } from "../core.commands/command-context-accessor";
 import { getExpressionRuntime } from "../core.expressions/runtime";
-import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
 import { addFrontendLogEntry } from "../core.panel.console/console-state";
 
 type TreeActionProviderDeps = {
   treeContextMenu: JdbcTreeContextMenuRegistry;
+  queryEngines: Pick<NativeQueryEngineRegistry, "execute" | "executeAndCollect">;
   createUntitledFile: (options: { mimeType: string; extension: string; title?: string }) => Promise<{ fileId: string }>;
   applyRecoveredContent: (fileId: string, content: string) => void;
   setFileEngineBinding: (fileId: string, connectionId: string, database: string | undefined) => void;
@@ -89,7 +90,7 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
           });
           deps.applyRecoveredContent(file.fileId, rendered);
           setTimeout(() => {
-            getQueryEngineService().requestExecute({ textOverride: rendered, fileIdOverride: file.fileId });
+            deps.queryEngines.execute({ fileId: file.fileId, text: rendered });
           }, 0);
           return;
         }
@@ -100,23 +101,13 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
       const database = resolveDatabase(node);
 
       if (action.outputTarget === "clipboard") {
-        const { resultSets } = await getQueryEngineService().executeAndCollect({
-          engineId: "jdbc",
-          fileId: crypto.randomUUID(),
-          text: rendered,
-          engineState,
-        });
+        const { resultSets } = await deps.queryEngines.executeAndCollect({ engineId: "jdbc", text: rendered, engineState });
         await navigator.clipboard.writeText(resultSets.map(formatResultSetAsText).join("\n\n"));
         return;
       }
 
       if (action.outputTarget === "newQuery") {
-        const { resultSets } = await getQueryEngineService().executeAndCollect({
-          engineId: "jdbc",
-          fileId: crypto.randomUUID(),
-          text: rendered,
-          engineState,
-        });
+        const { resultSets } = await deps.queryEngines.executeAndCollect({ engineId: "jdbc", text: rendered, engineState });
         const combinedText = resultSets.map(formatResultSetAsText).join("\n\n");
         const file = await deps.createUntitledFile({
           mimeType: "application/sql",
@@ -137,7 +128,7 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
         deps.applyRecoveredContent(file.fileId, rendered);
         deps.setFileEngineBinding(file.fileId, node.connectionId, database);
         setTimeout(() => {
-          getQueryEngineService().requestExecute({ textOverride: rendered, outputIdOverride: action.outputId, formatOverride: "plain", fileIdOverride: file.fileId });
+          deps.queryEngines.execute({ fileId: file.fileId, text: rendered, ...(action.outputId ? { outputId: action.outputId } : {}), format: "plain" });
         }, 0);
         return;
       }
@@ -147,7 +138,7 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
         if (!activeFileId) return;
         deps.applyRecoveredContent(activeFileId, rendered);
         deps.setFileEngineBinding(activeFileId, node.connectionId, database);
-        getQueryEngineService().requestExecute({ textOverride: rendered, outputIdOverride: action.outputId, formatOverride: "plain" });
+        deps.queryEngines.execute({ fileId: activeFileId, text: rendered, ...(action.outputId ? { outputId: action.outputId } : {}), format: "plain" });
         return;
       }
     } catch (error) {

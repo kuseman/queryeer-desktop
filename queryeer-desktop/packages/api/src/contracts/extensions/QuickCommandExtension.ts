@@ -35,4 +35,10 @@ export type QuickCommandProvider = {
 
 export type QuickCommandRegistry = {
   registerProvider: (provider: QuickCommandProvider) => Disposable;
+  /**
+   * Opens the quick command panel with `query` typed in, e.g. a provider's `prefix` to show only its items. With
+   * `when`, only when that when-expression is true for the current context (e.g. the active file's MIME type); nothing
+   * happens otherwise. Since 0.27.
+   */
+  open: (query?: string, options?: { when?: string }) => void;
 };
