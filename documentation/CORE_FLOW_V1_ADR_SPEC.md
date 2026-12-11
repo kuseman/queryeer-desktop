@@ -1,6 +1,6 @@
 # Core Flow (.qflow) v1 ADR + Spec
 
-Status: paused after contribution-first flow foundation
+Status: paused after contribution-first flow foundation. Direction for the rework: [CORE_FLOW_V2_DIRECTION.md](CORE_FLOW_V2_DIRECTION.md). Since 0.27 the `jdbc.query` node is removed (F28 API split).
 
 Scope: `queryeer-desktop` flow authoring/execution UX and client-side orchestration over existing query-engine execution.
 
