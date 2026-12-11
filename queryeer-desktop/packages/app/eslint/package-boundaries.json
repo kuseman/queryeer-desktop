@@ -5,11 +5,6 @@
       "plugins/core.flow/flow-node-type-contributions",
       "plugins/core.flow/qflow-codelens",
       "plugins/core.flow/types",
-      "plugins/core.graph/GraphDocumentRepository",
-      "plugins/core.graph/GraphIcon",
-      "plugins/core.graph/constants",
-      "plugins/core.graph/graph-primitives",
-      "plugins/core.graph/graph-visible-vertices-store",
       "plugins/core.queryengine/flow-query-execution"
     ],
     "allowedInTests": [

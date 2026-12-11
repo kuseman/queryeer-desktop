@@ -17,7 +17,8 @@ import type { ContextMenuRegistry, ContextMenuSurfaceProps } from "../extensions
 import type { PayloadbuilderCatalogRegistry } from "../queryengine/PayloadbuilderCatalogExtension.js";
 import type { TableOutputContextMenuRegistry } from "../queryengine/TableOutputContextMenuExtension.js";
 import type { JdbcTreeContextMenuRegistry } from "../queryengine/JdbcTreeContextMenuExtension.js";
-import type { GraphNodeTypeRegistry } from "../graph/GraphNodeTypeExtension.js";
+import type { GraphHandleProps, GraphNodeTypeRegistry } from "../graph/GraphNodeTypeExtension.js";
+import type { GraphDocumentService } from "../graph/GraphDocumentService.js";
 import type { AboutExtension } from "../extensions/AboutExtension.js";
 import type { NotificationService } from "../extensions/NotificationExtension.js";
 import type { AssistantRegistry } from "../assistant/Assistant.js";
@@ -123,6 +124,8 @@ export type PluginContext = {
   /** Functions for expressions in templates and when-expressions (`fn.<namespace>.<name>`). Since 0.24. */
   expressions: ExpressionFunctionRegistry;
   graphNodeTypes: GraphNodeTypeRegistry;
+  /** Replaces the graph of a file in the graph editor. Since 0.27. */
+  graphs: GraphDocumentService;
   about: AboutExtension;
   notifications: NotificationService;
   assistant: AssistantRegistry;
@@ -143,6 +146,8 @@ export type PluginContext = {
     InlineCodeEditor: ComponentType<InlineCodeEditorProps>;
     /** Queryeer's context menu, for a right-click in a plugin's own view. Since 0.27. */
     ContextMenu: ComponentType<ContextMenuSurfaceProps>;
+    /** A connection point on a graph node type's component (`graphNodeTypes.registerNodeType`). Since 0.27. */
+    GraphHandle: ComponentType<GraphHandleProps>;
   };
 };
 

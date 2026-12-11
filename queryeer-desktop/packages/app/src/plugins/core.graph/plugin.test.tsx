@@ -45,7 +45,7 @@ function makePluginContext(): PluginContext {
       updateFile: vi.fn(),
       markDirty: vi.fn()
     },
-    layout: { registerEditor: vi.fn() },
+    layout: { registerEditor: vi.fn(), registerView: vi.fn() },
     commands: {
       registerCommand: vi.fn()
     },
@@ -129,6 +129,18 @@ describe("core.graph plugin", () => {
     expect(editorRegistryHostMock.registerContentRepository).toHaveBeenCalledWith(getGraphDocumentRepository());
     expect(context.commands.registerCommand).not.toHaveBeenCalled();
     expect(context.menu.registerMenuItem).not.toHaveBeenCalled();
+  });
+
+  it("registers the Graph Vertices view for every file the graph editor shows", async () => {
+    const context = makePluginContext();
+
+    await coreGraphPlugin.activate(context);
+
+    expect(context.layout.registerView).toHaveBeenCalledWith(expect.objectContaining({
+      id: "core.graph.vertices",
+      defaultZone: "primarySidebar",
+      when: "activeFile?.editorId == 'core.graph.editor'"
+    }));
   });
 
   it("starts JDBC graph documents with the properties panel collapsed", async () => {

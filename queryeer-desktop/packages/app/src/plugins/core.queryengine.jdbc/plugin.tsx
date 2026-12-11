@@ -29,10 +29,8 @@ import { createJdbcAssistantTools, loadDeepSnapshot } from "./jdbc-assistant-too
 import { registerJdbcFlowNodeContribution } from "./flow-node-contribution";
 import { buildSchemaGraph } from "./jdbc-schema-graph-builder";
 import { SchemaTableNode } from "./SchemaTableNode";
-import { JdbcSchemaGraphPanel } from "./JdbcSchemaGraphPanel";
-import { GRAPH_DOCUMENT_EDITOR_ID } from "../core.graph/constants";
-import { GraphIcon } from "../core.graph/GraphIcon";
-import { getGraphDocumentRepository } from "../core.graph/GraphDocumentRepository";
+import { GRAPH_DOCUMENT_EDITOR_ID } from "@queryeer/api/graph/constants";
+import { SchemaGraphIcon } from "./SchemaGraphIcon";
 import {
   JDBC_SCHEMA_GRAPH_EXTENSION,
   JDBC_SCHEMA_GRAPH_MIME_TYPE
@@ -128,7 +126,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     context.files.mimeIcons.registerMimeIcon({
       moduleId: "core.queryengine.jdbc",
       mimeType: JDBC_SCHEMA_GRAPH_MIME_TYPE,
-      icon: GraphIcon
+      icon: SchemaGraphIcon
     });
 
     for (const tool of createJdbcAssistantTools(context)) {
@@ -266,18 +264,6 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       render: () => <JdbcNavigationView context={context} />
     });
 
-    context.layout.registerView({
-      id: "core.queryengine.jdbc.schemaGraph",
-      title: "Schema Graph Tables",
-      defaultZone: "primarySidebar",
-      order: 35,
-      canCollapse: true,
-      flex: 1,
-      minHeight: 80,
-      when: `activeFile?.mimeType == '${JDBC_SCHEMA_GRAPH_MIME_TYPE}'`,
-      render: () => <JdbcSchemaGraphPanel context={context} />
-    });
-
     const treeContextMenu = getJdbcTreeContextMenuRegistry();
 
     // Register custom graph node types for TABLE/VIEW rendering
@@ -326,17 +312,16 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
         mimeType: JDBC_SCHEMA_GRAPH_MIME_TYPE,
         extension: JDBC_SCHEMA_GRAPH_EXTENSION,
         title: `ER Diagram - ${node.name}`,
+        // The graph editor shows it; core marks the file dirty and backs it up
+        initialContent: JSON.stringify(graph),
       });
       context.files.updateFile(file.fileId, {
-        dirtyVsDisk: true,
         metadata: {
           ...(file.metadata ?? {}),
           schemaSource: "jdbc",
           graphDocument: graph,
         },
       });
-      getGraphDocumentRepository().seedFile(file, graph, { notifyDirty: true });
-      context.files.markDirty(file.fileId);
 
       void getJdbcPluginContext().queryEngines.invoke({
         engineId: "jdbc",
@@ -358,7 +343,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
             graphDocument: refreshedGraph,
           },
         });
-        getGraphDocumentRepository().seedFile(currentFile, refreshedGraph);
+        context.graphs.setGraph(currentFile.fileId, refreshedGraph);
       }).catch(() => {
         // Keep the diagram built from the existing cache when a live refresh is unavailable.
       });
