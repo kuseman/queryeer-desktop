@@ -408,7 +408,6 @@ function createActionCompletions(nodeType: string): QflowCompletionItem[] {
   const normalizedNodeType = nodeType.trim().toLowerCase();
   if (normalizedNodeType === "query"
     || normalizedNodeType === "sql"
-    || normalizedNodeType === "jdbc.query"
     || normalizedNodeType === "payloadbuilder.query") {
     return [
       ...QUERY_ACTION_SUGGESTIONS.map((keyword, index) => ({
@@ -469,12 +468,6 @@ function createMetadataCompletions(context: Extract<QflowCompletionContext, { ki
 
   if (context.key === "type" && context.indent === 0) {
     return [
-      {
-        label: "jdbc.query",
-        kind: "keyword",
-        insertText: "jdbc.query",
-        sortText: "010_type_jdbc_query"
-      },
       {
         label: "payloadbuilder.query",
         kind: "keyword",

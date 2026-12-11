@@ -3,10 +3,6 @@ import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
 import { PluginServiceHost } from "../../core/plugin-runtime/plugin-services";
 import { getJdbcDialect, registerJdbcDialect } from "./jdbc-dialect-registry";
-import {
-  clearFlowNodeTypeContributionsForTests,
-  getFlowNodeTypeContribution
-} from "../core.flow/flow-node-type-contributions";
 import { getJdbcTreeContextMenuRegistry, resetJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
 import type { JdbcTreeNode } from "./jdbc-navigation-types";
 import {
@@ -18,7 +14,6 @@ const mocks = vi.hoisted(() => ({
   registerExecutionContextProviderMock: vi.fn(),
   registerEngineResolverMock: vi.fn(),
   onQueryEventMock: vi.fn(),
-  executeQueryForFlowMock: vi.fn(),
   invokeMock: vi.fn(async (): Promise<unknown> => []),
   getConfiguredJdbcConnectionsMock: vi.fn<() => unknown[]>(() => []),
   loadConnectionRootsMock: vi.fn(),
@@ -26,10 +21,6 @@ const mocks = vi.hoisted(() => ({
   registerQueryPlanSupportMock: vi.fn((_engineId: string, _support: unknown) => ({ dispose: vi.fn() })),
   getCoreSettingsServiceMock: vi.fn<() => unknown | null>(() => null),
   onSettingsInitializedMock: vi.fn<(listener: (service: unknown) => void) => () => void>(() => () => {})
-}));
-
-vi.mock("../core.queryengine/flow-query-execution", () => ({
-  executeQueryForFlow: mocks.executeQueryForFlowMock
 }));
 
 vi.mock("../core.settings/service", () => ({
@@ -302,7 +293,6 @@ describe("core.queryengine.jdbc plugin integration", () => {
     mocks.registerExecutionContextProviderMock.mockReset();
     mocks.registerEngineResolverMock.mockReset();
     mocks.onQueryEventMock.mockReset();
-    mocks.executeQueryForFlowMock.mockReset();
     mocks.invokeMock.mockReset();
     mocks.invokeMock.mockResolvedValue([]);
     mocks.loadConnectionRootsMock.mockReset();
@@ -313,8 +303,6 @@ describe("core.queryengine.jdbc plugin integration", () => {
     mocks.registerQueryPlanSupportMock.mockClear();
     mocks.getCoreSettingsServiceMock.mockReturnValue(null);
     mocks.onSettingsInitializedMock.mockReturnValue(() => {});
-    mocks.executeQueryForFlowMock.mockResolvedValue({ rowsAffected: 1, rows: [{ ok: true }], preview: "select 1" });
-    clearFlowNodeTypeContributionsForTests();
     resetJdbcTreeContextMenuRegistry();
   });
 
@@ -351,47 +339,6 @@ describe("core.queryengine.jdbc plugin integration", () => {
     expect(contribution.settings.find((setting) => setting.title === "Database Connections")?.sectionPath)
       .toEqual(["Query Engine", "SQL Databases"]);
     expect(contribution.settings.some((setting) => setting.sectionPath?.includes("Drivers"))).toBe(false);
-  });
-
-  it("contributes JDBC flow query node type", () => {
-    mocks.getConfiguredJdbcConnectionsMock.mockReturnValue([
-      { connectionId: "conn-a", title: "Orders", dialectId: "sqlserver", enabled: true, url: "jdbc:a" },
-      { connectionId: "conn-disabled", title: "Disabled", dialectId: "jdbc", enabled: false, url: "jdbc:b" }
-    ]);
-
-    coreQueryEngineJdbcPlugin.activate(createContext());
-
-    const contribution = getFlowNodeTypeContribution("jdbc.query");
-    expect(contribution?.title).toBe("SQL Query");
-    expect(contribution?.getSummary?.({
-      node: {
-        index: 0,
-        action: "select 1",
-        range: { metadataStartLine: 1, metadataEndLine: 4, actionStartLine: 5, actionEndLine: 5 },
-        metadata: {
-          id: "load",
-          type: "jdbc.query",
-          additional: { jdbc: { connection: "Orders", database: "reporting" } }
-        }
-      }
-    })).toEqual([
-      { label: "Connection", value: "Orders" },
-      { label: "Database", value: "reporting" }
-    ]);
-    expect(contribution?.validateConfiguration?.({
-      node: {
-        index: 0,
-        action: "select 1",
-        range: { metadataStartLine: 1, metadataEndLine: 4, actionStartLine: 5, actionEndLine: 5 },
-        metadata: {
-          id: "load",
-          type: "jdbc.query",
-          additional: { jdbc: { database: "reporting" } }
-        }
-      }
-    })).toEqual([
-      { field: "jdbc.connection", message: "Connection is required." }
-    ]);
   });
 
   it("registers schema diagram context actions for current group and side group", () => {
@@ -542,134 +489,6 @@ describe("core.queryengine.jdbc plugin integration", () => {
     await vi.waitFor(() => expect(context.graphs.setGraph).toHaveBeenCalled());
 
     expect(context.graphs.setGraph).toHaveBeenCalledWith("schema-graph-file", expect.objectContaining({ id: "er-Orders" }));
-  });
-
-  it("resolves JDBC flow connection through core.flow local mapping", async () => {
-    mocks.getConfiguredJdbcConnectionsMock.mockReturnValue([
-      { connectionId: "conn-a", title: "Orders", dialectId: "sqlserver", enabled: true, url: "jdbc:a" }
-    ]);
-    mocks.getCoreSettingsServiceMock.mockReturnValue({
-      getValue: vi.fn((settingId: string) => settingId === "core.flow.environments"
-        ? {
-            activeEnvironment: "dev",
-            environments: ["dev"],
-            mappings: [{
-              environment: "dev",
-              owner: "core.queryengine.jdbc",
-              kind: "jdbc.connection",
-              ref: "orders-db",
-              value: "conn-a"
-            }]
-          }
-        : undefined),
-      refreshSchemaFromRegistry: vi.fn(),
-      syncRegistryModules: vi.fn(async () => {}),
-      setValue: vi.fn(async () => ({ ok: true })),
-      subscribe: vi.fn(() => ({ dispose: vi.fn() }))
-    });
-
-    coreQueryEngineJdbcPlugin.activate(createContext());
-
-    const contribution = getFlowNodeTypeContribution("jdbc.query");
-    const result = await contribution?.execute({
-      fileId: "file-1",
-      action: "select * from orders",
-      ctx: {},
-      node: {
-        index: 0,
-        action: "select * from orders",
-        range: { metadataStartLine: 1, metadataEndLine: 6, actionStartLine: 7, actionEndLine: 7 },
-        metadata: {
-          id: "load-orders",
-          type: "jdbc.query",
-          additional: {
-            jdbc: {
-              connection: "orders-db",
-              database: "reporting"
-            }
-          }
-        }
-      }
-    });
-
-    expect(result).toEqual({ ok: true, output: { rowsAffected: 1, rows: [{ ok: true }], preview: "select 1" } });
-    expect(mocks.executeQueryForFlowMock).toHaveBeenCalledWith({
-      engineId: "jdbc",
-      fileId: "file-1",
-      text: "select * from orders",
-      engineState: {
-        connectionId: "conn-a",
-        database: "reporting"
-      }
-    });
-    expect(contribution?.getCodeLens?.({
-      node: {
-        index: 0,
-        action: "select * from orders",
-        range: { metadataStartLine: 1, metadataEndLine: 6, actionStartLine: 7, actionEndLine: 7 },
-        metadata: {
-          id: "load-orders",
-          type: "jdbc.query",
-          additional: {
-            jdbc: {
-              connection: "orders-db",
-              database: "reporting"
-            }
-          }
-        }
-      }
-    })).toEqual([{ title: "🔗 Uses local mapping => Orders", commandId: "core.flow.configureNodeAtCursor", arguments: ["load-orders"] }]);
-  });
-
-  it("returns configuration error when JDBC flow connection is not mapped locally", async () => {
-    mocks.getConfiguredJdbcConnectionsMock.mockReturnValue([
-      { connectionId: "conn-a", title: "Orders", dialectId: "sqlserver", enabled: true, url: "jdbc:a" }
-    ]);
-
-    coreQueryEngineJdbcPlugin.activate(createContext());
-
-    const contribution = getFlowNodeTypeContribution("jdbc.query");
-    const node = {
-      index: 0,
-      action: "select * from orders",
-      range: { metadataStartLine: 1, metadataEndLine: 5, actionStartLine: 6, actionEndLine: 6 },
-      metadata: {
-        id: "load-orders",
-        type: "jdbc.query",
-        additional: {
-          jdbc: {
-            connection: "orders-db"
-          }
-        }
-      }
-    };
-
-    expect(contribution?.validateConfiguration?.({ node })).toEqual([{
-      field: "jdbc.connection",
-      message: "Database flow mapping 'connection' value 'orders-db' is not mapped locally."
-    }]);
-    expect(await contribution?.execute({
-      fileId: "file-1",
-      action: "select * from orders",
-      ctx: {},
-      node
-    })).toEqual({
-      ok: false,
-      code: "FLOW_MAPPING_MISSING",
-      message: "Database flow mapping 'connection' value 'orders-db' is not mapped locally.",
-      details: {
-        owner: "core.queryengine.jdbc",
-        kind: "jdbc.connection",
-        ref: "orders-db",
-        field: "connection"
-      }
-    });
-    expect(contribution?.getCodeLens?.({ node })).toEqual([{
-      title: "🔴 Missing mapping: orders-db",
-      commandId: "core.flow.configureNodeAtCursor",
-      arguments: ["load-orders"]
-    }]);
-    expect(mocks.executeQueryForFlowMock).not.toHaveBeenCalled();
   });
 
   it("wires JDBC engineState with connectionId and database into execute context", () => {
