@@ -1,8 +1,6 @@
 {
   "plugins/core.queryengine.jdbc": {
     "allowed": [
-      "core/plugin-runtime/ExtensionRegistry",
-      "plugins/core.commands/WhenExpressionEditor",
       "plugins/core.flow/flow-environment",
       "plugins/core.flow/flow-node-type-contributions",
       "plugins/core.flow/qflow-codelens",
@@ -12,10 +10,7 @@
       "plugins/core.graph/constants",
       "plugins/core.graph/graph-primitives",
       "plugins/core.graph/graph-visible-vertices-store",
-      "plugins/core.panel.console/console-state",
-      "plugins/core.queryengine/flow-query-execution",
-      "plugins/core.queryengine/output/OutputRegistry",
-      "renderer/components/ContextMenuSurface"
+      "plugins/core.queryengine/flow-query-execution"
     ],
     "allowedInTests": [
       "core/plugin-runtime/plugin-services",

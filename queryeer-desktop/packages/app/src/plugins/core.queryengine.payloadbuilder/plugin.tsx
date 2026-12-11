@@ -269,7 +269,8 @@ export const coreQueryEnginePayloadbuilderPlugin: Plugin = {
       if (event.method !== "queryengine.completed" && event.method !== "queryengine.failed") {
         return;
       }
-      if (!executeContext.fileId) {
+      // A run on its own engine state only shows its output in the file: not the file's catalogs
+      if (!executeContext.fileId || executeContext.standalone) {
         return;
       }
       const file = context.files.getFile(executeContext.fileId);

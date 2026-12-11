@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import type * as monacoType from "monaco-editor";
-import type { CtxVar } from "./when-expression-types";
+import type { CtxVar, InlineCodeEditorProps, WhenExpressionEditorProps } from "@queryeer/api/commands/WhenExpressionTypes";
 import {
   WHEN_LANGUAGE_ID,
   getAllContextVariables,
@@ -18,16 +18,11 @@ void React;
 // InlineMonacoEditor
 // ---------------------------------------------------------------------------
 
-export type InlineMonacoEditorProps = {
-  value: string;
-  onChange: (value: string) => void;
-  language: string;
-  /** Fixed pixel height, or "flex" to fill the CSS-sized container. */
-  height: number | "flex";
-  readonly?: boolean;
-  wordWrap?: boolean;
-  contextVariables?: CtxVar[];
-};
+/**
+ * Plugins render it as `context.components.InlineCodeEditor`, with the API's props. `contextVariables` is core's: the
+ * when-expression editor's autocompletion.
+ */
+export type InlineMonacoEditorProps = InlineCodeEditorProps & { contextVariables?: CtxVar[] };
 
 export function InlineMonacoEditor({
   value,
@@ -293,15 +288,8 @@ function WhenInfoPopover({ readonly, onSelectTemplate }: WhenInfoPopoverProps): 
 // WhenExpressionEditor
 // ---------------------------------------------------------------------------
 
-export type WhenExpressionEditorProps = {
-  value: string;
-  onChange: (value: string) => void;
-  height?: number;
-  readonly?: boolean;
-  wordWrap?: boolean;
-  showInfoPopover?: boolean;
-  contextVariables?: CtxVar[];
-};
+/** Plugins render it as `context.components.WhenExpressionEditor`: the props are the API's. */
+export type { WhenExpressionEditorProps };
 
 export function WhenExpressionEditor({
   value,

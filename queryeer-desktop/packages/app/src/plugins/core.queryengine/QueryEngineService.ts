@@ -27,6 +27,8 @@ type ExecuteParams = {
   options?: QueryExecuteOptions;
   targetOutputSessionId?: string;
   interactiveSecurity?: boolean;
+  /** A run on its own engine state, not the file's binding (`NativeQueryExecutionContext.standalone`). */
+  standalone?: boolean;
 };
 
 type ExecuteRequestConsumeTarget = {
@@ -136,6 +138,7 @@ export class QueryEngineService {
   async execute(params: ExecuteParams): Promise<string> {
     await ensureBackendHealthy();
     const queryExecutionId = crypto.randomUUID();
+    const backendFileId = crypto.randomUUID();
     const engineId = params.engineId ?? this.resolveEngineId(params);
     if (!engineId) {
       throw new Error("No query engine matched this file");
@@ -171,7 +174,9 @@ export class QueryEngineService {
         await window.appShell.executeBackendQuery({
           queryExecutionId,
           engineId,
-          fileId: decoratedParams.fileId,
+          // A standalone run gets a file id of its own, so the backend doesn't run it in the file's session; its
+          // events still reach the file's output by queryExecutionId
+          fileId: decoratedParams.standalone ? backendFileId : decoratedParams.fileId,
           text: decoratedParams.text,
           engineState: decoratedParams.engineState,
           options: decoratedParams.options

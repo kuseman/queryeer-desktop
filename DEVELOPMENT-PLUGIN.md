@@ -1153,6 +1153,23 @@ const query = await context.expressions.renderTemplate("db.${node.name}.find({})
 | `contextMenu.registerProvider(p)` | `ContextMenuProvider` | Editor context menu |
 | `tableOutputContextMenu.registerProvider(p)` | `TableOutputContextMenuProvider` | Table result context menu |
 | `services.require(JDBC_SERVICE).treeContextMenu.registerContribution(c)` | `JdbcTreeContextMenuContribution` | JDBC tree context menu (before 0.27: `jdbcTreeContextMenu`) |
+| `components.ContextMenu` | `ComponentType<ContextMenuSurfaceProps>` | Queryeer's context menu for a right-click in your own view (since 0.27) |
+
+For a right-click in your own view, such as a tree, render `context.components.ContextMenu` while the menu is open. It opens at `x` and `y` (the event's `clientX` and `clientY`) and stays inside the window, draws a separator between the groups in `sections`, and calls `onClose` after a selection, on Escape, or on a click outside. A label `"Parent/Child"` puts the item in the submenu "Parent"; write `\/` for a slash in a label. With `loading`, it shows `loadingLabel` instead of the items:
+
+```tsx
+const { ContextMenu } = context.components;
+const [menu, setMenu] = useState<{ x: number; y: number; item: Item } | null>(null);
+// <li onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, item }); }}>
+{menu && (
+  <ContextMenu
+    x={menu.x}
+    y={menu.y}
+    sections={[[{ id: "open", label: "Open", onSelect: () => open(menu.item) }], [{ id: "drop", label: "Drop…", onSelect: () => drop(menu.item) }]]}
+    onClose={() => setMenu(null)}
+  />
+)}
+```
 
 A table result provider's `getItems(context)` receives the selection (`selection`, `cellValuesByRow`), the result set's `columns` and `resultSetIndex`, and the grid's `fileId` plus the file's bound `engineId` when it has one. Act on `context.fileId` rather than the active file: with split editors, or when focus is elsewhere, the active file can be a different one. Filter on `context.engineId` to add items only for your engine's results. Provider and item `when` expressions see the same values as `tableSelection.fileId` and `tableSelection.engineId` (e.g. `when: "tableSelection.engineId == 'mongodb'"`); `activeFile.*` in a table menu `when` refers to the active file, not the grid's.
 
@@ -1182,6 +1199,17 @@ A table result provider's `getItems(context)` receives the selection (`selection
 Use `context.components.PasswordFieldInput` in advanced settings renderers for credentials. The component stores plaintext through the host vault and reports only a `SecretRefValue` to the plugin.
 
 Use `context.components.CollectionSettingsListEditor` for host-styled add, clone, delete, selection, validation markers, read-only behavior, and a caller-rendered detail pane. `context.components.useCollectionSettingsPersistence` provides `persistNow` and debounced persistence helpers; the latest pending debounced value is flushed when the component unmounts.
+
+Since 0.27, two editors for fields in an advanced settings renderer, such as the user's own actions with a `when` and a query template:
+
+- `context.components.WhenExpressionEditor` edits a when-expression, with autocompletion of the variables registered with `whenExpressions.registerVariables` plus its `contextVariables`, and a help popover of the ready-made expressions. Props: `value`, `onChange`, `height?` (pixels, 32 by default), `readonly?`, `wordWrap?`, `showInfoPopover?` (true by default), `contextVariables?`.
+- `context.components.InlineCodeEditor` is a small code editor with syntax highlighting, without autocompletion, e.g. for a query template. Props: `value`, `onChange`, `language` (e.g. `"sql"`), `height` (pixels, or `"flex"` to fill a container sized by CSS), `readonly?`, `wordWrap?`.
+
+```tsx
+const { WhenExpressionEditor, InlineCodeEditor } = context.components;
+<WhenExpressionEditor value={action.when} onChange={(when) => update({ when })} height={64} readonly={readonly} />
+<InlineCodeEditor value={action.query} onChange={(query) => update({ query })} language="sql" height={180} readonly={readonly} />
+```
 
 The list editor only calls `onClone(id)`; the plugin makes the copy. Never copy a `{ secretRef }` into it: both rows would point at one vault entry, so editing or clearing the password of either would change the other's. Since 0.23, `context.settings.copySecrets(row)` returns a deep copy in which every `{ secretRef }`, also nested or in arrays, points at its own copy of the vault entry. The clone keeps a working password, and it works while the vault is locked. A secret that can't be copied becomes `undefined`. Before calling `onClone`, the list editor waits for any password the user just typed to be saved and reported through `onChangeRef`, so read the source row from your latest rows (a ref, not the rendered state). Give the copy its new ID after the call, and append it to your latest rows, since the call is asynchronous:
 
@@ -1310,7 +1338,7 @@ context.files.setEditorState(file.fileId, "mongodb.database", { connectionId, da
 context.queryEngines.execute({ fileId: file.fileId, text });
 ```
 
-`initialContent` is applied when the file's editor model is created and leaves the file dirty, so it does not depend on the tab being active. `queryEngines.execute` runs the file now if its query editor shows it, otherwise as soon as the editor switches to it; there is no need to wait for the tab to mount. Pass `text` for a file you just created, since the editor content may not be loaded when the run starts; without `text` the file's current content (or selection) is run. Only one run request is pending at a time, so a later request replaces one that no editor has picked up yet. A request that no editor picks up within 10 seconds (the file isn't shown, sits in an inactive editor group, or was closed) is dropped rather than run later. If the editor is still starting another run when it switches to the file, the request waits and runs once that start finishes; the 10 seconds don't apply while it waits (e.g. on a vault unlock prompt), and restart if the user leaves the file before the request runs. Expired requests are logged with `console.debug`. Bind the engine and set editor state before calling `execute`, since the execution-context provider reads them when the run starts. Since 0.27 `execute` also takes `outputId`, the output to show the result in (e.g. `"core.queryengine.output.text"`), and `format`, the text output's format for this run (e.g. `"plain"`); without them, or when blank, the user's choice applies. Neither changes the user's choice for later runs.
+`initialContent` is applied when the file's editor model is created and leaves the file dirty, so it does not depend on the tab being active. `queryEngines.execute` runs the file now if its query editor shows it, otherwise as soon as the editor switches to it; there is no need to wait for the tab to mount. Pass `text` for a file you just created, since the editor content may not be loaded when the run starts; without `text` the file's current content (or selection) is run. Only one run request is pending at a time, so a later request replaces one that no editor has picked up yet. A request that no editor picks up within 10 seconds (the file isn't shown, sits in an inactive editor group, or was closed) is dropped rather than run later. If the editor is still starting another run when it switches to the file, the request waits and runs once that start finishes; the 10 seconds don't apply while it waits (e.g. on a vault unlock prompt), and restart if the user leaves the file before the request runs. Expired requests are logged with `console.debug`. Bind the engine and set editor state before calling `execute`, since the execution-context provider reads them when the run starts. Since 0.27 `execute` also takes `outputId`, the output to show the result in (e.g. `"core.queryengine.output.text"`), and `format`, the text output's format for this run (e.g. `"plain"`); without them, or when blank, the user's choice applies. Neither changes the user's choice for later runs. With `engineId` and `engineState` (since 0.27, together with `text`) the query runs on that engine and state, e.g. `{ connectionId, database }`, instead of the file's binding: the file only lends its output panel, its binding and text stay as they are, and query-event listeners see the run with `standalone: true`, so don't record its session or database on the file. The backend runs it under a file id of its own, outside the file's session. The output's status bar still shows the file's connection, and actions on the result rows run on the file's binding. A tree action that shows its result in the active editor's output does this.
 
 To run a query without an editor, e.g. to copy a small result or put it in a new tab, use `queryEngines.executeAndCollect` (since 0.27). It resolves to every result set, `{ resultSets: [{ schema: { columns }, rows }] }`, and keeps all rows in memory, so use it for small results. The run has no file, so pass what the engine needs in `engineState`: its file id matches no file, so execution-context providers that look up the file add nothing (a provider that doesn't must leave such a run alone), and query-event listeners see it under that id. It asks the user to unlock a locked vault, and rejects with the backend's message when the query fails:
 
@@ -1321,6 +1349,8 @@ const { resultSets } = await context.queryEngines.executeAndCollect({
   engineState: { connectionId }
 });
 ```
+
+`queryEngines.getOutputs()` (since 0.27) lists the outputs a user can pick for a query's rows, `{ id, title }[]`, as the toolbar's output picker does, e.g. for a setting whose value you pass to `execute` as `outputId`.
 
 A cell larger than the backend's inline limit (16 KB by default) reaches the grid, and a table context menu item, as a `QueryLargeValueCell` (`kind: "largeValue"`) with a `preview` and a `ref`. `queryEngines.readLargeValue(ref)` (since 0.25) reads the full value, `{ ref, content, logicalType, byteLength, contentType? }`, as the value preview does, e.g. to copy a large document:
 
@@ -1372,6 +1402,8 @@ Every type with content category `"text"` gets `@outline-pattern` sections from 
 | `notifications.list()` | `NotificationRecord[]` | List all notifications |
 | `notifications.unreadCount()` | `number` | Unread count |
 | `notifications.markRead(id)` | `void` | Mark notification as read |
+
+**The Console log** (since 0.27). `context.log.info(message)`, `warn(message)` and `error(message, error?)` write to the Console panel with your plugin's id as the source, e.g. why an action the user started failed, when a notification would be too much. An error also counts in the Console's badge while the panel is closed. `error` adds the error's message to `message` and passes the error itself to the developer tools' console, with its stack.
 
 ### 7.12 JDBC Drivers
 
@@ -2094,8 +2126,9 @@ Frontend:
   `context.jdbcDrivers` stays, and gains the driver-state members `getDriverState`, `subscribeToDriverStates`, `offerInstall`, `installDriver`, `restartBackend` and `openDriverSettings` (§7.12). A plugin that uses `context.services` or these members needs Queryeer 0.27: declare `>=0.27.0 <1.0.0` as its `frontend.apiVersion`.
 - **Query plans for any engine** (§7.8): `context.queryEngines.registerQueryPlanSupport(engineId, { supportsQueryPlan, subscribe? })`. Estimated Plan and Actual Plan are core's now, for every engine that registers it; JDBC dialects still turn them on with `supportsQueryPlan`. Their command ids changed from `core.queryengine.jdbc.showEstimatedPlan` and `core.queryengine.jdbc.toggleActualPlan` to `core.queryengine.showEstimatedPlan` and `core.queryengine.toggleActualPlan`.
 - **The command context** (§7.4): `context.commands.getContext()`, `onContextChanged(listener)` and `createContextScope(id)`, so a plugin's view can put its selection in the context, and `context.expressions.evaluateWhen(expression, values?)` and `renderTemplate(template, values?)` to evaluate against it.
-- **Smaller additions:** `context.backend.getState()` and `onStateChanged(listener)` (§5.5.1), `context.quickcommand.open(query?, { when? })` (§7.9), `outputId` and `format` on `queryEngines.execute`, and `queryEngines.executeAndCollect` (§7.8).
-- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport` and `executeAndCollect`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
+- **Components and more for a plugin's own views and settings:** `context.components.WhenExpressionEditor` and `InlineCodeEditor` (§7.7), `context.components.ContextMenu` (§7.5), `context.queryEngines.getOutputs()` (§7.8), and `context.log` (§7.11).
+- **Smaller additions:** `context.backend.getState()` and `onStateChanged(listener)` (§5.5.1), `context.quickcommand.open(query?, { when? })` (§7.9), `outputId`, `format`, `engineId` and `engineState` on `queryEngines.execute`, and `queryEngines.executeAndCollect` (§7.8).
+- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport`, `executeAndCollect` and `getOutputs`, a fake `components` needs `WhenExpressionEditor`, `InlineCodeEditor` and `ContextMenu`, a whole `PluginContext` needs `log`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
 - **Settings:** the Database Drivers settings moved from the JDBC plugin's settings module to core's `core.jdbcdrivers`. The update check is now `core.jdbcdrivers.updateCheck.enabled`; a saved value is moved once at startup.
 
 ## Reference: Example Plugins

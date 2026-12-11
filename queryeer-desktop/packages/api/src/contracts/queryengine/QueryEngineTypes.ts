@@ -16,6 +16,8 @@ export type ExecuteRequestOptions = {
   formatOverride?: string;
   optionsOverride?: QueryExecuteOptions;
   fileIdOverride?: string;
+  /** Run on this engine and state instead of the file's binding; the file only shows the output. */
+  engineOverride?: { engineId: string; engineState: unknown };
   targetOutputSessionId?: string;
   targetEditorGroupId?: string;
   /** Execute the whole document even when the editor has a selection. */

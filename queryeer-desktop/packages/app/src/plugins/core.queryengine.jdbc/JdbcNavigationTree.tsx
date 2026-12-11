@@ -4,8 +4,7 @@ import type { JdbcNavigationStore } from "./jdbc-navigation-store";
 import { getNodeIcon } from "./jdbc-tree-contribution";
 import type { JdbcTreeNode } from "./jdbc-navigation-types";
 import { getJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
-import { ContextMenuSurface } from "../../renderer/components/ContextMenuSurface";
-import type { ContextMenuSurfaceItem } from "../../renderer/components/ContextMenuSurface";
+import type { ContextMenuSurfaceItem } from "@queryeer/api/extensions/ContextMenuExtension";
 import { activateTreeNode } from "./jdbc-tree-node-context";
 
 type Props = {
@@ -163,8 +162,9 @@ export function JdbcNavigationTree({ store, activeFileConnectionId, activeFileDa
         const menuItems = registry.getItemsForNode(contextMenu.node);
         if (menuItems.length === 0) return null;
         const sections = groupBySection(menuItems);
+        const { ContextMenu } = getJdbcPluginContext().components;
         return (
-          <ContextMenuSurface
+          <ContextMenu
             x={contextMenu.x}
             y={contextMenu.y}
             sections={sections}

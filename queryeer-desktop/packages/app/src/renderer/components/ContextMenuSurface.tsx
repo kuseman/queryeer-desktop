@@ -1,23 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 
-export type ContextMenuSurfaceItem = {
-  id: string;
-  label: string;
-  info?: string;
-  disabled?: boolean;
-  onSelect: () => void | Promise<void>;
-};
+import type { ContextMenuSurfaceItem, ContextMenuSurfaceProps } from "@queryeer/api/extensions/ContextMenuExtension";
 
-export type ContextMenuSurfaceProps = {
-  x: number;
-  y: number;
-  sections: ContextMenuSurfaceItem[][];
-  loading?: boolean;
-  loadingLabel?: string;
-  className?: string;
-  onClose: () => void;
-};
+// Plugins render it as `context.components.ContextMenu`: the props are the API's
+export type { ContextMenuSurfaceItem, ContextMenuSurfaceProps };
 
 type MenuNode =
   | { type: "item"; item: ContextMenuSurfaceItem }

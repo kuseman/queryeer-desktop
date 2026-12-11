@@ -541,6 +541,34 @@ describe("QueryEngineService backend readiness", () => {
     }));
   });
 
+  it("sends a standalone run to the backend under a file id of its own", async () => {
+    const executeBackendQuery = vi.fn(async (_params: { fileId: string }) => ({ accepted: true, queryExecutionId: "q-backend" }));
+    window.appShell = {
+      ...originalAppShell,
+      getBackendStatus: async () => ({
+        mode: "mock-stdio",
+        state: "healthy",
+        supportedCapabilities: [],
+        activeExecutionIds: [],
+        recentExecutions: [],
+        backendLogs: []
+      }),
+      executeBackendQuery
+    };
+    const service = new QueryEngineService();
+    const started = vi.fn();
+    service.onQueryEvent(started);
+
+    await service.execute({ engineId: "jdbc", fileId: "file-1", text: "select 1", engineState: { connectionId: "c" }, standalone: true });
+    await service.execute({ engineId: "jdbc", fileId: "file-1", text: "select 1", engineState: { connectionId: "c" } });
+
+    const [standaloneRun, fileRun] = executeBackendQuery.mock.calls.map(([params]) => params.fileId);
+    expect(standaloneRun).not.toBe("file-1");
+    expect(fileRun).toBe("file-1");
+    // Listeners still see the file the output belongs to
+    expect(started).toHaveBeenCalledWith(expect.objectContaining({ method: "query.started" }), expect.objectContaining({ fileId: "file-1", standalone: true }));
+  });
+
   it("emits a terminal cancelled event immediately after cancel", async () => {
     const executeBackendQuery = vi.fn(async () => ({ accepted: true, queryExecutionId: "exec-1" }));
     const cancelBackendQuery = vi.fn(async () => ({ accepted: true, queryExecutionId: "exec-1" }));

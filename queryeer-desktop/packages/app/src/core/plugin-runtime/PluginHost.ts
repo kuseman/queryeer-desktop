@@ -54,6 +54,9 @@ import {
 import { copySettingSecrets } from "../../plugins/core.settings/copy-secrets";
 import { storeSettingSecret } from "../../plugins/core.settings/store-secret";
 import { PasswordFieldInput } from "../../plugins/core.settings/PasswordFieldInput";
+import { InlineMonacoEditor, WhenExpressionEditor } from "../../plugins/core.commands/WhenExpressionEditor";
+import { ContextMenuSurface } from "../../renderer/components/ContextMenuSurface";
+import { createPluginLog } from "./plugin-log";
 import {
   CollectionSettingsListEditor,
   useCollectionSettingsPersistence
@@ -171,7 +174,7 @@ export class PluginHost {
     const settingsContributions = this.extensionRegistry.createSettingsRegistry();
     const sharedContext: Omit<
       PluginContext,
-      "jdbcDrivers" | "plugin" | "isDependencyActive" | "services" | "backend" | "metadataCache" | "timeseries"
+      "jdbcDrivers" | "plugin" | "isDependencyActive" | "services" | "backend" | "metadataCache" | "timeseries" | "log"
     > = {
       commands: this.extensionRegistry.createCommandRegistry(),
       filesystems: this.extensionRegistry.createFileSystemRegistry(),
@@ -233,7 +236,10 @@ export class PluginHost {
         PasswordFieldInput,
         CollectionSettingsListEditor,
         useCollectionSettingsPersistence,
-        TimeSeriesChart
+        TimeSeriesChart,
+        WhenExpressionEditor,
+        InlineCodeEditor: InlineMonacoEditor,
+        ContextMenu: ContextMenuSurface
       }
     };
 
@@ -288,6 +294,8 @@ export class PluginHost {
         metadataCache: createPluginMetadataCache(pluginId),
         // This plugin's own dashboard kinds
         timeseries: createTimeSeriesRegistry(pluginId),
+        // Its messages carry its id
+        log: createPluginLog(pluginId),
         // One-time task ids are per plugin
         settings: { ...sharedContext.settings, runOnce: (id, run) => runCoreSettingsOnce(`${pluginId}/${id}`, run) },
         jdbcDrivers: this.jdbcDriverRegistry.createRegistry(pluginId)
