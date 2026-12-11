@@ -24,6 +24,11 @@ export type NativeQueryExecutionContext = {
   options?: QueryExecuteOptions;
   targetOutputSessionId?: string;
   interactiveSecurity?: boolean;
+  /**
+   * True for a run on the request's own engine and state (`execute` with `engineState`) rather than the file's: the
+   * file only shows its output, so don't record the run's session or database on the file. Since 0.27.
+   */
+  standalone?: boolean;
 };
 
 export type NativeQueryExecutionContextProvider = (
@@ -52,6 +57,19 @@ export type NativeQueryExecuteRequest = {
   outputId?: string;
   /** The text output's format for this run, e.g. `"plain"`; the user's choice when omitted. Since 0.27. */
   format?: string;
+  /**
+   * The engine to run `text` on, with `engineState` (e.g. `{ connectionId, database }`), instead of the file's binding:
+   * the file only lends its output panel, and its binding and text stay as they are. Pass both, and `text`. Since 0.27.
+   */
+  engineId?: string;
+  engineState?: unknown;
+};
+
+/** An output of {@link NativeQueryEngineRegistry.getOutputs}. Since 0.27. */
+export type NativeQueryOutputInfo = {
+  /** The id to pass as `outputId`, e.g. `"core.queryengine.output.text"`. */
+  id: string;
+  title: string;
 };
 
 /** A query run without an editor, by {@link NativeQueryEngineRegistry.executeAndCollect}. Since 0.27. */
@@ -114,6 +132,11 @@ export type NativeQueryEngineRegistry = {
    * under a file id that matches no file. Since 0.27.
    */
   executeAndCollect: (request: NativeQueryCollectRequest) => Promise<CollectedResults>;
+  /**
+   * The outputs a user can pick to show a query's rows in, as in the toolbar's output picker, e.g. for an
+   * `outputId` setting to pass to {@link execute}. Since 0.27.
+   */
+  getOutputs: () => NativeQueryOutputInfo[];
   /**
    * The full value of a cell larger than the backend's inline limit (16 KB by default): such a cell reaches the grid
    * as a `QueryLargeValueCell`, with a `preview` and a `ref`, and this reads it by its `ref`, as the value preview

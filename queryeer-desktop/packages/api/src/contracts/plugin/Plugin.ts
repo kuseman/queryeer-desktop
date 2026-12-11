@@ -13,7 +13,7 @@ import type { QuickCommandRegistry } from "../extensions/QuickCommandExtension.j
 import type { OutlineRegistry } from "../extensions/OutlineExtension.js";
 import type { ComponentType } from "react";
 import type { EditorRegistry, FrameworkEditorProps } from "../editor/EditorCapability.js";
-import type { ContextMenuRegistry } from "../extensions/ContextMenuExtension.js";
+import type { ContextMenuRegistry, ContextMenuSurfaceProps } from "../extensions/ContextMenuExtension.js";
 import type { PayloadbuilderCatalogRegistry } from "../queryengine/PayloadbuilderCatalogExtension.js";
 import type { TableOutputContextMenuRegistry } from "../queryengine/TableOutputContextMenuExtension.js";
 import type { JdbcTreeContextMenuRegistry } from "../queryengine/JdbcTreeContextMenuExtension.js";
@@ -30,7 +30,12 @@ import type { JdbcDriverRegistry } from "../queryengine/JdbcDriverExtension.js";
 import type { JdbcDialectRegistry } from "../queryengine/JdbcDialectExtension.js";
 import type { NativeQueryEngineRegistry } from "../queryengine/NativeQueryEngineExtension.js";
 import type { EditorLanguageRegistry } from "../editor/EditorLanguageExtension.js";
-import type { WhenExpressionRegistry } from "../commands/WhenExpressionTypes.js";
+import type {
+  InlineCodeEditorProps,
+  WhenExpressionEditorProps,
+  WhenExpressionRegistry
+} from "../commands/WhenExpressionTypes.js";
+import type { PluginLog } from "./PluginLog.js";
 import type { ExpressionFunctionRegistry } from "../expressions/ExpressionRuntime.js";
 import type { SymbolActionRegistry } from "../queryengine/SymbolActionTemplateContribution.js";
 import type { JdbcTreeActionRegistry } from "../settings/TreeActionTemplateContribution.js";
@@ -75,6 +80,8 @@ export type PluginContext = {
   metadataCache: PluginMetadataCache;
   /** Live dashboards this plugin opens in tabs of their own (`plugin/TimeSeries`). Since 0.26. */
   timeseries: TimeSeriesRegistry;
+  /** Messages in the Console panel, with this plugin's id as their source. Since 0.27. */
+  log: PluginLog;
   commands: CommandRegistry;
   filesystems: FileSystemRegistry;
   files: FilesRegistry;
@@ -130,6 +137,12 @@ export type PluginContext = {
     useCollectionSettingsPersistence: UseCollectionSettingsPersistence;
     /** The dashboards' line chart, for a chart in a plugin's own view. Since 0.26. */
     TimeSeriesChart: ComponentType<TimeSeriesChartProps>;
+    /** The when-expression editor of Queryeer's settings, with autocompletion and the ready-made expressions. Since 0.27. */
+    WhenExpressionEditor: ComponentType<WhenExpressionEditorProps>;
+    /** A small code editor for a settings field, e.g. a query template, with syntax highlighting. Since 0.27. */
+    InlineCodeEditor: ComponentType<InlineCodeEditorProps>;
+    /** Queryeer's context menu, for a right-click in a plugin's own view. Since 0.27. */
+    ContextMenu: ComponentType<ContextMenuSurfaceProps>;
   };
 };
 

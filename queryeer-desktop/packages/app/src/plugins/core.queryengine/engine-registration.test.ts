@@ -25,6 +25,7 @@ vi.mock("./QueryEngineService", () => ({
 import { createNativeQueryEngineRegistry, registerQueryExecutableEngine } from "./engine-registration";
 import { getQueryEditorHeaderItems } from "./query-editor-header-registry";
 import { getQueryEditorStatusItems } from "./query-editor-status-registry";
+import { getOutputRegistry, type OutputContributor } from "./output/OutputRegistry";
 
 function makeFile(overrides: Partial<FileEntity> = {}): FileEntity {
   return {
@@ -49,6 +50,7 @@ function createContext(file: FileEntity): PluginContext {
     backend: { invoke: async () => undefined as never, getState: async () => "healthy", onStateChanged: () => ({ dispose: () => undefined }) },
     metadataCache: { onChanged: () => ({ dispose: () => undefined }) },
     timeseries: { registerDashboard: () => ({ dispose: () => undefined }), openDashboard: async () => undefined },
+    log: { info: () => undefined, warn: () => undefined, error: () => undefined },
     commands: {
       registerCommand: vi.fn(),
       executeCommand: vi.fn(async () => ({ commandId: "noop", executed: true })),
@@ -193,7 +195,7 @@ function createContext(file: FileEntity): PluginContext {
       onActiveEditorChanged: vi.fn(() => ({ dispose: vi.fn() }))
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    components: { FrameworkEditor: vi.fn() as any, PasswordFieldInput: vi.fn() as any, CollectionSettingsListEditor: vi.fn() as any, useCollectionSettingsPersistence: vi.fn() as any, TimeSeriesChart: vi.fn() as any },
+    components: { FrameworkEditor: vi.fn() as any, PasswordFieldInput: vi.fn() as any, CollectionSettingsListEditor: vi.fn() as any, useCollectionSettingsPersistence: vi.fn() as any, TimeSeriesChart: vi.fn() as any, WhenExpressionEditor: vi.fn() as any, InlineCodeEditor: vi.fn() as any, ContextMenu: vi.fn() as any },
     about: { registerChangelog: vi.fn() },
     notifications: createNotificationMock(),
     assistant: createAssistantRegistryMock(),
@@ -207,6 +209,7 @@ function createContext(file: FileEntity): PluginContext {
       registerEditorStatusItem: vi.fn(() => ({ dispose: vi.fn() })),
       execute: vi.fn(),
       executeAndCollect: vi.fn(),
+      getOutputs: vi.fn(() => []),
       readLargeValue: vi.fn()
     },
     editorLanguages: {
@@ -384,6 +387,23 @@ describe("registerQueryExecutableEngine", () => {
     expect(mocks.requestExecuteMock).toHaveBeenLastCalledWith({ fileIdOverride: "file-9" });
   });
 
+  it("requests a run on the request's own engine and state, in the file's output", () => {
+    const registry = createNativeQueryEngineRegistry(createContext(makeFile()).files);
+    mocks.requestExecuteMock.mockClear();
+
+    registry.execute({ fileId: "file-9", text: "select 1", engineId: "jdbc", engineState: { connectionId: "c" } });
+
+    expect(mocks.requestExecuteMock).toHaveBeenCalledWith({
+      fileIdOverride: "file-9",
+      engineOverride: { engineId: "jdbc", engineState: { connectionId: "c" } },
+      textOverride: "select 1"
+    });
+    expect(() => registry.execute({ fileId: "file-9", text: "select 1", engineId: "jdbc" })).toThrow("together");
+    expect(() => registry.execute({ fileId: "file-9", engineId: "jdbc", engineState: {} })).toThrow("together");
+    expect(() => registry.execute({ fileId: "file-9", text: "select 1", engineState: {} })).toThrow("together");
+    expect(mocks.requestExecuteMock).toHaveBeenCalledTimes(1);
+  });
+
   it("runs a query without an editor and resolves to its result sets", async () => {
     const registry = createNativeQueryEngineRegistry(createContext(makeFile()).files);
     const resultSets = [{ schema: { columns: [{ name: "a" }] }, rows: [[1]] }];
@@ -412,6 +432,21 @@ describe("registerQueryExecutableEngine", () => {
 
     expect(unregister).toHaveBeenCalledOnce();
     expect(disposeCapability).toHaveBeenCalledOnce();
+  });
+
+  it("lists the outputs a user can pick for a query's rows", () => {
+    const output = (id: string, extra: Partial<OutputContributor>) => ({ id, title: `Title ${id}`, mode: "primary", ...extra }) as OutputContributor;
+    getOutputRegistry().register(output("test.grid", { priority: 2 }));
+    getOutputRegistry().register(output("test.text", { priority: 1 }));
+    getOutputRegistry().register(output("test.hidden", { selectable: false }));
+    getOutputRegistry().register(output("test.adhoc", { mode: "adhoc" }));
+
+    const outputs = createNativeQueryEngineRegistry(createContext(makeFile()).files).getOutputs();
+
+    expect(outputs).toEqual([
+      { id: "test.text", title: "Title test.text" },
+      { id: "test.grid", title: "Title test.grid" }
+    ]);
   });
 
   it("reads a large cell's full value by its ref, as the value preview does", async () => {

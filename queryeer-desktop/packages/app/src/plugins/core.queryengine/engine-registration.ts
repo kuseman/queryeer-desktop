@@ -8,6 +8,7 @@ import { getQueryEngineService } from "./QueryEngineService";
 import { registerQueryEditorStatusItem } from "./query-editor-status-registry";
 import { registerQueryEditorHeaderItem } from "./query-editor-header-registry";
 import { registerQueryPlanSupport } from "./query-plan/plan-support";
+import { getOutputRegistry } from "./output/OutputRegistry";
 import {
   getQueryEngineMimeOwner,
   registerQueryEngineMimeOwner
@@ -130,12 +131,16 @@ export function createNativeQueryEngineRegistry(files: FilesRegistry): NativeQue
     registerQueryPlanSupport,
     registerEditorHeaderItem: registerQueryEditorHeaderItem,
     registerEditorStatusItem: registerQueryEditorStatusItem,
-    execute: ({ fileId, text, outputId, format }) => {
+    execute: ({ fileId, text, outputId, format, engineId, engineState }) => {
       if (!fileId?.trim()) {
         throw new Error("queryEngines.execute requires a fileId");
       }
+      if ((engineId !== undefined || engineState !== undefined) && (!engineId?.trim() || engineState === undefined || text === undefined)) {
+        throw new Error("queryEngines.execute requires engineId, engineState and text together");
+      }
       getQueryEngineService().requestExecute({
         fileIdOverride: fileId,
+        ...(engineId ? { engineOverride: { engineId, engineState } } : {}),
         ...(text !== undefined ? { textOverride: text } : {}),
         // A blank output or format means the user's choice
         ...(outputId?.trim() ? { outputIdOverride: outputId } : {}),
@@ -155,6 +160,8 @@ export function createNativeQueryEngineRegistry(files: FilesRegistry): NativeQue
         ...(options !== undefined ? { options } : {})
       });
     },
+    getOutputs: () =>
+      getOutputRegistry().getSelectablePrimaryContributors().map((contributor) => ({ id: contributor.id, title: contributor.title })),
     readLargeValue: async (ref) => {
       if (typeof ref !== "string" || !ref.trim()) {
         throw new Error("queryEngines.readLargeValue requires the cell's ref");

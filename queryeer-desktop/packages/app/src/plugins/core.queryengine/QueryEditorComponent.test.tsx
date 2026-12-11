@@ -904,6 +904,35 @@ const filesRegistry = {
     }));
   });
 
+  it("runs a request with its own engine state as a standalone run, not the file's binding", async () => {
+    const file = makeFile({ fileId: "file-1", uri: "file:///q1.sql" });
+    mocks.consumeExecuteOptionsMock.mockReturnValueOnce(null);
+    mocks.consumeExecuteOptionsMock.mockReturnValueOnce({
+      fileIdOverride: "file-1",
+      textOverride: "select 1",
+      engineOverride: { engineId: "jdbc", engineState: { connectionId: "c", database: "sales" } }
+    } as never);
+
+    await act(async () => {
+      root.render(<QueryEditorComponent file={file} editorRegistryHost={mockEditorRegistryHost} outlineRegistry={mockOutlineRegistry} />);
+    });
+
+    await act(async () => {
+      for (const listener of mocks.executeRequestListeners) {
+        listener();
+      }
+      await Promise.resolve();
+    });
+
+    expect(mocks.executeMock).toHaveBeenCalledWith(expect.objectContaining({
+      fileId: "file-1",
+      text: "select 1",
+      engineId: "jdbc",
+      engineState: { connectionId: "c", database: "sales" },
+      standalone: true
+    }));
+  });
+
   it("runs a request aimed at a file when the editor switches to that file", async () => {
     const file1 = makeFile({ fileId: "file-1", uri: "file:///q1.sql" });
     const file2 = makeFile({ fileId: "file-2", uri: "untitled:New.sql" });

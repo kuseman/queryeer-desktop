@@ -4,15 +4,15 @@ import type { TreeAction } from "./tree-action-types";
 import type { NativeQueryEngineRegistry } from "@queryeer/api/queryengine/NativeQueryEngineExtension";
 import { getTreeActionRegistry } from "./tree-action-registry";
 import type { ExpressionFunctionRegistry } from "@queryeer/api/expressions/ExpressionRuntime";
-import { addFrontendLogEntry } from "../core.panel.console/console-state";
+import type { PluginLog } from "@queryeer/api/plugin/PluginLog";
 
 type TreeActionProviderDeps = {
   treeContextMenu: JdbcTreeContextMenuRegistry;
   queryEngines: Pick<NativeQueryEngineRegistry, "execute" | "executeAndCollect">;
   /** Renders queries and evaluates `when` against the command context, which has the selected node. */
   expressions: Pick<ExpressionFunctionRegistry, "evaluateWhen" | "renderTemplate">;
-  createUntitledFile: (options: { mimeType: string; extension: string; title?: string }) => Promise<{ fileId: string }>;
-  applyRecoveredContent: (fileId: string, content: string) => void;
+  createUntitledFile: (options: { mimeType: string; extension: string; title?: string; initialContent: string }) => Promise<{ fileId: string }>;
+  log: Pick<PluginLog, "error">;
   setFileEngineBinding: (fileId: string, connectionId: string, database: string | undefined) => void;
   getActiveFileId: () => string | null;
 };
@@ -69,21 +69,21 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
           return;
         }
         if (action.outputTarget === "newQuery" || action.outputTarget === "output") {
-          const file = await deps.createUntitledFile({
+          await deps.createUntitledFile({
             mimeType: "application/sql",
             extension: "sql",
-            title: action.label.replace(/[<>:"/\\|?*]/g, "_").slice(0, 100)
+            title: action.label.replace(/[<>:"/\\|?*]/g, "_").slice(0, 100),
+            initialContent: rendered
           });
-          deps.applyRecoveredContent(file.fileId, rendered);
           return;
         }
         if (action.outputTarget === "newQueryAndExecute") {
           const file = await deps.createUntitledFile({
             mimeType: "application/sql",
             extension: "sql",
-            title: action.label.replace(/[<>:"/\\|?*]/g, "_").slice(0, 100)
+            title: action.label.replace(/[<>:"/\\|?*]/g, "_").slice(0, 100),
+            initialContent: rendered
           });
-          deps.applyRecoveredContent(file.fileId, rendered);
           setTimeout(() => {
             deps.queryEngines.execute({ fileId: file.fileId, text: rendered });
           }, 0);
@@ -107,9 +107,9 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
         const file = await deps.createUntitledFile({
           mimeType: "application/sql",
           extension: "sql",
-          title: `${action.label.replace(/[<>:"/\\|?*]/g, "_").slice(0, 100)} - Result`
+          title: `${action.label.replace(/[<>:"/\\|?*]/g, "_").slice(0, 100)} - Result`,
+          initialContent: combinedText
         });
-        deps.applyRecoveredContent(file.fileId, combinedText);
         deps.setFileEngineBinding(file.fileId, node.connectionId, database);
         return;
       }
@@ -118,9 +118,9 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
         const file = await deps.createUntitledFile({
           mimeType: "application/sql",
           extension: "sql",
-          title: `${action.label.replace(/[<>:"/\\|?*]/g, "_").slice(0, 100)} - Result`
+          title: `${action.label.replace(/[<>:"/\\|?*]/g, "_").slice(0, 100)} - Result`,
+          initialContent: rendered
         });
-        deps.applyRecoveredContent(file.fileId, rendered);
         deps.setFileEngineBinding(file.fileId, node.connectionId, database);
         setTimeout(() => {
           deps.queryEngines.execute({ fileId: file.fileId, text: rendered, ...(action.outputId ? { outputId: action.outputId } : {}), format: "plain" });
@@ -131,13 +131,19 @@ export function createTreeActionProvider(deps: TreeActionProviderDeps): void {
       if (action.outputTarget === "output") {
         const activeFileId = deps.getActiveFileId();
         if (!activeFileId) return;
-        deps.applyRecoveredContent(activeFileId, rendered);
-        deps.setFileEngineBinding(activeFileId, node.connectionId, database);
-        deps.queryEngines.execute({ fileId: activeFileId, text: rendered, ...(action.outputId ? { outputId: action.outputId } : {}), format: "plain" });
+        // A quick command on the node's connection: the active file only lends its output panel
+        deps.queryEngines.execute({
+          fileId: activeFileId,
+          text: rendered,
+          engineId: "jdbc",
+          engineState,
+          ...(action.outputId ? { outputId: action.outputId } : {}),
+          format: "plain"
+        });
         return;
       }
     } catch (error) {
-      addFrontendLogEntry("error", "TreeActionProvider", `Execution failed for '${action.id}': ${error instanceof Error ? error.message : String(error)}`);
+      deps.log.error(`Tree action '${action.label}' failed`, error);
     }
   }
 

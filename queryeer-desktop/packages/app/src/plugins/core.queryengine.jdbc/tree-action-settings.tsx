@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CollectionSettingsListEditor, useCollectionSettingsPersistence } from "./jdbc-components";
-import { InlineMonacoEditor, WhenExpressionEditor } from "../core.commands/WhenExpressionEditor";
+import type { PluginContext } from "@queryeer/api/plugin/Plugin";
+import type { NativeQueryOutputInfo } from "@queryeer/api/queryengine/NativeQueryEngineExtension";
 import type { TreeAction, TreeActionMode, TreeActionOutputTarget } from "./tree-action-types";
 import { getTreeActionRegistry } from "./tree-action-registry";
 import {
@@ -8,7 +9,6 @@ import {
   subscribeTreeActionTemplates,
   type TreeActionTemplateContribution
 } from "./tree-action-template-registry";
-import { getOutputRegistry } from "../core.queryengine/output/OutputRegistry";
 import "./tree-action-settings.css";
 
 void React;
@@ -17,6 +17,9 @@ type Props = {
   value: unknown;
   readonly: boolean;
   setValue: (next: unknown) => void;
+  components: Pick<PluginContext["components"], "WhenExpressionEditor" | "InlineCodeEditor">;
+  /** The outputs to offer for an action's output (`queryEngines.getOutputs()`). */
+  outputs: NativeQueryOutputInfo[];
 };
 
 const MODE_OPTIONS: { value: TreeActionMode; label: string }[] = [
@@ -48,7 +51,8 @@ function generateId(): string {
   return `tree-action-${Date.now().toString(36)}`;
 }
 
-export function TreeActionsSettingsEditor({ value, readonly, setValue }: Props): JSX.Element {
+export function TreeActionsSettingsEditor({ value, readonly, setValue, components, outputs }: Props): JSX.Element {
+  const { WhenExpressionEditor, InlineCodeEditor } = components;
   const [actions, setActions] = useState<TreeAction[]>(() => parseActions(value));
   const [templates, setTemplates] = useState<TreeActionTemplateContribution[]>(() => listTreeActionTemplates());
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("__empty__");
@@ -177,7 +181,7 @@ export function TreeActionsSettingsEditor({ value, readonly, setValue }: Props):
           <div className="settings-field">
             <label className="settings-field-label">Query Template</label>
             <div className="tree-action-query-editor">
-              <InlineMonacoEditor
+              <InlineCodeEditor
                 value={action.query}
                 language="sql"
                 height={180}
@@ -225,7 +229,7 @@ export function TreeActionsSettingsEditor({ value, readonly, setValue }: Props):
               }}
             >
               <option value="">(default output)</option>
-              {getOutputRegistry().getSelectablePrimaryContributors().map((c) => (
+              {outputs.map((c) => (
                 <option key={c.id} value={c.id}>{c.title}</option>
               ))}
             </select>

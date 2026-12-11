@@ -95,7 +95,8 @@ export function registerQueryPlanActions(context: PlanActionsContext): Disposabl
 
   // With Actual Plan pressed, a normal run (no intent of its own) asks for the actual plan
   const unregisterProvider = getQueryEngineService().registerExecutionContextProvider((params) => {
-    if (!params.fileId || params.options?.intent) {
+    // A standalone run (e.g. a tree action shown in this file's output) isn't the file's query
+    if (!params.fileId || params.options?.intent || params.standalone) {
       return undefined;
     }
     const file = context.files.getFile(params.fileId);

@@ -25,7 +25,6 @@ import type { TreeAction } from "./tree-action-types";
 import { TreeActionsSettingsEditor } from "./tree-action-settings";
 import { createTreeActionProvider } from "./tree-action-provider";
 import { setJdbcPluginContext } from "./jdbc-context";
-import { getEditorRegistryHost } from "../../core/plugin-runtime/ExtensionRegistry";
 import { createJdbcAssistantTools, loadDeepSnapshot } from "./jdbc-assistant-tools";
 import { registerJdbcFlowNodeContribution } from "./flow-node-contribution";
 import { buildSchemaGraph } from "./jdbc-schema-graph-builder";
@@ -408,9 +407,14 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     });
 
     context.queryEngines.onQueryEvent("jdbc", (event, executeContext) => {
+      const standaloneConnectionId = (executeContext.engineState as { connectionId?: unknown } | undefined)?.connectionId;
       if (event.method === "queryengine.failed" && executeContext.fileId) {
         // A query on a connection whose driver isn't installed: offer to install it
-        const connection = findEnabledJdbcConnection(context.files.getFile(executeContext.fileId)?.engineBinding?.connectionId);
+        const connection = findEnabledJdbcConnection(
+          executeContext.standalone
+            ? (typeof standaloneConnectionId === "string" ? standaloneConnectionId : undefined)
+            : context.files.getFile(executeContext.fileId)?.engineBinding?.connectionId
+        );
         if (connection) {
           context.jdbcDrivers.offerInstall(connection.dialectId);
         }
@@ -419,7 +423,8 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       if (event.method !== "queryengine.completed") {
         return;
       }
-      if (!executeContext.fileId) {
+      // A tree action's run in this file's output panel: not the file's session or database
+      if (!executeContext.fileId || executeContext.standalone) {
         return;
       }
       const file = context.files.getFile(executeContext.fileId);
@@ -480,9 +485,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       queryEngines: context.queryEngines,
       expressions: context.expressions,
       createUntitledFile: (options) => context.fileMediator.createUntitledFile(options),
-      applyRecoveredContent: (fileId, content) => {
-        getEditorRegistryHost().applyRecoveredContent(fileId, content);
-      },
+      log: context.log,
       setFileEngineBinding: (fileId, connectionId, database) => {
         initJdbcFileBinding(fileId, connectionId, database, context.files);
       },
@@ -493,7 +496,13 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     context.settings.registerAdvancedRenderer({
       id: TREE_ACTIONS_SETTING_ID,
       render: ({ value, setValue, readonly }) => (
-        <TreeActionsSettingsEditor value={value} setValue={setValue} readonly={readonly} />
+        <TreeActionsSettingsEditor
+          value={value}
+          setValue={setValue}
+          readonly={readonly}
+          components={context.components}
+          outputs={context.queryEngines.getOutputs()}
+        />
       )
     });
     context.settings.registerSettings({

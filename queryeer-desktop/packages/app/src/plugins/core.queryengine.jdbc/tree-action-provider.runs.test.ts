@@ -5,10 +5,6 @@ import type { TreeAction } from "./tree-action-types";
 import { createTreeActionProvider } from "./tree-action-provider";
 import { getTreeActionRegistry } from "./tree-action-registry";
 
-vi.mock("../core.panel.console/console-state", () => ({
-  addFrontendLogEntry: vi.fn()
-}));
-
 const node: JdbcTreeNode = {
   id: "conn-1::db",
   connectionId: "conn-1",
@@ -42,7 +38,7 @@ function setup(action: Omit<TreeAction, "id" | "label" | "when">) {
       evaluateWhen: vi.fn(() => true)
     },
     createUntitledFile: vi.fn(async () => ({ fileId: "new-file" })),
-    applyRecoveredContent: vi.fn(),
+    log: { error: vi.fn() },
     setFileEngineBinding: vi.fn(),
     getActiveFileId: vi.fn((): string | null => "active-file")
   };
@@ -62,13 +58,20 @@ describe("tree actions run through the public query engine API", () => {
     getTreeActionRegistry().setActions([]);
   });
 
-  it("runs an execute action into the active editor's file, with its output in plain text", async () => {
+  it("runs an execute action on the node's connection in the active editor's output, without touching the editor", async () => {
     const { deps, run } = setup({ query: "select 1", mode: "execute", outputTarget: "output", outputId: "core.queryengine.output.text" });
 
     await run();
 
-    expect(deps.setFileEngineBinding).toHaveBeenCalledWith("active-file", "conn-1", "sales");
-    expect(deps.queryEngines.execute).toHaveBeenCalledWith({ fileId: "active-file", text: "select 1", outputId: "core.queryengine.output.text", format: "plain" });
+    expect(deps.setFileEngineBinding).not.toHaveBeenCalled();
+    expect(deps.queryEngines.execute).toHaveBeenCalledWith({
+      fileId: "active-file",
+      text: "select 1",
+      engineId: "jdbc",
+      engineState: { connectionId: "conn-1", database: "sales" },
+      outputId: "core.queryengine.output.text",
+      format: "plain"
+    });
   });
 
   it("runs an execute action in a new query tab", async () => {
@@ -99,6 +102,25 @@ describe("tree actions run through the public query engine API", () => {
       text: "select 3",
       engineState: { connectionId: "conn-1", database: "sales" }
     });
-    expect(deps.applyRecoveredContent).toHaveBeenCalledWith("new-file", "1");
+    expect(deps.createUntitledFile).toHaveBeenCalledWith(expect.objectContaining({ title: "Action - Result", initialContent: "1" }));
+  });
+
+  it("puts a rendered query in a new query tab", async () => {
+    const { deps, run } = setup({ query: "select 4", mode: "render", outputTarget: "newQuery" });
+
+    await run();
+
+    expect(deps.createUntitledFile).toHaveBeenCalledWith(expect.objectContaining({ title: "Action", initialContent: "select 4" }));
+    expect(deps.queryEngines.execute).not.toHaveBeenCalled();
+  });
+
+  it("logs a failing action to the Console with its label", async () => {
+    const { deps, run } = setup({ query: "select 5", mode: "execute", outputTarget: "newQuery" });
+    const failure = new Error("connection refused");
+    deps.queryEngines.executeAndCollect.mockRejectedValueOnce(failure);
+
+    await run();
+
+    expect(deps.log.error).toHaveBeenCalledWith("Tree action 'Action' failed", failure);
   });
 });
