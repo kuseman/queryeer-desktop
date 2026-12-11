@@ -26,7 +26,6 @@ import { TreeActionsSettingsEditor } from "./tree-action-settings";
 import { createTreeActionProvider } from "./tree-action-provider";
 import { setJdbcPluginContext } from "./jdbc-context";
 import { createJdbcAssistantTools, loadDeepSnapshot } from "./jdbc-assistant-tools";
-import { registerJdbcFlowNodeContribution } from "./flow-node-contribution";
 import { buildSchemaGraph } from "./jdbc-schema-graph-builder";
 import { SchemaTableNode } from "./SchemaTableNode";
 import { GRAPH_DOCUMENT_EDITOR_ID } from "@queryeer/api/graph/constants";
@@ -100,8 +99,6 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
       treeActions: createJdbcTreeActionRegistry(),
       treeContextMenu: getJdbcTreeContextMenuRegistry()
     }));
-
-    registerJdbcFlowNodeContribution();
 
     context.files.capabilities.registerLabel?.("application/sql", "SQL Query");
     context.files.capabilities.registerPreferredNewFileMimeType?.("application/sql", 10);

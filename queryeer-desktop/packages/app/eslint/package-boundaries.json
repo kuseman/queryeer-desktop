@@ -1,12 +1,6 @@
 {
   "plugins/core.queryengine.jdbc": {
-    "allowed": [
-      "plugins/core.flow/flow-environment",
-      "plugins/core.flow/flow-node-type-contributions",
-      "plugins/core.flow/qflow-codelens",
-      "plugins/core.flow/types",
-      "plugins/core.queryengine/flow-query-execution"
-    ],
+    "allowed": [],
     "allowedInTests": [
       "core/plugin-runtime/plugin-services",
       "plugins/core.security/service",

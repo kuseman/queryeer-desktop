@@ -94,14 +94,14 @@ describe("qflow completion", () => {
     const lineContent = lines[2] ?? "";
 
     const completions = getQflowCompletionsAtPosition(document, 3, lineContent.length + 1, lineContent);
-    expect(completions.map((item) => item.label)).toEqual(["jdbc.query", "payloadbuilder.query"]);
+    expect(completions.map((item) => item.label)).toEqual(["payloadbuilder.query"]);
   });
 
   it("routes action completions by node type", () => {
     const source = [
       "%%queryeer-flow",
       "id: first",
-      "type: jdbc.query",
+      "type: payloadbuilder.query",
       "%%",
       "select * from src",
       "",
