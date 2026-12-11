@@ -63,6 +63,11 @@ function formatRowsPlain(context: OutputContext): string[] {
   const lines: string[] = [];
   for (const set of context.resultSets) {
     lines.push(`Result set ${set.resultSetIndex + 1}`);
+    // What the grid shows above a result set, e.g. its connection, database and execution time
+    const metadata = Object.entries(set.metadata ?? {});
+    if (metadata.length > 0) {
+      lines.push(metadata.map(([key, value]) => `${key}: ${value}`).join("   "));
+    }
     lines.push(set.schema.columns.map((col) => col.name).join(" | "));
     for (const row of set.rows) {
       lines.push(row.map((cell) => stringifyCell(cell)).join(" | "));

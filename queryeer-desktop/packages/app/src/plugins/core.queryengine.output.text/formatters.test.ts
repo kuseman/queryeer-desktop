@@ -248,6 +248,27 @@ describe("text output formatters", () => {
     expect(lines).not.toContain("Press F5 or click Run to execute a query.");
   });
 
+  it("shows a result set's metadata under its heading in plain text", () => {
+    const formatter = resolveTextOutputFormatter("plain");
+    const lines = formatter.format(
+      makeContext({
+        state: "idle",
+        rowsTargetPrimaryId: "core.queryengine.output.text",
+        resultSets: [
+          {
+            resultSetIndex: 0,
+            schema: { columns: [{ name: "id", type: "int" }] },
+            rows: [[1]],
+            rowLimitExceeded: false,
+            metadata: { Connection: "Sales", Database: "orders" }
+          }
+        ]
+      })
+    );
+
+    expect(lines.slice(0, 3)).toEqual(["Result set 1", "Connection: Sales   Database: orders", "id"]);
+  });
+
   it("does not show idle hint when no rows exist", () => {
     const formatter = resolveTextOutputFormatter("plain");
     const lines = formatter.format(
