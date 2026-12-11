@@ -1,34 +1,32 @@
-import { disposeOnCleanup, filesAreStructurallyIdentical } from "./jdbc-utils";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
-import { getGraphDocumentRepository } from "../core.graph/GraphDocumentRepository";
-import { getVisibleVertexIds, setAllVerticesVisible, subscribeToVisibleVertices, toggleVisibleVertex } from "../core.graph/graph-visible-vertices-store";
-import "./JdbcSchemaGraphPanel.css";
+import type { FileEntity } from "@queryeer/api/files/FileEntity";
+import type { GraphDocument } from "@queryeer/api/graph";
+import { getGraphDocumentRepository } from "./GraphDocumentRepository";
+import { getVisibleVertexIds, setAllVerticesVisible, subscribeToVisibleVertices, toggleVisibleVertex } from "./graph-visible-vertices-store";
 
-export function JdbcSchemaGraphPanel({ context }: { context: PluginContext }): ReactNode {
+/** The sidebar list of the active graph's vertices, to filter them and pick the ones the graph editor shows. */
+export function GraphVerticesView({ context }: { context: PluginContext }): ReactNode {
   const [activeFileId, setActiveFileId] = useState<string | null>(() => context.fileMediator.getActiveFileId());
-  const [files, setFiles] = useState(() => context.files.listFiles());
+  const [activeFile, setActiveFile] = useState<FileEntity | null>(() => (activeFileId ? context.files.getFile(activeFileId) ?? null : null));
   const [query, setQuery] = useState("");
-  const [graph, setGraph] = useState(() => {
-    const initialFileId = context.fileMediator.getActiveFileId();
-    const initialFile = initialFileId ? context.files.getFile(initialFileId) : undefined;
-    return initialFile ? getGraphDocumentRepository().getGraphForFile(initialFile) : null;
-  });
+  const [graph, setGraph] = useState<GraphDocument | null>(() => (activeFile ? getGraphDocumentRepository().getGraphForFile(activeFile) : null));
 
   useEffect(() => {
-    return disposeOnCleanup(context.fileMediator.onActiveFileChanged((id) => setActiveFileId(id)));
+    const subscription = context.fileMediator.onActiveFileChanged((id) => setActiveFileId(id));
+    return () => subscription.dispose();
   }, [context.fileMediator]);
 
   useEffect(() => {
-    return disposeOnCleanup(context.files.subscribe((next) => {
-      setFiles((previous) => filesAreStructurallyIdentical(previous, next) ? previous : next);
-    }));
-  }, [context.files]);
-
-  const activeFile = useMemo(() => {
-    if (!activeFileId) return null;
-    return files.find((f) => f.fileId === activeFileId) ?? null;
-  }, [activeFileId, files]);
+    const read = () => {
+      const next = activeFileId ? context.files.getFile(activeFileId) ?? null : null;
+      // A new object on every change of any file: keep the one we have while this file's identity holds
+      setActiveFile((previous) => (previous && next && previous.fileId === next.fileId && previous.uri === next.uri ? previous : next));
+    };
+    read();
+    const subscription = context.files.subscribe(read);
+    return () => subscription.dispose();
+  }, [activeFileId, context.files]);
 
   useEffect(() => {
     if (!activeFile) {
@@ -66,7 +64,7 @@ export function JdbcSchemaGraphPanel({ context }: { context: PluginContext }): R
     if (graphId) toggleVisibleVertex(graphId, id, visible);
   }, [graphId]);
 
-  const vertices = graph?.vertices ?? [];
+  const vertices = useMemo(() => graph?.vertices ?? [], [graph]);
 
   const filtered = useMemo(() => {
     if (!query) return vertices;
@@ -87,37 +85,37 @@ export function JdbcSchemaGraphPanel({ context }: { context: PluginContext }): R
 
   if (!graph || vertices.length === 0) {
     return (
-      <div className="jdbc-schema-graph-panel">
-        <div className="jdbc-schema-graph-empty">No schema graph is active.</div>
+      <div className="graph-vertices-view">
+        <div className="graph-vertices-empty">No graph is active.</div>
       </div>
     );
   }
 
   return (
-    <div className="jdbc-schema-graph-panel">
-      <div className="jdbc-schema-graph-search">
+    <div className="graph-vertices-view">
+      <div className="graph-vertices-search">
         <input
           type="text"
-          placeholder="Filter tables..."
+          placeholder="Filter vertices..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      <div className="jdbc-schema-graph-count">
-        <button type="button" className="jdbc-schema-graph-toggle-all" onClick={handleToggleAll}>
+      <div className="graph-vertices-count">
+        <button type="button" className="graph-vertices-toggle-all" onClick={handleToggleAll}>
           {allVisible ? "Deselect all" : "Select all"}
         </button>
         <span>{visibleVertexIds.size}/{vertices.length}</span>
       </div>
-      <div className="jdbc-schema-graph-list">
+      <div className="graph-vertices-list">
         {filtered.map((v) => (
-          <label key={v.id} className="jdbc-schema-graph-item">
+          <label key={v.id} className="graph-vertices-item">
             <input
               type="checkbox"
               checked={visibleVertexIds.has(v.id)}
               onChange={(e) => toggle(v.id, e.target.checked)}
             />
-            <span className="jdbc-schema-graph-item-label">{v.label}</span>
+            <span className="graph-vertices-item-label">{v.label}</span>
           </label>
         ))}
       </div>

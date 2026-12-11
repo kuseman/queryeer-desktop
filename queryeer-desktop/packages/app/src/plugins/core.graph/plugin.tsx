@@ -7,7 +7,9 @@ import { GRAPH_DOCUMENT_EDITOR_ID, GRAPH_DOCUMENT_EXTENSION, GRAPH_DOCUMENT_MIME
 import { GraphIcon } from "./GraphIcon";
 import { getEditorRegistryHost } from "../../core/plugin-runtime/ExtensionRegistry";
 import { getGraphDocumentRepository } from "./GraphDocumentRepository";
+import { GraphVerticesView } from "./GraphVerticesView";
 import "./graph.css";
+import "./GraphVerticesView.css";
 
 function GraphDocumentEditor({ activeFile }: { activeFile?: FileEntity }): JSX.Element {
   const [graph, setGraph] = useState<GraphDocument | null>(() => activeFile ? getGraphDocumentRepository().getGraphForFile(activeFile) : null);
@@ -114,6 +116,19 @@ export const coreGraphPlugin: Plugin = {
       priority: 500,
       canSplit: true,
       render: ({ activeFile } = {}) => <GraphDocumentEditor activeFile={activeFile} />
+    });
+
+    // Any file the graph editor shows, also a plugin's (e.g. a JDBC schema graph)
+    context.layout.registerView({
+      id: "core.graph.vertices",
+      title: "Graph Vertices",
+      defaultZone: "primarySidebar",
+      order: 35,
+      canCollapse: true,
+      flex: 1,
+      minHeight: 80,
+      when: `activeFile?.editorId == '${GRAPH_DOCUMENT_EDITOR_ID}'`,
+      render: () => <GraphVerticesView context={context} />
     });
   }
 };

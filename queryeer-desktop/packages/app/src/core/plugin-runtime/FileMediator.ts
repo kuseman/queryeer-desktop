@@ -243,6 +243,8 @@ export function createFileMediator(options: FileMediatorOptions): FileMediator {
           throw new Error("createUntitledFile: initialContent is not supported by this host");
         }
         seedFileContent(file.fileId, createOptions.initialContent);
+        // Dirty now, also for an editor that takes the content without marking it (e.g. the graph editor)
+        filesRegistry.markDirty(file.fileId);
       }
 
       return file;

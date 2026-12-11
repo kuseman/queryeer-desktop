@@ -121,11 +121,12 @@ class GraphDocumentRepository implements EditorContentRepository {
     const existing = this.modelsByFileId.get(fileId);
     if (existing) {
       existing.graph = graph;
-      this.notify(fileId);
-      return;
+    } else {
+      this.modelsByFileId.set(fileId, createModel(fileId, "", graph));
     }
-    this.modelsByFileId.set(fileId, createModel(fileId, "", graph));
     this.notify(fileId);
+    // Like the text editors when they take recovered content: the workspace backs it up
+    this.notifyDirty(fileId, content);
   }
 
   public onContentDirty(listener: (fileId: string, text: string) => void): () => void {

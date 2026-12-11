@@ -9,7 +9,6 @@ import {
 } from "../core.flow/flow-node-type-contributions";
 import { getJdbcTreeContextMenuRegistry, resetJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
 import type { JdbcTreeNode } from "./jdbc-navigation-types";
-import { getGraphDocumentRepository } from "../core.graph/GraphDocumentRepository";
 import {
   JDBC_SCHEMA_GRAPH_EXTENSION,
   JDBC_SCHEMA_GRAPH_MIME_TYPE
@@ -231,6 +230,7 @@ function createContext(): PluginContext {
     },
     expressions: { registerNamespace: vi.fn(() => ({ dispose: vi.fn() })), evaluateWhen: vi.fn(() => true), renderTemplate: vi.fn(async (template: string) => template) },
     graphNodeTypes: { registerNodeType: vi.fn(), unregisterNodeType: vi.fn(), getComponent: vi.fn(), getAll: vi.fn(() => new Map()) },
+    graphs: { setGraph: vi.fn() },
     outline: {
       registerOutlineProvider: vi.fn(),
       registerSupplementaryOutlineProvider: vi.fn(),
@@ -244,7 +244,7 @@ function createContext(): PluginContext {
       onActiveEditorChanged: vi.fn(() => ({ dispose: vi.fn() }))
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    components: { FrameworkEditor: vi.fn() as any, PasswordFieldInput: vi.fn() as any, CollectionSettingsListEditor: vi.fn() as any, useCollectionSettingsPersistence: vi.fn() as any, TimeSeriesChart: vi.fn() as any, WhenExpressionEditor: vi.fn() as any, InlineCodeEditor: vi.fn() as any, ContextMenu: vi.fn() as any },
+    components: { FrameworkEditor: vi.fn() as any, PasswordFieldInput: vi.fn() as any, CollectionSettingsListEditor: vi.fn() as any, useCollectionSettingsPersistence: vi.fn() as any, TimeSeriesChart: vi.fn() as any, WhenExpressionEditor: vi.fn() as any, InlineCodeEditor: vi.fn() as any, ContextMenu: vi.fn() as any, GraphHandle: vi.fn() as any },
     about: { registerChangelog: vi.fn() },
     notifications: createNotificationMock(),
     assistant: createAssistantRegistryMock(),
@@ -316,7 +316,6 @@ describe("core.queryengine.jdbc plugin integration", () => {
     mocks.executeQueryForFlowMock.mockResolvedValue({ rowsAffected: 1, rows: [{ ok: true }], preview: "select 1" });
     clearFlowNodeTypeContributionsForTests();
     resetJdbcTreeContextMenuRegistry();
-    getGraphDocumentRepository().clearForTests();
   });
 
   it("offers dialect plugins its registries as JDBC_SERVICE", () => {
@@ -399,11 +398,6 @@ describe("core.queryengine.jdbc plugin integration", () => {
     const context = createContext();
 
     coreQueryEngineJdbcPlugin.activate(context);
-
-    const schemaGraphView = (context.layout.registerView as ReturnType<typeof vi.fn>).mock.calls
-      .map((call: unknown[]) => call[0] as { id?: string; when?: string })
-      .find((view) => view.id === "core.queryengine.jdbc.schemaGraph");
-    expect(schemaGraphView?.when).toBe(`activeFile?.mimeType == '${JDBC_SCHEMA_GRAPH_MIME_TYPE}'`);
 
     const items = getJdbcTreeContextMenuRegistry().getItemsForNode({
       id: "database-1",
@@ -503,16 +497,51 @@ describe("core.queryengine.jdbc plugin integration", () => {
     expect(context.fileMediator.createUntitledFile).toHaveBeenCalledWith({
       mimeType: JDBC_SCHEMA_GRAPH_MIME_TYPE,
       extension: JDBC_SCHEMA_GRAPH_EXTENSION,
-      title: "ER Diagram - Orders"
+      title: "ER Diagram - Orders",
+      initialContent: expect.stringContaining('"id":"er-Orders"')
     });
     const update = (context.files.updateFile as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[1] as
-      | { dirtyVsDisk?: boolean; metadata?: Record<string, unknown> }
+      | { metadata?: Record<string, unknown> }
       | undefined;
-    expect(update?.dirtyVsDisk).toBe(true);
     expect(update?.metadata?.schemaSource).toBe("jdbc");
     expect(update?.metadata?.workspaceTransient).toBeUndefined();
-    expect(context.files.markDirty).toHaveBeenCalledWith("schema-graph-file");
-    expect(getGraphDocumentRepository().getModelForFile("schema-graph-file")?.getContent()).toContain("er-Orders");
+  });
+
+  it("replaces an open schema diagram's graph when the live refresh finishes", async () => {
+    const context = createContext();
+    mocks.invokeMock.mockResolvedValue([]);
+    const createdFile: FileEntity = {
+      fileId: "schema-graph-file",
+      version: 0,
+      uri: "untitled:ER%20Diagram%20-%20Orders.qjdbcgraph",
+      mimeType: JDBC_SCHEMA_GRAPH_MIME_TYPE,
+      dirtyVsBackend: false,
+      dirtyVsDisk: true,
+      diskState: "inSync",
+      openedAt: new Date().toISOString(),
+      metadata: {}
+    };
+    (context.fileMediator.createUntitledFile as ReturnType<typeof vi.fn>).mockResolvedValue(createdFile);
+    coreQueryEngineJdbcPlugin.activate(context);
+    const node = {
+      id: "database-1",
+      connectionId: "conn-1",
+      dialectId: "jdbc",
+      kind: "database",
+      nodeType: "container",
+      name: "Orders",
+      attributes: {},
+      isExpanded: false,
+      isLoaded: true,
+      isLoading: false,
+      loadError: undefined,
+      childIds: []
+    } satisfies JdbcTreeNode;
+
+    await getJdbcTreeContextMenuRegistry().getItemsForNode(node).find((item) => item.id === "core.queryengine.jdbc.showSchemaDiagram")?.onSelect();
+    await vi.waitFor(() => expect(context.graphs.setGraph).toHaveBeenCalled());
+
+    expect(context.graphs.setGraph).toHaveBeenCalledWith("schema-graph-file", expect.objectContaining({ id: "er-Orders" }));
   });
 
   it("resolves JDBC flow connection through core.flow local mapping", async () => {

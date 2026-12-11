@@ -29,6 +29,9 @@ import { createSymbolActionRegistry } from "../../plugins/core.queryengine/symbo
 import { createWhenExpressionRegistry } from "../../plugins/core.commands/when-expression-variable-registry";
 import { createPluginExpressions } from "../../plugins/core.expressions/plugin-expressions";
 import { getGraphNodeTypeRegistry } from "../../plugins/core.graph/graph-node-type-registry";
+import { createGraphDocumentService } from "../../plugins/core.graph/graph-document-service";
+import { Handle } from "../../plugins/core.graph/graph-primitives";
+import type { GraphHandleProps } from "@queryeer/api/graph/GraphNodeTypeExtension";
 import { registerChangelog } from "../../plugins/core.about/about-service.js";
 import { toDisposable } from "./disposables";
 import { attributeContext, ContributionOwnership, type ContributionOwners } from "./ContributionOwnership";
@@ -221,6 +224,7 @@ export class PluginHost {
       whenExpressions: createWhenExpressionRegistry(),
       expressions: createPluginExpressions(),
       graphNodeTypes: getGraphNodeTypeRegistry(),
+      graphs: createGraphDocumentService(this.extensionRegistry.createFilesRegistry()),
       about: { registerChangelog },
       notifications: getNotificationService(),
       assistant: this.extensionRegistry.createAssistantRegistry(),
@@ -239,7 +243,9 @@ export class PluginHost {
         TimeSeriesChart,
         WhenExpressionEditor,
         InlineCodeEditor: InlineMonacoEditor,
-        ContextMenu: ContextMenuSurface
+        ContextMenu: ContextMenuSurface,
+        // React Flow's Handle: GraphHandleProps' positions are its Position values
+        GraphHandle: Handle as unknown as ComponentType<GraphHandleProps>
       }
     };
 

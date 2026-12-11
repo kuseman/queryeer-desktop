@@ -1579,6 +1579,17 @@ await context.timeseries.openDashboard("overview", { connectionId });
 
 ---
 
+### 7.18 Graphs (since 0.27)
+
+Queryeer's graph editor (`GRAPH_DOCUMENT_EDITOR_ID` from `@queryeer/api/graph/constants`) shows a `GraphDocument` (`@queryeer/api/graph`): vertices, edges, layout and properties. A plugin shows its own graphs in it, e.g. a database's schema:
+
+- **A file type for them.** Register a MIME type with `files.registerMimeResolver`, and `files.registerEditorResolver((file) => file.mimeType === MY_GRAPH_MIME_TYPE ? GRAPH_DOCUMENT_EDITOR_ID : undefined)`.
+- **A new graph.** `fileMediator.createUntitledFile({ mimeType, extension, title, initialContent: JSON.stringify(graph) })`. The file is dirty until the user saves it.
+- **A new graph for an open file**, e.g. after a refresh: `context.graphs.setGraph(fileId, graph)`. The editor shows it and the file is marked dirty. It throws for a file that isn't open.
+- **Your own vertex look.** `graphNodeTypes.registerNodeType({ kind, component })` renders the vertices of that `kind` with your component, which gets `{ data: { vertex, direction }, selected }`. Place `context.components.GraphHandle` in it where edges attach: `type` (`"source"` or `"target"`), `position` (`"top"`, `"right"`, `"bottom"` or `"left"`) and an `id` that an edge's `sourceHandle` or `targetHandle` names. Use it rather than bundling `@xyflow/react`: handles of a second copy of React Flow don't connect.
+
+The "Graph Vertices" view in the sidebar lists the active graph's vertices, to filter them and pick the ones the editor shows, for every file the graph editor shows.
+
 ## 8. Debugging & Testing
 
 ### 8.1 Frontend Debugging
@@ -2126,9 +2137,9 @@ Frontend:
   `context.jdbcDrivers` stays, and gains the driver-state members `getDriverState`, `subscribeToDriverStates`, `offerInstall`, `installDriver`, `restartBackend` and `openDriverSettings` (§7.12). A plugin that uses `context.services` or these members needs Queryeer 0.27: declare `>=0.27.0 <1.0.0` as its `frontend.apiVersion`.
 - **Query plans for any engine** (§7.8): `context.queryEngines.registerQueryPlanSupport(engineId, { supportsQueryPlan, subscribe? })`. Estimated Plan and Actual Plan are core's now, for every engine that registers it; JDBC dialects still turn them on with `supportsQueryPlan`. Their command ids changed from `core.queryengine.jdbc.showEstimatedPlan` and `core.queryengine.jdbc.toggleActualPlan` to `core.queryengine.showEstimatedPlan` and `core.queryengine.toggleActualPlan`.
 - **The command context** (§7.4): `context.commands.getContext()`, `onContextChanged(listener)` and `createContextScope(id)`, so a plugin's view can put its selection in the context, and `context.expressions.evaluateWhen(expression, values?)` and `renderTemplate(template, values?)` to evaluate against it.
-- **Components and more for a plugin's own views and settings:** `context.components.WhenExpressionEditor` and `InlineCodeEditor` (§7.7), `context.components.ContextMenu` (§7.5), `context.queryEngines.getOutputs()` (§7.8), and `context.log` (§7.11).
+- **Components and more for a plugin's own views and settings:** `context.components.WhenExpressionEditor` and `InlineCodeEditor` (§7.7), `context.components.ContextMenu` (§7.5), `context.components.GraphHandle` and `context.graphs.setGraph` (§7.18), `context.queryEngines.getOutputs()` (§7.8), and `context.log` (§7.11).
 - **Smaller additions:** `context.backend.getState()` and `onStateChanged(listener)` (§5.5.1), `context.quickcommand.open(query?, { when? })` (§7.9), `outputId`, `format`, `engineId` and `engineState` on `queryEngines.execute`, and `queryEngines.executeAndCollect` (§7.8).
-- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport`, `executeAndCollect` and `getOutputs`, a fake `components` needs `WhenExpressionEditor`, `InlineCodeEditor` and `ContextMenu`, a whole `PluginContext` needs `log`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
+- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport`, `executeAndCollect` and `getOutputs`, a fake `components` needs `WhenExpressionEditor`, `InlineCodeEditor`, `ContextMenu` and `GraphHandle`, a whole `PluginContext` needs `graphs`, a whole `PluginContext` needs `log`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
 - **Settings:** the Database Drivers settings moved from the JDBC plugin's settings module to core's `core.jdbcdrivers`. The update check is now `core.jdbcdrivers.updateCheck.enabled`; a saved value is moved once at startup.
 
 ## Reference: Example Plugins

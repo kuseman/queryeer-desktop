@@ -184,13 +184,16 @@ describe("FileMediator.openFile", () => {
 describe("FileMediator.createUntitledFile", () => {
   it("seeds initial content for the new file", async () => {
     const seedFileContent = vi.fn();
-    const { mediator } = setupHarness({ seedFileContent });
+    const { mediator, registry } = setupHarness({ seedFileContent });
 
     const created = await mediator.createUntitledFile({ extension: "sql", mimeType: "application/sql", initialContent: "select 1" });
-    await mediator.createUntitledFile({ extension: "sql", mimeType: "application/sql" });
+    const empty = await mediator.createUntitledFile({ extension: "sql", mimeType: "application/sql" });
 
     expect(seedFileContent).toHaveBeenCalledTimes(1);
     expect(seedFileContent).toHaveBeenCalledWith(created.fileId, "select 1");
+    // Dirty whichever editor takes the content
+    expect(registry.createFilesRegistry().getFile(created.fileId)?.dirtyVsDisk).toBe(true);
+    expect(registry.createFilesRegistry().getFile(empty.fileId)?.dirtyVsDisk).toBe(false);
   });
 
   it("rejects initial content when the host cannot seed it", async () => {

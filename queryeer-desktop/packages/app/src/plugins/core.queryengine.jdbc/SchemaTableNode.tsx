@@ -1,6 +1,6 @@
 import type { GraphLayoutDirection, GraphProperty } from "@queryeer/api/graph";
-import type { GraphNodeTypeProps } from "@queryeer/api/graph/GraphNodeTypeExtension";
-import { Handle, Position } from "../core.graph/graph-primitives";
+import type { GraphHandlePosition, GraphNodeTypeProps } from "@queryeer/api/graph/GraphNodeTypeExtension";
+import { getJdbcPluginContext } from "./jdbc-context";
 import "./SchemaTableNode.css";
 
 type ColumnDisplay = {
@@ -19,21 +19,22 @@ function getColumnDisplay(property: GraphProperty): ColumnDisplay {
   };
 }
 
-function getHandlePositions(direction: GraphLayoutDirection | undefined): { source: Position; target: Position } {
+function getHandlePositions(direction: GraphLayoutDirection | undefined): { source: GraphHandlePosition; target: GraphHandlePosition } {
   switch (direction) {
     case "bottom-top":
-      return { source: Position.Top, target: Position.Bottom };
+      return { source: "top", target: "bottom" };
     case "left-right":
-      return { source: Position.Right, target: Position.Left };
+      return { source: "right", target: "left" };
     case "right-left":
-      return { source: Position.Left, target: Position.Right };
+      return { source: "left", target: "right" };
     case "top-bottom":
     default:
-      return { source: Position.Bottom, target: Position.Top };
+      return { source: "bottom", target: "top" };
   }
 }
 
 export function SchemaTableNode({ data, selected }: GraphNodeTypeProps): JSX.Element {
+  const { GraphHandle: Handle } = getJdbcPluginContext().components;
   const vertex = data.vertex;
   const columnsGroup = vertex.properties?.find((g) => g.id === "columns");
   const columns = columnsGroup?.properties.map(getColumnDisplay) ?? [];
@@ -72,8 +73,8 @@ export function SchemaTableNode({ data, selected }: GraphNodeTypeProps): JSX.Ele
               {col.isPk && <span className="schema-table-badge schema-table-badge-pk" title="Primary Key">PK</span>}
               {col.isFk && <span className="schema-table-badge schema-table-badge-fk" title="Foreign Key">FK</span>}
             </span>
-            {col.isPk && <Handle type="target" position={Position.Left} id={`pk:${col.name}`} className="schema-table-col-handle schema-table-col-handle-pk" />}
-            {col.isFk && <Handle type="source" position={Position.Right} id={`fk:${col.name}`} className="schema-table-col-handle schema-table-col-handle-fk" />}
+            {col.isPk && <Handle type="target" position="left" id={`pk:${col.name}`} className="schema-table-col-handle schema-table-col-handle-pk" />}
+            {col.isFk && <Handle type="source" position="right" id={`fk:${col.name}`} className="schema-table-col-handle schema-table-col-handle-fk" />}
           </div>
         ))}
       </div>
