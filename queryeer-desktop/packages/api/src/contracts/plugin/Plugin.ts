@@ -39,6 +39,7 @@ import type {
 import type { PluginLog } from "./PluginLog.js";
 import type { ExpressionFunctionRegistry } from "../expressions/ExpressionRuntime.js";
 import type { SymbolActionRegistry } from "../queryengine/SymbolActionTemplateContribution.js";
+import type { TableActionRegistry } from "../settings/TableActionTemplateContribution.js";
 import type { JdbcTreeActionRegistry } from "../settings/TreeActionTemplateContribution.js";
 import type {
   CollectionSettingsListEditorProps,
@@ -119,6 +120,8 @@ export type PluginContext = {
   jdbcTreeActions: JdbcTreeActionRegistry;
   /** Templates for the user's symbol actions (Settings → Symbol Actions). */
   symbolActions: SymbolActionRegistry;
+  /** Templates for the user's table actions (Settings → Table Actions), on rows of the result grid. Since 0.27. */
+  tableActions: TableActionRegistry;
   /** Autocompletion variables and ready-made expressions for when-expressions in settings. */
   whenExpressions: WhenExpressionRegistry;
   /** Functions for expressions in templates and when-expressions (`fn.<namespace>.<name>`). Since 0.24. */

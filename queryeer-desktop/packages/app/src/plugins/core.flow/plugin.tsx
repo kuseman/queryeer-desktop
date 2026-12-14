@@ -125,16 +125,10 @@ export const coreFlowPlugin: Plugin = {
         const seed = [
           "%%queryeer-flow",
           "id: node-1",
-          "type: payloadbuilder.query",
+          "type: query",
           "description: \"First flow node\"",
-          "payloadbuilder:",
-          "  defaultCatalogAlias: search",
-          "  catalogs:",
-          "    search:",
-          "      provider: elasticsearch",
           "%%",
-          "select *",
-          "from search._doc"
+          "select 1 as demo"
         ].join("\n");
         getEditorRegistryHost().applyRecoveredContent(created.fileId, seed);
       }

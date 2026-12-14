@@ -215,6 +215,7 @@ function createContext(): PluginContext {
     jdbcDialects: { registerDialect: vi.fn(() => ({ dispose: vi.fn() })) },
     jdbcTreeActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     symbolActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
+    tableActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     whenExpressions: {
       registerTemplates: vi.fn(() => ({ dispose: vi.fn() })),
       registerVariables: vi.fn(() => ({ dispose: vi.fn() }))
@@ -314,7 +315,7 @@ describe("core.queryengine.jdbc plugin integration", () => {
     const jdbc = services
       .forPlugin({ id: "dialect", name: "Dialect", version: "1.0.0" }, (id) => id === provider.id)
       .require(JDBC_SERVICE);
-    expect(Object.keys(jdbc).sort()).toEqual(["dialects", "treeActions", "treeContextMenu"]);
+    expect(Object.keys(jdbc).sort()).toEqual(["connections", "dialects", "treeActions", "treeContextMenu"]);
     // The same registry as the deprecated context.jdbcDialects
     const registration = jdbc.dialects.registerDialect({ dialectId: "service-test" });
     expect(getJdbcDialect("service-test")).toEqual({ dialectId: "service-test" });

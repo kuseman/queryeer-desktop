@@ -95,11 +95,13 @@ vi.mock("./environment-settings", () => ({
   getPayloadbuilderEnvironments: () => mocks.getEnvironments()
 }));
 
-vi.mock("../core.settings/service", () => ({
-  getCoreSettingsService: () => ({
-    openModalForSetting: mocks.openModalForSettingMock
-  }),
-  onCoreSettingsServiceInitialized: () => () => {}
+vi.mock("./payloadbuilder-context", () => ({
+  getPayloadbuilderPluginContext: () => ({
+    settings: {
+      open: mocks.openModalForSettingMock,
+      subscribe: () => ({ dispose: () => {} })
+    }
+  })
 }));
 
 import { PayloadbuilderCatalogSidebar } from "./PayloadbuilderCatalogSidebar";

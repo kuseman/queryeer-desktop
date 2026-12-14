@@ -49,6 +49,13 @@ describe("queryeer/package-boundary", () => {
     expect(lint("plugins/example/plugin.ts", code, options).map((message) => message.line)).toEqual([1, 2, 3, 4]);
   });
 
+  it("allows the folders that go into the same package", () => {
+    const code = 'import { shared } from "../example.part/shared";';
+    expect(lint("plugins/example/plugin.ts", code, { ...options, with: ["plugins/example.part"] })).toEqual([]);
+    expect(lint("plugins/example/plugin.ts", code, options)).toHaveLength(1);
+    expect(lint("plugins/example.part/plugin.ts", 'import { own } from "../example/own";', { ...options, with: ["plugins/example.part"] })).toEqual([]);
+  });
+
   it("lets tests also use the test-only gaps", () => {
     const code = 'import { generateConnectionId } from "../../core/utils/ids";';
     expect(lint("plugins/example/plugin.test.ts", code, options)).toEqual([]);
@@ -56,10 +63,16 @@ describe("queryeer/package-boundary", () => {
   });
 });
 
-/** Every relative import (and vi.mock path) in a folder, as paths relative to src/ without extension. */
-function importsOf(folder) {
-  const folderDir = join(srcDir, folder);
+/** Every relative import (and vi.mock path) in a package's folders, as paths relative to src/ without extension. */
+function importsOf(folders) {
   const used = { prod: new Set(), test: new Set() };
+  for (const folder of folders) {
+    collectImports(join(srcDir, folder), used);
+  }
+  return used;
+}
+
+function collectImports(folderDir, used) {
   for (const name of readdirSync(folderDir, { recursive: true })) {
     if (!/\.(ts|tsx)$/.test(name)) {
       continue;
@@ -72,13 +85,12 @@ function importsOf(folder) {
       used[kind].add(target.replace(/\.(js|jsx|ts|tsx)$/, ""));
     }
   }
-  return used;
 }
 
 describe("eslint/package-boundaries.json", () => {
-  for (const [folder, { allowed, allowedInTests = [] }] of Object.entries(packageBoundaries)) {
+  for (const [folder, { with: withFolders = [], allowed, allowedInTests = [] }] of Object.entries(packageBoundaries)) {
     it(`lists only gaps ${folder} still uses, so the list shrinks as they close`, () => {
-      const used = importsOf(folder);
+      const used = importsOf([folder, ...withFolders]);
       // A gap only tests use belongs in allowedInTests
       expect(allowed.filter((entry) => !used.prod.has(entry))).toEqual([]);
       expect(allowedInTests.filter((entry) => !used.test.has(entry))).toEqual([]);

@@ -2,7 +2,9 @@
 
 Status: step 1 implemented on `feature/api-0.27.0` (2026-12-07), as below, with these differences:
 - **The definitions live in `@queryeer/api`.** `PluginServices` and `serviceKey` are in `plugin/PluginServices`; `JdbcService`/`JDBC_SERVICE` and `PayloadbuilderService`/`PAYLOADBUILDER_SERVICE` are in `queryengine/`. The engine packages re-export them, as they do every other type since 0.24, and the definitions move into the packages with the rest in step 2. The reason: the app builds only against `@queryeer/api`. The two keys are declared with a cast (`"queryengine.jdbc" as ServiceKey<JdbcService>`) rather than `serviceKey()`, so those files import types only.
-- **`JdbcService` has no `connections` yet.** It comes with step 3, when the payloadbuilder JDBC catalog needs it.
+- **`JdbcService.connections`** came with step 3 (2026-12-14): `list()` (summaries without credentials: `connectionId`, `title`, `dialectId`, `enabled`) and `listDatabases(connectionId)`. No `subscribe`: the catalog panel reads the list when it renders.
+- **Steps 2 and 3 as a lint rule, not as workspace packages (2026-12-14).** `eslint/package-boundaries.json` lists the folders that become packages; `queryeer/package-boundary` lets them import only npm packages, `@queryeer/*` and their own package's folders (`with`), and the allowlist of gaps only shrinks. Both are empty now for JDBC (`plugins/core.queryengine.jdbc`) and payloadbuilder (`plugins/core.queryengine.payloadbuilder` with its filesystem, http and JDBC catalog folders); only test-only gaps are left. Closed along the way: `context.tableActions`, `JDBC_SERVICE.connections`, and the flow node types of both engines (removed, see `CORE_FLOW_V2_DIRECTION.md`).
+- **The type definitions stay in `@queryeer/api` for now.** `PluginContext` still has the deprecated `jdbcDialects`, `jdbcTreeActions`, `jdbcTreeContextMenu` and `payloadbuilderCatalog`, and keeps `jdbcDrivers`, so moving the types into the engine packages would make `@queryeer/api` depend on them. They move when the deprecated members are removed; the packages' re-exports mean plugins' imports don't change.
 - **Decisions taken (2026-12-06):** `jdbcDrivers` stays in core (decision 1), and decisions 2 and 3 stand as written.
 
 ## Why
@@ -75,7 +77,7 @@ export type JdbcService = {
 };
 ```
 
-Today the payloadbuilder JDBC catalog imports `getConfiguredJdbcConnections` and `getJdbcDatabaseCache` from JDBC's internals. The exact shape of `connections` is settled in step 2, when the payloadbuilder package compiles against `@queryeer/jdbc-api` alone.
+As built (step 3): `connections: { list(): JdbcConnectionSummary[]; listDatabases(connectionId): Promise<string[]> }`; see the status at the top.
 
 **`@queryeer/payloadbuilder-api`**
 

@@ -8,20 +8,12 @@ const configuredConnectionsMock = vi.hoisted(() => vi.fn(() => [
     connectionId: "conn-a",
     title: "Reports",
     dialectId: "jdbc",
-    url: "jdbc:postgresql://localhost/reports",
     enabled: true
   }
 ]));
 
-vi.mock("../core.queryengine.jdbc/jdbc-settings", () => ({
-  getConfiguredJdbcConnections: configuredConnectionsMock
-}));
-
-vi.mock("../core.queryengine.jdbc/jdbc-database-cache", () => ({
-  getJdbcDatabaseCache: () => ({
-    load: loadMock
-  })
-}));
+// What the JDBC plugin offers as JDBC_SERVICE.connections
+const connections = { list: configuredConnectionsMock, listDatabases: loadMock };
 
 import { getPayloadbuilderCatalogContribution } from "../core.queryengine.payloadbuilder/catalog-contributions";
 import { registerPayloadbuilderJdbcCatalogContribution } from "./payloadbuilder-jdbc-catalog-contribution";
@@ -45,7 +37,6 @@ describe("payloadbuilder jdbc catalog contribution", () => {
         connectionId: "conn-a",
         title: "Reports",
         dialectId: "jdbc",
-        url: "jdbc:postgresql://localhost/reports",
         enabled: true
       }
     ]);
@@ -64,7 +55,7 @@ describe("payloadbuilder jdbc catalog contribution", () => {
   });
 
   it("loads databases for selected jdbc connection", async () => {
-    registerPayloadbuilderJdbcCatalogContribution();
+    registerPayloadbuilderJdbcCatalogContribution(connections);
     const contribution = getPayloadbuilderCatalogContribution("jdbc");
     expect(contribution).toBeDefined();
     expect(contribution).toMatchObject({
@@ -72,10 +63,6 @@ describe("payloadbuilder jdbc catalog contribution", () => {
       title: "SQL Database",
       defaultAlias: "jdbc"
     });
-    expect(await contribution?.flowMappingFields?.[0]?.listOptions?.({})).toEqual([{
-      value: "conn-a",
-      label: "Reports"
-    }]);
     const renderPanel = contribution?.renderPanel;
     if (!renderPanel) {
       throw new Error("Expected jdbc contribution renderPanel");
@@ -104,7 +91,7 @@ describe("payloadbuilder jdbc catalog contribution", () => {
   });
 
   it("persists default connectionId when missing", async () => {
-    registerPayloadbuilderJdbcCatalogContribution();
+    registerPayloadbuilderJdbcCatalogContribution(connections);
     const contribution = getPayloadbuilderCatalogContribution("jdbc");
     expect(contribution).toBeDefined();
     const renderPanel = contribution?.renderPanel;
@@ -137,18 +124,16 @@ describe("payloadbuilder jdbc catalog contribution", () => {
         connectionId: "conn-a",
         title: "Reports",
         dialectId: "jdbc",
-        url: "jdbc:postgresql://localhost/reports",
         enabled: true
       },
       {
         connectionId: "conn-disabled",
         title: "Disabled",
         dialectId: "jdbc",
-        url: "jdbc:postgresql://localhost/disabled",
         enabled: false
       }
     ]);
-    registerPayloadbuilderJdbcCatalogContribution();
+    registerPayloadbuilderJdbcCatalogContribution(connections);
     const contribution = getPayloadbuilderCatalogContribution("jdbc");
     expect(contribution).toBeDefined();
     const renderPanel = contribution?.renderPanel;
@@ -185,7 +170,7 @@ describe("payloadbuilder jdbc catalog contribution", () => {
   });
 
   it("does not auto-select first connection after connection was explicitly cleared", async () => {
-    registerPayloadbuilderJdbcCatalogContribution();
+    registerPayloadbuilderJdbcCatalogContribution(connections);
     const contribution = getPayloadbuilderCatalogContribution("jdbc");
     expect(contribution).toBeDefined();
     const renderPanel = contribution?.renderPanel;
@@ -220,11 +205,10 @@ describe("payloadbuilder jdbc catalog contribution", () => {
         connectionId: "conn-disabled",
         title: "Disabled",
         dialectId: "jdbc",
-        url: "jdbc:postgresql://localhost/disabled",
         enabled: false
       }
     ]);
-    registerPayloadbuilderJdbcCatalogContribution();
+    registerPayloadbuilderJdbcCatalogContribution(connections);
     const contribution = getPayloadbuilderCatalogContribution("jdbc");
 
     expect(contribution?.resolveRuntimeProperties?.({

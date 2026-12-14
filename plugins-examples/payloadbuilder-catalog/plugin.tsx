@@ -14,16 +14,6 @@ const weatherCatalogContribution: PayloadbuilderCatalogContribution = {
   renderPanel: (props: PayloadbuilderCatalogPanelProps) => (
     <WeatherCatalogPanel {...props} />
   ),
-  flowMappingFields: [
-    {
-      id: "defaultCategory",
-      label: "Default Category",
-      placeholder: "fruit or vegetable",
-      kind: "text",
-      required: false,
-      persistAsLabel: false
-    }
-  ],
   filterPersistedProperties: (properties) => {
     return properties as Record<string, unknown>;
   },

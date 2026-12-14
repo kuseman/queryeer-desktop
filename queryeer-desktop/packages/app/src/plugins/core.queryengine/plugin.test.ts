@@ -258,6 +258,7 @@ function createContext(fileOrFiles: FileEntity | FileEntity[]): PluginContext {
     jdbcDialects: { registerDialect: vi.fn(() => ({ dispose: vi.fn() })) },
     jdbcTreeActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     symbolActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
+    tableActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     whenExpressions: {
       registerTemplates: vi.fn(() => ({ dispose: vi.fn() })),
       registerVariables: vi.fn(() => ({ dispose: vi.fn() }))

@@ -16,10 +16,10 @@ export default tseslint.config(
     }
   },
   // Plugin folders that become their own packages may only import public API and the listed gaps (F28)
-  ...Object.entries(packageBoundaries).map(([folder, { allowed, allowedInTests }]) => ({
-    files: [`src/${folder}/**/*.{ts,tsx}`],
+  ...Object.entries(packageBoundaries).map(([folder, { with: withFolders = [], allowed, allowedInTests }]) => ({
+    files: [folder, ...withFolders].map((entry) => `src/${entry}/**/*.{ts,tsx}`),
     plugins: { queryeer: packageBoundary },
-    rules: { "queryeer/package-boundary": ["error", { folder, allowed, allowedInTests }] }
+    rules: { "queryeer/package-boundary": ["error", { folder, with: withFolders, allowed, allowedInTests }] }
   })),
   {
     files: ["src/main/**/*.ts", "src/preload/**/*.ts"],

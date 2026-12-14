@@ -1,4 +1,4 @@
-import { getCoreSettingsService } from "../core.settings/service";
+import { findPayloadbuilderPluginContext } from "./payloadbuilder-context";
 
 export const PAYLOADBUILDER_CATALOG_INSTANCES_SETTING_ID =
   "core.queryengine.payloadbuilder.catalogInstances";
@@ -49,12 +49,6 @@ export function parseCatalogAliasDefinitions(
 }
 
 export function getConfiguredCatalogAliases(): PayloadbuilderCatalogAliasDefinition[] {
-  const service = getCoreSettingsService();
-  if (!service) {
-    return [];
-  }
-
-  return parseCatalogAliasDefinitions(
-    service.getValue(PAYLOADBUILDER_CATALOG_INSTANCES_SETTING_ID)
-  );
+  const value = findPayloadbuilderPluginContext()?.settings.getValue(PAYLOADBUILDER_CATALOG_INSTANCES_SETTING_ID);
+  return value === undefined ? [] : parseCatalogAliasDefinitions(value);
 }

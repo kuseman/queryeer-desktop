@@ -1,5 +1,6 @@
 import { getExpressionRuntime } from "../core.expressions/runtime";
 import type { FlowDocument, FlowNode } from "./types";
+import { listFlowNodeTypeContributions } from "./flow-node-type-contributions";
 
 const ROOT_METADATA_KEYS = [
   "id",
@@ -408,7 +409,7 @@ function createActionCompletions(nodeType: string): QflowCompletionItem[] {
   const normalizedNodeType = nodeType.trim().toLowerCase();
   if (normalizedNodeType === "query"
     || normalizedNodeType === "sql"
-    || normalizedNodeType === "payloadbuilder.query") {
+    || normalizedNodeType.endsWith(".query")) {
     return [
       ...QUERY_ACTION_SUGGESTIONS.map((keyword, index) => ({
         label: keyword,
@@ -467,14 +468,13 @@ function createMetadataCompletions(context: Extract<QflowCompletionContext, { ki
   }
 
   if (context.key === "type" && context.indent === 0) {
-    return [
-      {
-        label: "payloadbuilder.query",
-        kind: "keyword",
-        insertText: "payloadbuilder.query",
-        sortText: "011_type_payloadbuilder_query"
-      }
-    ];
+    // The registered node types; none until flow's rework (documentation/CORE_FLOW_V2_DIRECTION.md)
+    return listFlowNodeTypeContributions().map((contribution, index) => ({
+      label: contribution.id,
+      kind: "keyword" as const,
+      insertText: contribution.id,
+      sortText: `010_type_${String(index).padStart(2, "0")}_${contribution.id}`
+    }));
   }
 
   return [];

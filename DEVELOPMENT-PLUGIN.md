@@ -345,7 +345,7 @@ A frontend plugin offers an API to the plugins that depend on it through `contex
 
 | Key | Package | Service | Provided by |
 |-----|---------|---------|-------------|
-| `JDBC_SERVICE` | `@queryeer/jdbc-api` | `JdbcService`: `dialects`, `treeActions`, `treeContextMenu` | `core.queryengine.jdbc` |
+| `JDBC_SERVICE` | `@queryeer/jdbc-api` | `JdbcService`: `dialects`, `treeActions`, `treeContextMenu`, `connections` | `core.queryengine.jdbc` |
 | `PAYLOADBUILDER_SERVICE` | `@queryeer/payloadbuilder-api` | `PayloadbuilderService`: `catalogs` | `core.queryengine.payloadbuilder` |
 
 ```ts
@@ -1477,16 +1477,18 @@ Write the whole array back with the other connections unchanged, including field
 
 ### 7.12.2 Action templates
 
-Users define their own query actions in settings: **Tree Actions** run on a node in the SQL Databases tree, **Symbol Actions** on a symbol under the cursor in the editor. A plugin offers ready-made ones as templates; the user creates an action from a template, and nothing runs until they do.
+Users define their own query actions in settings: **Tree Actions** run on a node in the SQL Databases tree, **Symbol Actions** on a symbol under the cursor in the editor, **Table Actions** on rows of a result grid. A plugin offers ready-made ones as templates; the user creates an action from a template, and nothing runs until they do.
 
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `services.require(JDBC_SERVICE).treeActions.registerTemplate(template)` (before 0.27 `jdbcTreeActions`) | `Disposable` | `TreeActionTemplateContribution`: `id`, `title`, `description?`, `order?`, `action` (`label`, `when`, `query`, `mode`: `"execute"` or `"render"`, `outputTarget`: `"output"`, `"clipboard"`, `"newQuery"` or `"newQueryAndExecute"`, `outputId?`, `order?`) |
 | `symbolActions.registerTemplate(template)` | `Disposable` | `SymbolActionTemplateContribution`: `id`, `title`, `description?`, `order?`, `action` (`label`, `when`, `query`, `order?`; `outputId?` can be set but symbol actions don't use it yet) |
+| `tableActions.registerTemplate(template)` (since 0.27) | `Disposable` | `TableActionTemplateContribution`: `id`, `title`, `description?`, `order?`, `action` (`label`, `when`, `query`, `mode`: `"execute"` or `"render"`, `outputTarget`: `"output"`, `"clipboard"`, `"newFile"` or `"newFileAndExecute"`, `order?`) |
 
 A later template with the same `id` replaces an earlier one, and disposing a replaced registration does nothing. `${…}` in a query is replaced with the expression's value. What the expressions can read:
 
 - **Tree action:** `when` and `query` see the command context (§7.4, so `activeFile` too) plus the clicked node as `node`: `kind`, `name`, `fullName`, `nodeType`, `connectionId`, `dialectId` and `attributes` (e.g. `node.attributes.catalog`, the node's database).
+- **Table action:** `when` and `query` see the command context plus `tableData`: `columns` (`name`, `type`), `rows` (objects by column name), `primaryRowIndex`, `selectedRowIndexes` and `selectedColumnIndexes`, e.g. `${fn.sql.literal(tableData.rows[tableData.primaryRowIndex].id)}`.
 - **Symbol action:** `when` sees the command context plus `symbol`: `kind`, `name`, `fullName`, `detail` and `attributes`. The `query` sees **only** `symbol`, not `activeFile`. The query runs in the file, so it can use the file's current database through SQL (e.g. MySQL's `DATABASE()`).
 
 ```ts
@@ -2138,8 +2140,11 @@ Frontend:
 - **Query plans for any engine** (§7.8): `context.queryEngines.registerQueryPlanSupport(engineId, { supportsQueryPlan, subscribe? })`. Estimated Plan and Actual Plan are core's now, for every engine that registers it; JDBC dialects still turn them on with `supportsQueryPlan`. Their command ids changed from `core.queryengine.jdbc.showEstimatedPlan` and `core.queryengine.jdbc.toggleActualPlan` to `core.queryengine.showEstimatedPlan` and `core.queryengine.toggleActualPlan`.
 - **The command context** (§7.4): `context.commands.getContext()`, `onContextChanged(listener)` and `createContextScope(id)`, so a plugin's view can put its selection in the context, and `context.expressions.evaluateWhen(expression, values?)` and `renderTemplate(template, values?)` to evaluate against it.
 - **Components and more for a plugin's own views and settings:** `context.components.WhenExpressionEditor` and `InlineCodeEditor` (§7.7), `context.components.ContextMenu` (§7.5), `context.components.GraphHandle` and `context.graphs.setGraph` (§7.18), `context.queryEngines.getOutputs()` (§7.8), and `context.log` (§7.11).
+- **The user's JDBC connections** (§3.3.4): `JDBC_SERVICE.connections.list()` gives each connection's `connectionId`, `title`, `dialectId` and `enabled`, without credentials, and `listDatabases(connectionId)` its databases, e.g. for a catalog panel that picks a connection.
+- **Table action templates** (§7.12.2): `context.tableActions.registerTemplate(template)`, like `symbolActions`.
+- **Removed:** `flowMappingFields` on a payloadbuilder catalog contribution, and the `PayloadbuilderCatalogFlowMappingField` type. Only Queryeer's flow editor read them, and its payloadbuilder and JDBC node types are gone until flow is reworked. Delete the field.
 - **Smaller additions:** `context.backend.getState()` and `onStateChanged(listener)` (§5.5.1), `context.quickcommand.open(query?, { when? })` (§7.9), `outputId`, `format`, `engineId` and `engineState` on `queryEngines.execute`, and `queryEngines.executeAndCollect` (§7.8).
-- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport`, `executeAndCollect` and `getOutputs`, a fake `components` needs `WhenExpressionEditor`, `InlineCodeEditor`, `ContextMenu` and `GraphHandle`, a whole `PluginContext` needs `graphs`, a whole `PluginContext` needs `log`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
+- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport`, `executeAndCollect` and `getOutputs`, a fake `components` needs `WhenExpressionEditor`, `InlineCodeEditor`, `ContextMenu` and `GraphHandle`, a whole `PluginContext` needs `graphs` and `tableActions`, a fake `JdbcService` needs `connections`, a whole `PluginContext` needs `log`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
 - **Settings:** the Database Drivers settings moved from the JDBC plugin's settings module to core's `core.jdbcdrivers`. The update check is now `core.jdbcdrivers.updateCheck.enabled`; a saved value is moved once at startup.
 
 ## Reference: Example Plugins

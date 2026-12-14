@@ -1,8 +1,7 @@
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
 import type { FilesRegistry } from "@queryeer/api/files/FilesRegistry";
 import type { PayloadbuilderEngineState } from "@queryeer/api/backend/Types";
-import { registerTableActionTemplate } from "../core.queryengine.output.table/table-action-template-registry";
-import { getCoreSettingsService, onCoreSettingsServiceInitialized } from "../core.settings/service";
+import { setPayloadbuilderPluginContext } from "./payloadbuilder-context";
 import { CatalogInstancesSettingsEditor } from "./CatalogInstancesSettingsEditor";
 import { PayloadbuilderEnvironmentsSettingsEditor } from "./PayloadbuilderEnvironmentsSettingsEditor";
 import { getPayloadbuilderCatalogStore, type PayloadbuilderCatalogStore } from "./catalog-store";
@@ -23,7 +22,6 @@ import {
   subscribePayloadbuilderCatalogContributions
 } from "./catalog-contributions";
 import { LetterPIcon } from "./LetterPIcon";
-import { registerPayloadbuilderFlowNodeContribution } from "./flow-node-contribution";
 
 const PLB_SESSION_ID_METADATA_KEY = "core.queryengine.payloadbuilder.sessionId";
 
@@ -39,6 +37,7 @@ export const coreQueryEnginePayloadbuilderPlugin: Plugin = {
     providesCapabilities: ["query.engine.payloadbuilder"]
   },
   activate: (context) => {
+    setPayloadbuilderPluginContext(context);
     context.whenExpressions.registerVariables([
       { name: "activeFile.metadata.core.queryengine.payloadbuilder.enabledCatalogs", type: "string", description: "Comma-separated enabled PayloadBuilder catalog aliases (e.g. 'es1,oss2')" },
       { name: "activeFile.metadata.core.queryengine.payloadbuilder.selectedEnvironment", type: "string", description: "Title of the selected PayloadBuilder environment (e.g. 'Production')" },
@@ -65,7 +64,7 @@ export const coreQueryEnginePayloadbuilderPlugin: Plugin = {
       }
     });
 
-    registerTableActionTemplate({
+    context.tableActions.registerTemplate({
       id: "core.queryengine.payloadbuilder.tableAction.correlatedDocuments",
       title: "Payloadbuilder Correlated Documents",
       description: "Find documents correlated by a common ID within a ±5 minute window using @timestamp",
@@ -73,9 +72,9 @@ export const coreQueryEnginePayloadbuilderPlugin: Plugin = {
       action: {
         label: "Correlated documents of ${tableData.rows[tableData.primaryRowIndex].correlationId}",
         when: "activeFile.mimeType == 'application/plbsql' && tableData.columns.some(c => c.name == 'correlationId') && tableData.columns.some(c => c.name == '@timestamp')",
-        query: "SELECT *\nFROM _doc\nWHERE correlationId = ${fn.sql.literal(tableData.rows[tableData.primaryRowIndex].correlationId)}\nAND \"@timestamp\" >= '${fn.date.add(tableData.rows[tableData.primaryRowIndex][\"@timestamp\"], \"minute\", -5)}'\nAND \"@timestamp\" <= '${fn.date.add(tableData.rows[tableData.primaryRowIndex][\"@timestamp\"], \"minute\", 5)}'",
+        query: "USE es\n\nSELECT *\nFROM es#_doc\nWHERE correlationId = ${fn.sql.literal(tableData.rows[tableData.primaryRowIndex].correlationId)}\nAND \"@timestamp\" >= '${fn.date.add(tableData.rows[tableData.primaryRowIndex][\"@timestamp\"], \"minute\", -5)}'\nAND \"@timestamp\" <= '${fn.date.add(tableData.rows[tableData.primaryRowIndex][\"@timestamp\"], \"minute\", 5)}'",
         mode: "render",
-        outputTarget: "newFile"
+        outputTarget: "newFileAndExecute"
       }
     });
 
@@ -87,8 +86,6 @@ export const coreQueryEnginePayloadbuilderPlugin: Plugin = {
 
     // For catalog plugins; the same registry as the deprecated context.payloadbuilderCatalog
     context.services.provide(PAYLOADBUILDER_SERVICE, () => ({ catalogs: createPayloadbuilderCatalogRegistry() }));
-
-    registerPayloadbuilderFlowNodeContribution();
 
     context.files.capabilities.registerLabel?.("application/plbsql", "Payloadbuilder");
     context.files.capabilities.registerPreferredNewFileMimeType?.("application/plbsql", 20);
@@ -197,23 +194,18 @@ export const coreQueryEnginePayloadbuilderPlugin: Plugin = {
       ]
     });
 
-    const settingsService = getCoreSettingsService();
-    if (settingsService) {
-      settingsService.refreshSchemaFromRegistry();
-      void settingsService.syncRegistryModules();
-      void adaptCatalogInstancesSettings(settingsService);
-    }
-
-    onCoreSettingsServiceInitialized((initializedSettingsService) => {
-      void adaptCatalogInstancesSettings(initializedSettingsService);
-    });
-
-    subscribePayloadbuilderCatalogContributions(() => {
-      const service = getCoreSettingsService();
-      if (!service) {
+    // Each catalog gets an alias: once when settings have loaded (the subscription's first call) and when a catalog
+    // is added. Not on every settings change, or a row the user just removed would come back at once.
+    let adaptedOnLoad = false;
+    context.settings.subscribe(() => {
+      if (adaptedOnLoad) {
         return;
       }
-      void adaptCatalogInstancesSettings(service);
+      adaptedOnLoad = true;
+      void adaptCatalogInstancesSettings(context.settings);
+    });
+    subscribePayloadbuilderCatalogContributions(() => {
+      void adaptCatalogInstancesSettings(context.settings);
     });
 
     context.layout.registerTabTitle({
@@ -254,8 +246,7 @@ export const coreQueryEnginePayloadbuilderPlugin: Plugin = {
       title: "Open Payloadbuilder Catalog Alias Mapping",
       category: "Preferences",
       handler: () => {
-        const service = getCoreSettingsService();
-        service?.openModalForSetting(PAYLOADBUILDER_CATALOG_INSTANCES_SETTING_ID);
+        context.settings.open(PAYLOADBUILDER_CATALOG_INSTANCES_SETTING_ID);
       }
     });
 

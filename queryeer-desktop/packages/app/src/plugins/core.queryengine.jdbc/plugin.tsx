@@ -7,6 +7,7 @@ import {
   getConfiguredJdbcConnections,
   parseJdbcConnectionDefinitions
 } from "./jdbc-settings";
+import { getJdbcDatabaseCache } from "./jdbc-database-cache";
 import { getJdbcSessionStore } from "./jdbc-session-store";
 import { DatabaseIcon } from "./DatabaseIcon";
 import { getJdbcNavigationStore } from "./jdbc-navigation-store";
@@ -97,7 +98,16 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     context.services.provide(JDBC_SERVICE, () => ({
       dialects: createJdbcDialectRegistry(),
       treeActions: createJdbcTreeActionRegistry(),
-      treeContextMenu: getJdbcTreeContextMenuRegistry()
+      treeContextMenu: getJdbcTreeContextMenuRegistry(),
+      connections: {
+        list: () => getConfiguredJdbcConnections().map(({ connectionId, title, dialectId, enabled }) => ({
+          connectionId,
+          ...(title !== undefined ? { title } : {}),
+          dialectId,
+          enabled
+        })),
+        listDatabases: (connectionId) => getJdbcDatabaseCache().load(connectionId)
+      }
     }));
 
     context.files.capabilities.registerLabel?.("application/sql", "SQL Query");
