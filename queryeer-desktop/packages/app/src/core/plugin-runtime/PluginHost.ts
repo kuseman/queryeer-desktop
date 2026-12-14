@@ -26,6 +26,7 @@ import { getJdbcTreeContextMenuRegistry } from "../../plugins/core.queryengine.j
 import { createJdbcDialectRegistry } from "../../plugins/core.queryengine.jdbc/jdbc-dialect-registry";
 import { createJdbcTreeActionRegistry } from "../../plugins/core.queryengine.jdbc/tree-action-template-registry";
 import { createSymbolActionRegistry } from "../../plugins/core.queryengine/symbol-action-template-registry";
+import { createTableActionRegistry } from "../../plugins/core.queryengine.output.table/table-action-template-registry";
 import { createWhenExpressionRegistry } from "../../plugins/core.commands/when-expression-variable-registry";
 import { createPluginExpressions } from "../../plugins/core.expressions/plugin-expressions";
 import { getGraphNodeTypeRegistry } from "../../plugins/core.graph/graph-node-type-registry";
@@ -221,6 +222,7 @@ export class PluginHost {
       jdbcDialects: createJdbcDialectRegistry(),
       jdbcTreeActions: createJdbcTreeActionRegistry(),
       symbolActions: createSymbolActionRegistry(),
+      tableActions: createTableActionRegistry(),
       whenExpressions: createWhenExpressionRegistry(),
       expressions: createPluginExpressions(),
       graphNodeTypes: getGraphNodeTypeRegistry(),

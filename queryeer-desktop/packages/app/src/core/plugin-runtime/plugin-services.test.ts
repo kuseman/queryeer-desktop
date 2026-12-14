@@ -170,7 +170,8 @@ describe("PluginHost services", () => {
         context.services.provide(JDBC_SERVICE, () => ({
           dialects: context.jdbcDialects,
           treeActions: context.jdbcTreeActions,
-          treeContextMenu: context.jdbcTreeContextMenu
+          treeContextMenu: context.jdbcTreeContextMenu,
+          connections: { list: () => [], listDatabases: async () => [] }
         }));
         context.services.provide(PAYLOADBUILDER_SERVICE, () => ({ catalogs: context.payloadbuilderCatalog }));
       }

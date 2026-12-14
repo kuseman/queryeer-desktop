@@ -1,5 +1,4 @@
-import { getCoreSettingsService } from "../core.settings/service";
-import { parseSecretRefValue } from "../core.settings/secret-ref";
+import { findPayloadbuilderPluginContext } from "./payloadbuilder-context";
 
 export const PAYLOADBUILDER_ENVIRONMENTS_SETTING_ID =
   "core.queryengine.payloadbuilder.environments.values";
@@ -65,9 +64,15 @@ export function parsePayloadbuilderEnvironments(raw: unknown): PayloadbuilderEnv
 }
 
 export function getPayloadbuilderEnvironments(): PayloadbuilderEnvironment[] {
-  const service = getCoreSettingsService();
-  if (!service) {
-    return [];
+  const value = findPayloadbuilderPluginContext()?.settings.getValue(PAYLOADBUILDER_ENVIRONMENTS_SETTING_ID);
+  return value === undefined ? [] : parsePayloadbuilderEnvironments(value);
+}
+
+/** A stored secret's reference, `{ secretRef }`, or undefined for anything else. */
+function parseSecretRefValue(value: unknown): { secretRef: string } | undefined {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
   }
-  return parsePayloadbuilderEnvironments(service.getValue(PAYLOADBUILDER_ENVIRONMENTS_SETTING_ID));
+  const secretRef = (value as Record<string, unknown>).secretRef;
+  return typeof secretRef === "string" && secretRef.trim() ? { secretRef: secretRef.trim() } : undefined;
 }

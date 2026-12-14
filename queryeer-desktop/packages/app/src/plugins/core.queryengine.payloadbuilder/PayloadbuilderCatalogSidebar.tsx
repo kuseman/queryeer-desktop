@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getPayloadbuilderCatalogStore } from "./catalog-store";
-import { getCoreSettingsService, onCoreSettingsServiceInitialized } from "../core.settings/service";
+import { getPayloadbuilderPluginContext } from "./payloadbuilder-context";
 import { getPayloadbuilderCatalogContribution } from "./catalog-contributions";
 import { getPayloadbuilderEnvironments } from "./environment-settings";
 import { PAYLOADBUILDER_ENVIRONMENTS_SETTING_ID } from "./environment-settings";
@@ -13,22 +13,17 @@ export function PayloadbuilderCatalogSidebar({ fileId }: Props): JSX.Element {
   const [_revision, setRevision] = useState(0);
 
   useEffect(() => {
-    let unsubscribeSettingsValues: (() => void) | undefined;
     const unsubscribe = getPayloadbuilderCatalogStore().subscribe(() => {
       setRevision((prev) => prev + 1);
     });
-    const unsubscribeSettingsInit = onCoreSettingsServiceInitialized((settingsService) => {
-      unsubscribeSettingsValues?.();
-      unsubscribeSettingsValues = settingsService.subscribe(() => {
-        setRevision((prev) => prev + 1);
-      });
+    // Also once when settings have loaded
+    const settingsSubscription = getPayloadbuilderPluginContext().settings.subscribe(() => {
       setRevision((prev) => prev + 1);
     });
 
     return () => {
       unsubscribe();
-      unsubscribeSettingsValues?.();
-      unsubscribeSettingsInit();
+      settingsSubscription.dispose();
     };
   }, []);
 
@@ -86,9 +81,7 @@ export function PayloadbuilderCatalogSidebar({ fileId }: Props): JSX.Element {
                 title="Open environment settings"
                 aria-label="Open environment settings"
                 onClick={() => {
-                  getCoreSettingsService()?.openModalForSetting(
-                    PAYLOADBUILDER_ENVIRONMENTS_SETTING_ID
-                  );
+                  getPayloadbuilderPluginContext().settings.open(PAYLOADBUILDER_ENVIRONMENTS_SETTING_ID);
                 }}
               >
                 ⚙

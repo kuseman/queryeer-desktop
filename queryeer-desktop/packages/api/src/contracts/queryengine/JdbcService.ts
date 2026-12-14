@@ -15,6 +15,25 @@ export type JdbcService = {
   treeActions: JdbcTreeActionRegistry;
   /** Items in the SQL Databases tree's context menu. */
   treeContextMenu: JdbcTreeContextMenuRegistry;
+  /** The user's connections (Settings → SQL Databases), e.g. to pick one. */
+  connections: JdbcConnections;
+};
+
+/** A connection the user configured, without its credentials. Since 0.27. */
+export type JdbcConnectionSummary = {
+  connectionId: string;
+  /** What the user named it; may be empty. */
+  title?: string;
+  dialectId: string;
+  enabled: boolean;
+};
+
+/** Since 0.27. */
+export type JdbcConnections = {
+  /** All configured connections, enabled or not, in the user's order. Empty before settings have loaded. */
+  list: () => JdbcConnectionSummary[];
+  /** The connection's databases, cached like the SQL Databases tree's. Rejects when the connection fails. */
+  listDatabases: (connectionId: string) => Promise<string[]>;
 };
 
 /** `context.services.require(JDBC_SERVICE)`. Since 0.27. */

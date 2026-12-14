@@ -2,10 +2,10 @@ import { useMemo, useRef, useState } from "react";
 import type { SecretRefValue } from "@queryeer/api/security/Security";
 import {
   CollectionSettingsListEditor,
-  useCollectionSettingsPersistence
-} from "../core.settings/CollectionSettingsListEditor";
-import { copySettingSecrets } from "../core.settings/copy-secrets";
-import { PasswordFieldInput } from "../core.settings/PasswordFieldInput";
+  useCollectionSettingsPersistence,
+  copySettingSecrets,
+  PasswordFieldInput
+} from "./payloadbuilder-components";
 import { parsePayloadbuilderEnvironments } from "./environment-settings";
 
 type VariableRow = { id: string; key: string; value: string; secretRef?: SecretRefValue };

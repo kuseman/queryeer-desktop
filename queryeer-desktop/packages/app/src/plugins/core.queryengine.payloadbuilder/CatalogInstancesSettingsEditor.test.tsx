@@ -9,6 +9,13 @@ vi.mock("./catalog-contributions", () => ({
   subscribePayloadbuilderCatalogContributions: () => () => {}
 }));
 
+// The host's real settings components, as context.components hands them to the plugin
+vi.mock("./payloadbuilder-context", async () => {
+  const { CollectionSettingsListEditor, useCollectionSettingsPersistence } = await import("../core.settings/CollectionSettingsListEditor");
+  const context = { components: { CollectionSettingsListEditor, useCollectionSettingsPersistence } };
+  return { getPayloadbuilderPluginContext: () => context, findPayloadbuilderPluginContext: () => context };
+});
+
 import { CatalogInstancesSettingsEditor } from "./CatalogInstancesSettingsEditor";
 
 async function flush(): Promise<void> {

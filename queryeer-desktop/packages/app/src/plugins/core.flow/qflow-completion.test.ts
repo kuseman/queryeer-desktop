@@ -5,6 +5,7 @@ import {
   resolveQflowCompletionContext
 } from "./qflow-completion";
 import { parseQflowDocument } from "./qflow-parser";
+import { registerFlowNodeTypeContribution } from "./flow-node-type-contributions";
 
 function buildDocument() {
   const source = [
@@ -93,8 +94,15 @@ describe("qflow completion", () => {
     const { document, lines } = buildDocument();
     const lineContent = lines[2] ?? "";
 
+    const unregister = registerFlowNodeTypeContribution({
+      id: "example.query",
+      title: "Example Query",
+      execute: async () => ({ ok: true, output: { rowsAffected: 0 } })
+    });
+
     const completions = getQflowCompletionsAtPosition(document, 3, lineContent.length + 1, lineContent);
-    expect(completions.map((item) => item.label)).toEqual(["payloadbuilder.query"]);
+    unregister();
+    expect(completions.map((item) => item.label)).toEqual(["example.query"]);
   });
 
   it("routes action completions by node type", () => {

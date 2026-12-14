@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   CollectionSettingsListEditor,
   useCollectionSettingsPersistence
-} from "../core.settings/CollectionSettingsListEditor";
+} from "./payloadbuilder-components";
 import {
   listPayloadbuilderCatalogContributions,
   subscribePayloadbuilderCatalogContributions

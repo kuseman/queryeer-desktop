@@ -1,6 +1,6 @@
 # Core Flow (.qflow) v1 ADR + Spec
 
-Status: paused after contribution-first flow foundation. Direction for the rework: [CORE_FLOW_V2_DIRECTION.md](CORE_FLOW_V2_DIRECTION.md). Since 0.27 the `jdbc.query` node is removed (F28 API split).
+Status: paused after contribution-first flow foundation. Direction for the rework: [CORE_FLOW_V2_DIRECTION.md](CORE_FLOW_V2_DIRECTION.md). Since 0.27 the `jdbc.query` and `payloadbuilder.query` nodes are removed (F28 API split), with `core.queryengine/flow-query-execution.ts` and `flowMappingFields` on payloadbuilder catalogs; what follows describes v1 as it was.
 
 Scope: `queryeer-desktop` flow authoring/execution UX and client-side orchestration over existing query-engine execution.
 

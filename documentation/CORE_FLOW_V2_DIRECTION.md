@@ -22,8 +22,8 @@ The v1 foundation gets the hard part right (portable files with per-machine conn
 ## What holds v1 back
 
 - **Values are pasted into the query as text.** The executor renders `ctx` into the action text (`renderTemplate(action, { ctx })` in `core.flow/qflow-executor.ts`). That breaks on quoting and type differences, and invites injection.
-- **Results aren't visible where users expect them.** By design (v1 ADR-005), results stay in the sidebar `ctx` view. `core.queryengine/flow-query-execution.ts` collects every row in memory and keeps only the first result set. Users of a query tool expect a grid.
-- **Each engine has to build its own flow node.** The JDBC node (`jdbc.query`) was about 470 lines: connection picker, mapping, validation, code lens and a sidebar form. Every engine plugin would repeat that, and it ties engine plugins to core.flow internals. In 0.27 the JDBC node was removed for the F28 API split (the JDBC plugin must not import core.flow). The payloadbuilder node remains and imports core.flow the same way, so it needs the same decision when payloadbuilder moves to the plugins repo.
+- **Results aren't visible where users expect them.** By design (v1 ADR-005), results stay in the sidebar `ctx` view. v1's query nodes collected every row in memory (`executeAndCollect`) and kept only the first result set. Users of a query tool expect a grid.
+- **Each engine has to build its own flow node.** The JDBC node (`jdbc.query`) was about 470 lines: connection picker, mapping, validation, code lens and a sidebar form. Every engine plugin would repeat that, and it ties engine plugins to core.flow internals. In 0.27 both the JDBC node and the payloadbuilder node (`payloadbuilder.query`) were removed for the F28 API split: engine plugins must not import core.flow. Until v2, flow runs every node on its mock runner.
 - **Overlap with payloadbuilder.** Payloadbuilder already joins data across engines in one query. Flow must be about *sequence*, not a second way to combine data.
 
 ## v2 direction

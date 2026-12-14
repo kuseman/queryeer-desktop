@@ -5,26 +5,15 @@ import { PAYLOADBUILDER_SERVICE } from "@queryeer/api/queryengine/Payloadbuilder
 import { PluginServiceHost } from "../../core/plugin-runtime/plugin-services";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import type { PayloadbuilderCatalogContribution } from "./catalog-contributions";
-import {
-  clearFlowNodeTypeContributionsForTests,
-  getFlowNodeTypeContribution
-} from "../core.flow/flow-node-type-contributions";
 
 const mocks = vi.hoisted(() => ({
   registerExecutionContextProviderMock: vi.fn(),
   onQueryEventMock: vi.fn(),
-  executeQueryForFlowMock: vi.fn(),
   buildEngineStateMock: vi.fn(),
   applyEngineStatePatchMock: vi.fn(),
   initializeStoreMock: vi.fn(),
-  getCoreSettingsServiceMock: vi.fn<() => unknown | null>(() => null),
   listContributionsMock: vi.fn<() => PayloadbuilderCatalogContribution[]>(() => []),
-  subscribeContributionsMock: vi.fn<(listener: () => void) => () => void>(() => () => {}),
-  onSettingsInitializedMock: vi.fn<(listener: (service: unknown) => void) => () => void>(() => () => {})
-}));
-
-vi.mock("../core.queryengine/flow-query-execution", () => ({
-  executeQueryForFlow: mocks.executeQueryForFlowMock
+  subscribeContributionsMock: vi.fn<(listener: () => void) => () => void>(() => () => {})
 }));
 
 vi.mock("./catalog-store", () => ({
@@ -43,12 +32,6 @@ vi.mock("./catalog-contributions", () => ({
   listPayloadbuilderCatalogContributions: () => mocks.listContributionsMock(),
   subscribePayloadbuilderCatalogContributions: (listener: () => void) =>
     mocks.subscribeContributionsMock(listener)
-}));
-
-vi.mock("../core.settings/service", () => ({
-  getCoreSettingsService: () => mocks.getCoreSettingsServiceMock(),
-  onCoreSettingsServiceInitialized: (listener: (service: unknown) => void) =>
-    mocks.onSettingsInitializedMock(listener)
 }));
 
 import { coreQueryEnginePayloadbuilderPlugin } from "./plugin";
@@ -226,6 +209,7 @@ function createContext(): PluginContext {
     jdbcDialects: { registerDialect: vi.fn(() => ({ dispose: vi.fn() })) },
     jdbcTreeActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     symbolActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
+    tableActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     whenExpressions: {
       registerTemplates: vi.fn(() => ({ dispose: vi.fn() })),
       registerVariables: vi.fn(() => ({ dispose: vi.fn() }))
@@ -301,20 +285,13 @@ describe("core.queryengine.payloadbuilder plugin integration", () => {
   beforeEach(() => {
     mocks.registerExecutionContextProviderMock.mockReset();
     mocks.onQueryEventMock.mockReset();
-    mocks.executeQueryForFlowMock.mockReset();
     mocks.buildEngineStateMock.mockReset();
     mocks.applyEngineStatePatchMock.mockReset();
     mocks.applyEngineStatePatchMock.mockReturnValue(true);
     mocks.initializeStoreMock.mockReset();
-    mocks.getCoreSettingsServiceMock.mockReset();
     mocks.listContributionsMock.mockReset();
     mocks.subscribeContributionsMock.mockReset();
-    mocks.onSettingsInitializedMock.mockReset();
-    mocks.getCoreSettingsServiceMock.mockReturnValue(null);
     mocks.subscribeContributionsMock.mockReturnValue(() => {});
-    mocks.onSettingsInitializedMock.mockReturnValue(() => {});
-    mocks.executeQueryForFlowMock.mockResolvedValue({ rowsAffected: 1, rows: [{ ok: true }], preview: "select 1" });
-    clearFlowNodeTypeContributionsForTests();
   });
 
   it("offers catalog plugins its catalog registry as PAYLOADBUILDER_SERVICE", () => {
@@ -326,601 +303,6 @@ describe("core.queryengine.payloadbuilder plugin integration", () => {
       .forPlugin({ id: "catalog", name: "Catalog", version: "1.0.0" }, (id) => id === provider.id)
       .get(PAYLOADBUILDER_SERVICE);
     expect(payloadbuilder?.catalogs.registerContribution).toBeTypeOf("function");
-  });
-
-  it("contributes Payloadbuilder flow query node type", () => {
-    mocks.listContributionsMock.mockReturnValue([{
-      catalogId: "elasticsearch",
-      title: "Elasticsearch",
-      defaultAlias: "es",
-      allowMultiple: true,
-      flowMappingFields: [
-        { id: "connectionId", label: "Connection", kind: "select", required: true, listOptions: () => ["cluster1"] },
-        { id: "index", label: "Index", kind: "text", required: true }
-      ]
-    }]);
-    mocks.getCoreSettingsServiceMock.mockReturnValue({
-      getValue: vi.fn(() => undefined),
-      refreshSchemaFromRegistry: vi.fn(),
-      syncRegistryModules: vi.fn(async () => {}),
-      setValue: vi.fn(async () => ({ ok: true }))
-    });
-
-    coreQueryEnginePayloadbuilderPlugin.activate(createContext());
-
-    const contribution = getFlowNodeTypeContribution("payloadbuilder.query");
-    expect(contribution?.title).toBe("Payloadbuilder Query");
-    expect(contribution?.getSummary?.({
-      node: {
-        index: 0,
-        action: "select 1",
-        range: { metadataStartLine: 1, metadataEndLine: 4, actionStartLine: 5, actionEndLine: 5 },
-        metadata: {
-          id: "search",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "search",
-              catalogs: {
-                search: { provider: "elasticsearch" }
-              }
-            }
-          }
-        }
-      }
-    })).toEqual([
-      { label: "Catalog", value: "search" },
-      { label: "Provider", value: "Elasticsearch" }
-    ]);
-    expect(contribution?.validateConfiguration?.({
-      node: {
-        index: 0,
-        action: "select 1",
-        range: { metadataStartLine: 1, metadataEndLine: 4, actionStartLine: 5, actionEndLine: 5 },
-        metadata: {
-          id: "search",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "search",
-              catalogs: {
-                search: {}
-              }
-            }
-          }
-        }
-      }
-    })).toEqual([
-      { field: "payloadbuilder.catalogs.search.provider", message: "Provider is required." }
-    ]);
-  });
-
-  it("resolves persisted connection label to runtime connection id in flow execute", async () => {
-    mocks.listContributionsMock.mockReturnValue([
-      {
-        catalogId: "elasticsearch",
-        title: "Elasticsearch",
-        defaultAlias: "es",
-        allowMultiple: true,
-        flowMappingFields: [
-          {
-            id: "connectionId",
-            label: "Connection",
-            kind: "select",
-            required: true,
-            persistAsLabel: true,
-            mappingKind: "elasticsearch.connection",
-            listOptions: () => [{ value: "uuid-1", label: "Cluster One" }]
-          },
-          { id: "index", label: "Index", kind: "text", required: true }
-        ]
-      }
-    ]);
-
-    coreQueryEnginePayloadbuilderPlugin.activate(createContext());
-
-    const contribution = getFlowNodeTypeContribution("payloadbuilder.query");
-    expect(contribution).toBeDefined();
-
-    const result = await contribution?.execute({
-      fileId: "file-1",
-      action: "select * from search._doc",
-      ctx: {},
-      node: {
-        index: 0,
-        action: "select * from search._doc",
-        range: { metadataStartLine: 1, metadataEndLine: 7, actionStartLine: 8, actionEndLine: 8 },
-        metadata: {
-          id: "search-orders",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "search",
-              catalogs: {
-                search: {
-                  provider: "elasticsearch",
-                  connectionId: "Cluster One",
-                  index: "orders-*"
-                }
-              }
-            }
-          }
-        }
-      }
-    });
-
-    expect(result).toEqual({ ok: true, output: { rowsAffected: 1, rows: [{ ok: true }], preview: "select 1" } });
-    expect(mocks.executeQueryForFlowMock).toHaveBeenCalledWith({
-      engineId: "payloadbuilder",
-      fileId: "file-1",
-      text: "select * from search._doc",
-      engineState: {
-        payloadbuilder: {
-          defaultCatalogAlias: "search",
-          catalogs: {
-            search: {
-              catalogId: "elasticsearch",
-              properties: {
-                connectionId: "uuid-1",
-                index: "orders-*"
-              }
-            }
-          }
-        }
-      }
-    });
-  });
-
-  it("resolves portable connection ref through core.flow local mapping", async () => {
-    mocks.listContributionsMock.mockReturnValue([
-      {
-        catalogId: "elasticsearch",
-        title: "Elasticsearch",
-        defaultAlias: "es",
-        allowMultiple: true,
-        flowMappingFields: [
-          {
-            id: "connectionId",
-            label: "Connection",
-            kind: "select",
-            required: true,
-            persistAsLabel: true,
-            mappingKind: "elasticsearch.connection",
-            listOptions: () => [{ value: "uuid-1", label: "Cluster One" }]
-          }
-        ]
-      }
-    ]);
-    mocks.getCoreSettingsServiceMock.mockReturnValue({
-      getValue: vi.fn((settingId: string) => settingId === "core.flow.environments"
-        ? {
-            activeEnvironment: "dev",
-            environments: ["dev"],
-            mappings: [{
-              environment: "dev",
-              owner: "core.queryengine.payloadbuilder",
-              kind: "elasticsearch.connection",
-              ref: "someConnection",
-              value: "uuid-1"
-            }]
-          }
-        : undefined),
-      refreshSchemaFromRegistry: vi.fn(),
-      syncRegistryModules: vi.fn(async () => {}),
-      setValue: vi.fn(async () => ({ ok: true }))
-    });
-
-    coreQueryEnginePayloadbuilderPlugin.activate(createContext());
-
-    const contribution = getFlowNodeTypeContribution("payloadbuilder.query");
-    const result = await contribution?.execute({
-      fileId: "file-1",
-      action: "select * from search._doc",
-      ctx: {},
-      node: {
-        index: 0,
-        action: "select * from search._doc",
-        range: { metadataStartLine: 1, metadataEndLine: 7, actionStartLine: 8, actionEndLine: 8 },
-        metadata: {
-          id: "search-orders",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "search",
-              catalogs: {
-                search: {
-                  provider: "elasticsearch",
-                  connectionId: "someConnection"
-                }
-              }
-            }
-          }
-        }
-      }
-    });
-
-    expect(result?.ok).toBe(true);
-    expect(mocks.executeQueryForFlowMock).toHaveBeenCalledWith(expect.objectContaining({
-      engineState: {
-        payloadbuilder: {
-          defaultCatalogAlias: "search",
-          catalogs: {
-            search: {
-              catalogId: "elasticsearch",
-              properties: {
-                connectionId: "uuid-1"
-              }
-            }
-          }
-        }
-      }
-    }));
-
-    expect(contribution?.getCodeLens?.({
-      node: {
-        index: 0,
-        action: "select * from search._doc",
-        range: { metadataStartLine: 1, metadataEndLine: 7, actionStartLine: 8, actionEndLine: 8 },
-        metadata: {
-          id: "search-orders",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "search",
-              catalogs: {
-                search: {
-                  provider: "elasticsearch",
-                  connectionId: "someConnection"
-                }
-              }
-            }
-          }
-        }
-      }
-    })).toEqual([{ title: "🔗 Uses local mapping => Cluster One", commandId: "core.flow.configureNodeAtCursor", arguments: ["search-orders"] }]);
-  });
-
-  it("resolves multiple payloadbuilder catalogs from flow metadata", async () => {
-    mocks.listContributionsMock.mockReturnValue([
-      {
-        catalogId: "elasticsearch",
-        title: "Elasticsearch",
-        defaultAlias: "es",
-        allowMultiple: true,
-        flowMappingFields: [
-          {
-            id: "connectionId",
-            label: "Connection",
-            kind: "select",
-            required: true,
-            persistAsLabel: true,
-            mappingKind: "elasticsearch.connection",
-            listOptions: () => [{ value: "es-uuid", label: "Search Prod" }]
-          },
-          { id: "index", label: "Index", kind: "text", required: true }
-        ]
-      },
-      {
-        catalogId: "jdbc",
-        title: "JDBC",
-        defaultAlias: "jdbc",
-        allowMultiple: true,
-        flowMappingFields: [
-          {
-            id: "connectionId",
-            label: "Connection",
-            kind: "select",
-            required: true,
-            persistAsLabel: true,
-            mappingKind: "jdbc.connection",
-            listOptions: () => [{ value: "jdbc-uuid", label: "Reporting DB" }]
-          }
-        ]
-      }
-    ]);
-    mocks.getCoreSettingsServiceMock.mockReturnValue({
-      getValue: vi.fn((settingId: string) => settingId === "core.flow.environments"
-        ? {
-            activeEnvironment: "dev",
-            environments: ["dev"],
-            mappings: [
-              {
-                environment: "dev",
-                owner: "core.queryengine.payloadbuilder",
-                kind: "elasticsearch.connection",
-                ref: "search-prod",
-                value: "es-uuid"
-              },
-              {
-                environment: "dev",
-                owner: "core.queryengine.payloadbuilder",
-                kind: "jdbc.connection",
-                ref: "reporting-db",
-                value: "jdbc-uuid"
-              }
-            ]
-          }
-        : undefined),
-      refreshSchemaFromRegistry: vi.fn(),
-      syncRegistryModules: vi.fn(async () => {}),
-      setValue: vi.fn(async () => ({ ok: true }))
-    });
-
-    coreQueryEnginePayloadbuilderPlugin.activate(createContext());
-
-    const action = [
-      "select top 10 *",
-      "from es#_doc d",
-      "inner join jdbc#some.table t",
-      "  on t.id = d.id"
-    ].join("\n");
-    const contribution = getFlowNodeTypeContribution("payloadbuilder.query");
-    const result = await contribution?.execute({
-      fileId: "file-1",
-      action,
-      ctx: {},
-      node: {
-        index: 0,
-        action,
-        range: { metadataStartLine: 1, metadataEndLine: 13, actionStartLine: 14, actionEndLine: 17 },
-        metadata: {
-          id: "join-catalogs",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "es",
-              catalogs: {
-                es: {
-                  provider: "elasticsearch",
-                  connectionId: "search-prod",
-                  index: "my-index"
-                },
-                jdbc: {
-                  provider: "jdbc",
-                  connectionId: "reporting-db"
-                }
-              }
-            }
-          }
-        }
-      }
-    });
-
-    expect(result?.ok).toBe(true);
-    expect(mocks.executeQueryForFlowMock).toHaveBeenCalledWith({
-      engineId: "payloadbuilder",
-      fileId: "file-1",
-      text: action,
-      engineState: {
-        payloadbuilder: {
-          defaultCatalogAlias: "es",
-          catalogs: {
-            es: {
-              catalogId: "elasticsearch",
-              properties: {
-                connectionId: "es-uuid",
-                index: "my-index"
-              }
-            },
-            jdbc: {
-              catalogId: "jdbc",
-              properties: {
-                connectionId: "jdbc-uuid"
-              }
-            }
-          }
-        }
-      }
-    });
-
-    expect(contribution?.getCodeLens?.({
-      node: {
-        index: 0,
-        action,
-        range: { metadataStartLine: 1, metadataEndLine: 13, actionStartLine: 14, actionEndLine: 17 },
-        metadata: {
-          id: "join-catalogs",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "es",
-              catalogs: {
-                es: {
-                  provider: "elasticsearch",
-                  connectionId: "search-prod",
-                  index: "my-index"
-                },
-                jdbc: {
-                  provider: "jdbc",
-                  connectionId: "reporting-db"
-                }
-              }
-            }
-          }
-        }
-      }
-    })).toEqual([{ title: "🔗 Uses 2 local mappings => Search Prod, Reporting DB", commandId: "core.flow.configureNodeAtCursor", arguments: ["join-catalogs"] }]);
-  });
-
-  it("prefers explicit local mapping over direct label match", async () => {
-    mocks.listContributionsMock.mockReturnValue([
-      {
-        catalogId: "elasticsearch",
-        title: "Elasticsearch",
-        defaultAlias: "es",
-        allowMultiple: true,
-        flowMappingFields: [
-          {
-            id: "connectionId",
-            label: "Connection",
-            kind: "select",
-            required: true,
-            persistAsLabel: true,
-            mappingKind: "elasticsearch.connection",
-            listOptions: () => [
-              { value: "uuid-1", label: "Cluster One" },
-              { value: "uuid-2", label: "Cluster Two" }
-            ]
-          }
-        ]
-      }
-    ]);
-    mocks.getCoreSettingsServiceMock.mockReturnValue({
-      getValue: vi.fn((settingId: string) => settingId === "core.flow.environments"
-        ? {
-            activeEnvironment: "dev",
-            environments: ["dev"],
-            mappings: [{
-              environment: "dev",
-              owner: "core.queryengine.payloadbuilder",
-              kind: "elasticsearch.connection",
-              ref: "Cluster One",
-              value: "uuid-2"
-            }]
-          }
-        : undefined),
-      refreshSchemaFromRegistry: vi.fn(),
-      syncRegistryModules: vi.fn(async () => {}),
-      setValue: vi.fn(async () => ({ ok: true }))
-    });
-
-    coreQueryEnginePayloadbuilderPlugin.activate(createContext());
-
-    const contribution = getFlowNodeTypeContribution("payloadbuilder.query");
-    const result = await contribution?.execute({
-      fileId: "file-1",
-      action: "select * from search._doc",
-      ctx: {},
-      node: {
-        index: 0,
-        action: "select * from search._doc",
-        range: { metadataStartLine: 1, metadataEndLine: 7, actionStartLine: 8, actionEndLine: 8 },
-        metadata: {
-          id: "search-orders",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "search",
-              catalogs: {
-                search: {
-                  provider: "elasticsearch",
-                  connectionId: "Cluster One"
-                }
-              }
-            }
-          }
-        }
-      }
-    });
-
-    expect(result?.ok).toBe(true);
-    expect(mocks.executeQueryForFlowMock).toHaveBeenCalledWith(expect.objectContaining({
-      engineState: {
-        payloadbuilder: {
-          defaultCatalogAlias: "search",
-          catalogs: {
-            search: {
-              catalogId: "elasticsearch",
-              properties: {
-                connectionId: "uuid-2"
-              }
-            }
-          }
-        }
-      }
-    }));
-
-    expect(contribution?.getCodeLens?.({
-      node: {
-        index: 0,
-        action: "select * from search._doc",
-        range: { metadataStartLine: 1, metadataEndLine: 7, actionStartLine: 8, actionEndLine: 8 },
-        metadata: {
-          id: "search-orders",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "search",
-              catalogs: {
-                search: {
-                  provider: "elasticsearch",
-                  connectionId: "Cluster One"
-                }
-              }
-            }
-          }
-        }
-      }
-    })).toEqual([{ title: "🔗 Uses local mapping => Cluster Two", commandId: "core.flow.configureNodeAtCursor", arguments: ["search-orders"] }]);
-  });
-
-  it("returns configuration error when persisted label has no local mapping", async () => {
-    mocks.listContributionsMock.mockReturnValue([
-      {
-        catalogId: "elasticsearch",
-        title: "Elasticsearch",
-        defaultAlias: "es",
-        allowMultiple: true,
-        flowMappingFields: [
-          {
-            id: "connectionId",
-            label: "Connection",
-            kind: "select",
-            required: true,
-            persistAsLabel: true,
-            mappingKind: "elasticsearch.connection",
-            listOptions: () => [{ value: "uuid-2", label: "Cluster Two" }]
-          },
-          { id: "index", label: "Index", kind: "text", required: true }
-        ]
-      }
-    ]);
-
-    coreQueryEnginePayloadbuilderPlugin.activate(createContext());
-
-    const contribution = getFlowNodeTypeContribution("payloadbuilder.query");
-    expect(contribution).toBeDefined();
-
-    const result = await contribution?.execute({
-      fileId: "file-1",
-      action: "select * from search._doc",
-      ctx: {},
-      node: {
-        index: 0,
-        action: "select * from search._doc",
-        range: { metadataStartLine: 1, metadataEndLine: 7, actionStartLine: 8, actionEndLine: 8 },
-        metadata: {
-          id: "search-orders",
-          type: "payloadbuilder.query",
-          additional: {
-            payloadbuilder: {
-              defaultCatalogAlias: "search",
-              catalogs: {
-                search: {
-                  provider: "elasticsearch",
-                  connectionId: "Cluster One",
-                  index: "orders-*"
-                }
-              }
-            }
-          }
-        }
-      }
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      code: "FLOW_MAPPING_MISSING",
-      message: "Payloadbuilder flow mapping 'connectionId' value 'Cluster One' is not mapped locally.",
-      details: {
-        owner: "core.queryengine.payloadbuilder",
-        kind: "elasticsearch.connection",
-        ref: "Cluster One",
-        field: "connectionId",
-        alias: "search"
-      }
-    });
-    expect(mocks.executeQueryForFlowMock).not.toHaveBeenCalled();
   });
 
   it("wires payloadbuilder engineState into execute context", () => {
@@ -1184,7 +566,7 @@ describe("core.queryengine.payloadbuilder plugin integration", () => {
 
   it("adapts catalog instance setting with newly contributed catalogs", async () => {
     const context = createContext();
-    const setValueMock = vi.fn(async () => ({ ok: true }));
+    const setValueMock = vi.fn(async () => ({ ok: true as const }));
     mocks.listContributionsMock.mockReturnValue([
       {
         catalogId: "filesystem",
@@ -1199,11 +581,12 @@ describe("core.queryengine.payloadbuilder plugin integration", () => {
         allowMultiple: false
       }
     ]);
-    mocks.getCoreSettingsServiceMock.mockReturnValue({
-      refreshSchemaFromRegistry: vi.fn(),
-      syncRegistryModules: vi.fn(async () => {}),
-      getValue: vi.fn(() => []),
-      setValue: setValueMock
+    // Settings have loaded: the subscription's first call
+    context.settings.getValue = vi.fn(() => []) as unknown as PluginContext["settings"]["getValue"];
+    context.settings.setValue = setValueMock;
+    context.settings.subscribe = vi.fn((listener: () => void) => {
+      listener();
+      return { dispose: vi.fn() };
     });
 
     coreQueryEnginePayloadbuilderPlugin.activate(context);
@@ -1228,19 +611,45 @@ describe("core.queryengine.payloadbuilder plugin integration", () => {
     );
   });
 
+  it("adds catalogs' aliases once settings have loaded, not again when the user changes settings", async () => {
+    const context = createContext();
+    const setValueMock = vi.fn(async () => ({ ok: true as const }));
+    let settingsListener: (() => void) | undefined;
+    context.settings.getValue = vi.fn(() => []) as unknown as PluginContext["settings"]["getValue"];
+    context.settings.setValue = setValueMock;
+    context.settings.subscribe = vi.fn((listener: () => void) => {
+      settingsListener = listener;
+      listener();
+      return { dispose: vi.fn() };
+    });
+    mocks.listContributionsMock.mockReturnValue([
+      { catalogId: "http", title: "HTTP", defaultAlias: "http", allowMultiple: false }
+    ]);
+
+    coreQueryEnginePayloadbuilderPlugin.activate(context);
+    await Promise.resolve();
+    expect(setValueMock).toHaveBeenCalledTimes(1);
+
+    // The user removed the http alias: it stays removed
+    settingsListener?.();
+    await Promise.resolve();
+    expect(setValueMock).toHaveBeenCalledTimes(1);
+  });
+
   it("adapts catalog setting when new contribution is registered after activation", async () => {
     const context = createContext();
-    const setValueMock = vi.fn(async () => ({ ok: true }));
+    const setValueMock = vi.fn(async () => ({ ok: true as const }));
     let contributionListener: (() => void) | undefined;
     mocks.subscribeContributionsMock.mockImplementation((listener: () => void) => {
       contributionListener = listener;
       return () => {};
     });
-    mocks.getCoreSettingsServiceMock.mockReturnValue({
-      refreshSchemaFromRegistry: vi.fn(),
-      syncRegistryModules: vi.fn(async () => {}),
-      getValue: vi.fn(() => []),
-      setValue: setValueMock
+    // Settings have loaded: the subscription's first call
+    context.settings.getValue = vi.fn(() => []) as unknown as PluginContext["settings"]["getValue"];
+    context.settings.setValue = setValueMock;
+    context.settings.subscribe = vi.fn((listener: () => void) => {
+      listener();
+      return { dispose: vi.fn() };
     });
     mocks.listContributionsMock.mockReturnValue([]);
 

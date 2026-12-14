@@ -1,4 +1,5 @@
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
+import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
 import { registerPayloadbuilderJdbcCatalogContribution } from "./payloadbuilder-jdbc-catalog-contribution";
 
 export const coreQueryEnginePayloadbuilderJdbcPlugin: Plugin = {
@@ -12,7 +13,7 @@ export const coreQueryEnginePayloadbuilderJdbcPlugin: Plugin = {
     requiredCapabilities: ["query.engine.payloadbuilder", "query.engine.jdbc"],
     providesCapabilities: ["query.engine.payloadbuilder.jdbc"]
   },
-  activate: () => {
-    registerPayloadbuilderJdbcCatalogContribution();
+  activate: (context) => {
+    registerPayloadbuilderJdbcCatalogContribution(context.services.require(JDBC_SERVICE).connections);
   }
 };

@@ -1,18 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
-import { getJdbcDatabaseCache } from "../core.queryengine.jdbc/jdbc-database-cache";
-import { getConfiguredJdbcConnections } from "../core.queryengine.jdbc/jdbc-settings";
+import type { JdbcConnections } from "@queryeer/api/queryengine/JdbcService";
 import type { PayloadbuilderCatalogPanelProps } from "../core.queryengine.payloadbuilder/catalog-contributions";
 import { registerPayloadbuilderCatalogContribution } from "../core.queryengine.payloadbuilder/catalog-contributions";
 
 const JDBC_CATALOG_ID = "jdbc";
 
-let registered = false;
+let jdbcConnections: JdbcConnections | undefined;
 
-export function registerPayloadbuilderJdbcCatalogContribution(): void {
+/** The JDBC plugin's connections (`JDBC_SERVICE`); none before this plugin activated. */
+function listConnections(): ReturnType<JdbcConnections["list"]> {
+  return jdbcConnections?.list() ?? [];
+}
+
+function listDatabases(connectionId: string): Promise<string[]> {
+  return jdbcConnections ? jdbcConnections.listDatabases(connectionId) : Promise.resolve([]);
+}
+
+export function registerPayloadbuilderJdbcCatalogContribution(connections: JdbcConnections): void {
+  const registered = jdbcConnections !== undefined;
+  jdbcConnections = connections;
   if (registered) {
     return;
   }
-  registered = true;
 
   registerPayloadbuilderCatalogContribution({
     catalogId: JDBC_CATALOG_ID,
@@ -25,39 +34,12 @@ export function registerPayloadbuilderJdbcCatalogContribution(): void {
       database: asText(properties.database)
     }),
     resolveRuntimeProperties: (properties) => resolveRuntimeProperties(properties),
-    flowMappingFields: [
-      {
-        id: "connectionId",
-        label: "Connection",
-        kind: "select",
-        required: true,
-        persistAsLabel: true,
-        mappingKind: "jdbc.connection",
-        placeholder: "Select connection...",
-        listOptions: () => getConfiguredJdbcConnections()
-          .filter((connection) => connection.enabled)
-          .map((connection) => ({
-            value: connection.connectionId,
-            label: connection.title?.trim() || connection.connectionId
-          }))
-      },
-      {
-        id: "database",
-        label: "Database",
-        kind: "select",
-        placeholder: "Select database...",
-        listOptions: async (values) => {
-          const connectionId = values.connectionId;
-          return connectionId ? getJdbcDatabaseCache().load(connectionId) : [];
-        }
-      }
-    ],
     renderPanel: (props) => <PayloadbuilderJdbcPanel {...props} />
   });
 }
 
 function PayloadbuilderJdbcPanel({ alias, properties, setProperty }: PayloadbuilderCatalogPanelProps): JSX.Element {
-  const connections = getConfiguredJdbcConnections().filter((connection) => connection.enabled);
+  const connections = listConnections().filter((connection) => connection.enabled);
   const hasConfiguredConnectionProperty = Object.prototype.hasOwnProperty.call(properties, "connectionId");
   const configuredConnectionId = asText(properties.connectionId);
   const configuredConnection = connections.find((connection) => connection.connectionId === configuredConnectionId);
@@ -97,7 +79,7 @@ function PayloadbuilderJdbcPanel({ alias, properties, setProperty }: Payloadbuil
       }
       setLoadingDatabases(true);
       try {
-        const values = await getJdbcDatabaseCache().load(selectedConnectionId);
+        const values = await listDatabases(selectedConnectionId);
         if (!cancelled) {
           setDatabases(values);
         }
@@ -175,7 +157,7 @@ function resolveRuntimeProperties(properties: Record<string, unknown>): Record<s
   if (!connectionId) {
     return {};
   }
-  const connection = getConfiguredJdbcConnections().find(
+  const connection = listConnections().find(
     (candidate) => candidate.enabled && candidate.connectionId === connectionId
   );
   if (!connection) {

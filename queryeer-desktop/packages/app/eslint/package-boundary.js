@@ -2,9 +2,10 @@ import { dirname, relative, resolve, sep } from "node:path";
 
 /**
  * `queryeer/package-boundary`: a plugin folder that will become its own package (F28, documentation/PLUGIN_SERVICES_SPEC.md)
- * may import npm packages, `@queryeer/*` packages and its own files. Any other app module must be on the folder's
- * allowlist in eslint/package-boundaries.json, which only shrinks: each entry is an API gap still to close. Checks
- * imports, re-exports, dynamic imports and `vi.mock` paths. Tests may also use `allowedInTests`.
+ * may import npm packages, `@queryeer/*` packages and the package's own files: its folder and the folders listed in
+ * `with`, which go into the same package. Any other app module must be on the package's allowlist in
+ * eslint/package-boundaries.json, which only shrinks: each entry is an API gap still to close. Checks imports,
+ * re-exports, dynamic imports and `vi.mock` paths. Tests may also use `allowedInTests`.
  */
 const rule = {
   meta: {
@@ -14,6 +15,7 @@ const rule = {
         type: "object",
         properties: {
           folder: { type: "string" },
+          with: { type: "array", items: { type: "string" } },
           allowed: { type: "array", items: { type: "string" } },
           allowedInTests: { type: "array", items: { type: "string" } }
         },
@@ -28,9 +30,9 @@ const rule = {
     }
   },
   create(context) {
-    const { folder, allowed, allowedInTests = [] } = context.options[0];
+    const { folder, with: withFolders = [], allowed, allowedInTests = [] } = context.options[0];
     const srcDir = resolve(context.cwd, "src");
-    const folderDir = resolve(srcDir, folder);
+    const packageDirs = [folder, ...withFolders].map((entry) => resolve(srcDir, entry));
     const isTest = /\.test\.[jt]sx?$/.test(context.filename);
     const allowedSet = new Set(isTest ? [...allowed, ...allowedInTests] : allowed);
     const fileDir = dirname(context.filename);
@@ -40,7 +42,7 @@ const rule = {
         return;
       }
       const target = resolve(fileDir, source);
-      if (target === folderDir || target.startsWith(folderDir + sep)) {
+      if (packageDirs.some((dir) => target === dir || target.startsWith(dir + sep))) {
         return;
       }
       const key = relative(srcDir, target).split(sep).join("/").replace(/\.(js|jsx|ts|tsx)$/, "");

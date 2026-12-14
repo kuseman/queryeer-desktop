@@ -1,12 +1,36 @@
-import type { TableActionTemplateContribution } from "@queryeer/api/settings/TableActionTemplateContribution.js";
+import type { Disposable } from "@queryeer/api/editor/EditorApi";
+import type {
+  TableActionRegistry,
+  TableActionTemplateContribution
+} from "@queryeer/api/settings/TableActionTemplateContribution.js";
 
 export type { TableActionTemplateContribution };
 
 const templatesById = new Map<string, TableActionTemplateContribution>();
 const listeners = new Set<() => void>();
 
-export function registerTableActionTemplate(contribution: TableActionTemplateContribution): void {
+/**
+ * Adds a template, replacing one with the same id. Disposing removes it unless a later registration replaced it.
+ * Plugins reach this through `context.tableActions.registerTemplate`.
+ */
+export function registerTableActionTemplate(contribution: TableActionTemplateContribution): Disposable {
   templatesById.set(contribution.id, contribution);
+  notify();
+  return {
+    dispose: () => {
+      if (templatesById.get(contribution.id) !== contribution) return;
+      templatesById.delete(contribution.id);
+      notify();
+    }
+  };
+}
+
+/** The `context.tableActions` every plugin gets. */
+export function createTableActionRegistry(): TableActionRegistry {
+  return { registerTemplate: registerTableActionTemplate };
+}
+
+function notify(): void {
   for (const listener of listeners) {
     listener();
   }

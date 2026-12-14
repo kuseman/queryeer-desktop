@@ -1,13 +1,11 @@
 import type { Disposable } from "@queryeer/api/editor/EditorApi";
-import { setDisposable } from "../../core/plugin-runtime/disposables";
 import type {
   PayloadbuilderCatalogContribution,
   PayloadbuilderCatalogPanelProps,
-  PayloadbuilderCatalogFlowMappingField,
   PayloadbuilderCatalogRegistry,
 } from "@queryeer/api/queryengine/PayloadbuilderCatalogExtension.js";
 
-export type { PayloadbuilderCatalogContribution, PayloadbuilderCatalogPanelProps, PayloadbuilderCatalogFlowMappingField };
+export type { PayloadbuilderCatalogContribution, PayloadbuilderCatalogPanelProps };
 
 /** Queryeer's own catalogs. */
 const builtinsByCatalogId = new Map<string, PayloadbuilderCatalogContribution>();
@@ -84,5 +82,39 @@ export function subscribePayloadbuilderCatalogContributions(listener: () => void
 export function createPayloadbuilderCatalogRegistry(): PayloadbuilderCatalogRegistry {
   return {
     registerContribution: registerPluginPayloadbuilderCatalogContribution
+  };
+}
+
+/** Which registration owns each key of a map that `setDisposable` writes to. */
+const owners = new WeakMap<Map<unknown, unknown>, Map<unknown, object>>();
+
+/**
+ * Sets `map[key] = value`. Disposing (once) deletes the key, unless a later registration replaced it, even with the
+ * same object; `onRemoved` runs only when disposing removed the entry.
+ */
+function setDisposable<K, V>(map: Map<K, V>, key: K, value: V, onRemoved: () => void): Disposable {
+  let keyOwners = owners.get(map as Map<unknown, unknown>);
+  if (!keyOwners) {
+    keyOwners = new Map();
+    owners.set(map as Map<unknown, unknown>, keyOwners);
+  }
+  const ownersOfMap = keyOwners;
+  const token = {};
+  map.set(key, value);
+  ownersOfMap.set(key, token);
+  let disposed = false;
+  return {
+    dispose: () => {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+      if (ownersOfMap.get(key) !== token || map.get(key) !== value) {
+        return;
+      }
+      ownersOfMap.delete(key);
+      map.delete(key);
+      onRemoved();
+    }
   };
 }
