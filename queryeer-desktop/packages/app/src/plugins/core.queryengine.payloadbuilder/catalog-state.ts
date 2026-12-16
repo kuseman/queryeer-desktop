@@ -85,36 +85,11 @@ export function parseCatalogDocument(raw: unknown): PayloadbuilderCatalogsDocume
   return next;
 }
 
-export function listInstances(document: PayloadbuilderCatalogsDocument): PayloadbuilderCatalogInstance[] {
-  return Object.entries(document.instancesByAlias)
-    .map(([alias, value]) => ({
-      alias,
-      catalogId: value.catalogId,
-      enabled: true,
-      properties: value.properties ?? {}
-    }))
-    .sort((a, b) => a.alias.localeCompare(b.alias));
-}
-
 export function readDocumentFromFile(file: FileEntity | undefined): PayloadbuilderCatalogsDocument {
   if (!file) {
     return emptyCatalogDocument();
   }
   return parseCatalogDocument(file.persistentViewState?.[PAYLOADBUILDER_CATALOGS_VIEW_STATE_KEY]);
-}
-
-export function toEngineState(document: PayloadbuilderCatalogsDocument): unknown {
-  if (!document.selectedEnvironmentId && Object.keys(document.instancesByAlias).length === 0) {
-    return undefined;
-  }
-  return {
-    payloadbuilder: {
-      ...(document.selectedEnvironmentId
-        ? { selectedEnvironmentId: document.selectedEnvironmentId }
-        : {}),
-      catalogs: document.instancesByAlias
-    }
-  };
 }
 
 export function applyEngineStatePatch(

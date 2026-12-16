@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   buildEngineStateMock: vi.fn(),
   applyEngineStatePatchMock: vi.fn(),
   initializeStoreMock: vi.fn(),
+  getCatalogMetaMock: vi.fn<() => { enabledAliases: string[]; selectedEnvironmentId: string | undefined; defaultCatalogAlias: string | undefined }>(
+    () => ({ enabledAliases: [], selectedEnvironmentId: undefined, defaultCatalogAlias: undefined })
+  ),
   listContributionsMock: vi.fn<() => PayloadbuilderCatalogContribution[]>(() => []),
   subscribeContributionsMock: vi.fn<(listener: () => void) => () => void>(() => () => {})
 }));
@@ -23,7 +26,7 @@ vi.mock("./catalog-store", () => ({
     applyEngineStatePatch: mocks.applyEngineStatePatchMock,
     setDefaultCatalogAlias: vi.fn(),
     subscribe: vi.fn(() => ({ dispose: vi.fn() })),
-    getCatalogMeta: vi.fn(() => ({ enabledAliases: [], selectedEnvironmentId: undefined, defaultCatalogAlias: undefined }))
+    getCatalogMeta: () => mocks.getCatalogMetaMock()
   })
 }));
 
@@ -283,6 +286,8 @@ function createNotificationMock() {
 
 describe("core.queryengine.payloadbuilder plugin integration", () => {
   beforeEach(() => {
+    mocks.getCatalogMetaMock.mockReset();
+    mocks.getCatalogMetaMock.mockReturnValue({ enabledAliases: [], selectedEnvironmentId: undefined, defaultCatalogAlias: undefined });
     mocks.registerExecutionContextProviderMock.mockReset();
     mocks.onQueryEventMock.mockReset();
     mocks.buildEngineStateMock.mockReset();
@@ -609,6 +614,35 @@ describe("core.queryengine.payloadbuilder plugin integration", () => {
         }
       ]
     );
+  });
+
+  it("updates a file's catalog metadata when settings load and change", () => {
+    const context = createContext();
+    const settingsListeners: Array<() => void> = [];
+    const settingsChanged = () => settingsListeners.forEach((listener) => listener());
+    context.settings.subscribe = vi.fn((listener: () => void) => {
+      settingsListeners.push(listener);
+      return { dispose: vi.fn() };
+    });
+    coreQueryEnginePayloadbuilderPlugin.activate(context);
+    const metadataOf = () => context.files.getFile("file-1")?.metadata ?? {};
+
+    mocks.getCatalogMetaMock.mockReturnValue({ enabledAliases: ["jdbc1", "jdbc3"], selectedEnvironmentId: undefined, defaultCatalogAlias: "jdbc3" });
+    settingsChanged();
+    expect(metadataOf()).toEqual({
+      "core.queryengine.payloadbuilder.enabledCatalogs": "jdbc1,jdbc3",
+      "core.queryengine.payloadbuilder.defaultCatalogAlias": "jdbc3"
+    });
+
+    // jdbc3 removed in Settings
+    mocks.getCatalogMetaMock.mockReturnValue({ enabledAliases: ["jdbc1"], selectedEnvironmentId: undefined, defaultCatalogAlias: undefined });
+    settingsChanged();
+    expect(metadataOf()).toEqual({ "core.queryengine.payloadbuilder.enabledCatalogs": "jdbc1" });
+
+    const updateFileMock = context.files.updateFile as ReturnType<typeof vi.fn>;
+    updateFileMock.mockClear();
+    settingsChanged();
+    expect(updateFileMock).not.toHaveBeenCalled();
   });
 
   it("adds catalogs' aliases once settings have loaded, not again when the user changes settings", async () => {
