@@ -42,35 +42,19 @@ export class PayloadbuilderCatalogStore {
     };
   }
 
+  /**
+   * The catalog aliases from Settings, with this file's properties for each. A file keeps entries for aliases that were
+   * removed from Settings since; they aren't listed (nothing adds an alias to a single file).
+   */
   listInstances(fileId: string | undefined): PayloadbuilderCatalogInstance[] {
     const document = this.readDocument(fileId);
-    const configured = getConfiguredCatalogAliases();
-    const instances: PayloadbuilderCatalogInstance[] = [];
-    const seenAliases = new Set<string>();
-
-    for (const definition of configured) {
-      const persisted = document.instancesByAlias[definition.alias];
-      seenAliases.add(definition.alias);
-      instances.push({
-        alias: definition.alias,
-        catalogId: definition.catalogId,
-        title: definition.title,
-        enabled: definition.enabled,
-        properties: persisted?.properties ?? {}
-      });
-    }
-
-    const dynamicInstances = Object.entries(document.instancesByAlias)
-      .filter(([alias]) => !seenAliases.has(alias))
-      .sort(([aliasA], [aliasB]) => aliasA.localeCompare(aliasB))
-      .map(([alias, value]) => ({
-        alias,
-        catalogId: value.catalogId,
-        enabled: true,
-        properties: value.properties ?? {}
-      }));
-
-    return [...instances, ...dynamicInstances];
+    return getConfiguredCatalogAliases().map((definition) => ({
+      alias: definition.alias,
+      catalogId: definition.catalogId,
+      title: definition.title,
+      enabled: definition.enabled,
+      properties: document.instancesByAlias[definition.alias]?.properties ?? {}
+    }));
   }
 
   buildEngineState(fileId: string | undefined): unknown {
@@ -92,10 +76,7 @@ export class PayloadbuilderCatalogStore {
     if (!document.selectedEnvironmentId && Object.keys(catalogs).length === 0) {
       return undefined;
     }
-    const defaultCatalogAlias =
-      document.defaultCatalogAlias && catalogs[document.defaultCatalogAlias]
-        ? document.defaultCatalogAlias
-        : undefined;
+    const defaultCatalogAlias = this.effectiveDefaultCatalogAlias(document);
     return {
       payloadbuilder: {
         ...(document.selectedEnvironmentId
@@ -119,8 +100,22 @@ export class PayloadbuilderCatalogStore {
     return {
       enabledAliases,
       selectedEnvironmentId: document.selectedEnvironmentId,
-      defaultCatalogAlias: document.defaultCatalogAlias
+      defaultCatalogAlias: this.effectiveDefaultCatalogAlias(document)
     };
+  }
+
+  /**
+   * The file's default catalog alias if it is enabled in Settings. A file keeps a default that was disabled or removed
+   * since (it applies again if the alias comes back), but it isn't submitted, shown or compared.
+   */
+  private effectiveDefaultCatalogAlias(document: PayloadbuilderCatalogsDocument): string | undefined {
+    const alias = document.defaultCatalogAlias;
+    if (!alias) {
+      return undefined;
+    }
+    return getConfiguredCatalogAliases().some((definition) => definition.alias === alias && definition.enabled)
+      ? alias
+      : undefined;
   }
 
   setSelectedEnvironmentId(fileId: string, environmentId: string | undefined): void {
@@ -153,7 +148,9 @@ export class PayloadbuilderCatalogStore {
 
   applyEngineStatePatch(fileId: string, engineStatePatch: unknown, submittedEngineState?: unknown): boolean {
     const current = this.readDocument(fileId);
-    if (submittedEngineState !== undefined && !isEngineStateCurrent(current, submittedEngineState, engineStatePatch)) {
+    // Compared as it was submitted: with the default alias that buildEngineState sends
+    const submittedView = { ...current, defaultCatalogAlias: this.effectiveDefaultCatalogAlias(current) };
+    if (submittedEngineState !== undefined && !isEngineStateCurrent(submittedView, submittedEngineState, engineStatePatch)) {
       return false;
     }
     const next = applyEngineStatePatch(current, engineStatePatch);
@@ -167,10 +164,9 @@ export class PayloadbuilderCatalogStore {
     }
     const persistedDocument = readDocumentFromFile(this.filesRegistry.getFile(fileId));
     const runtimeDocument = this.runtimeDocumentsByFileId.get(fileId);
-    if (!runtimeDocument) {
-      return persistedDocument;
-    }
-    return mergeDocuments(persistedDocument, runtimeDocument);
+    return withoutChangedCatalogTypes(
+      runtimeDocument ? mergeDocuments(persistedDocument, runtimeDocument) : persistedDocument
+    );
   }
 
   private writeDocument(fileId: string, document: PayloadbuilderCatalogsDocument): void {
@@ -197,6 +193,28 @@ export class PayloadbuilderCatalogStore {
       listener();
     }
   }
+}
+
+/**
+ * Drops a file's entry for an alias whose catalog type in Settings is no longer the one the entry was saved with: its
+ * properties belong to the other catalog. Entries for aliases not in Settings are kept, as Settings may not have loaded.
+ */
+function withoutChangedCatalogTypes(document: PayloadbuilderCatalogsDocument): PayloadbuilderCatalogsDocument {
+  const catalogIdByAlias = new Map(getConfiguredCatalogAliases().map((definition) => [definition.alias, definition.catalogId]));
+  const changedAliases = Object.entries(document.instancesByAlias)
+    .filter(([alias, instance]) => {
+      const configuredCatalogId = catalogIdByAlias.get(alias);
+      return configuredCatalogId !== undefined && configuredCatalogId !== instance.catalogId;
+    })
+    .map(([alias]) => alias);
+  if (changedAliases.length === 0) {
+    return document;
+  }
+  const instancesByAlias = { ...document.instancesByAlias };
+  for (const alias of changedAliases) {
+    delete instancesByAlias[alias];
+  }
+  return { ...document, instancesByAlias };
 }
 
 function sanitizeDocument(document: PayloadbuilderCatalogsDocument): PayloadbuilderCatalogsDocument {

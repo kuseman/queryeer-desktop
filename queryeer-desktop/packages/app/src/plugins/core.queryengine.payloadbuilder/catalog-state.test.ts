@@ -6,7 +6,6 @@ import {
   parseCatalogDocument,
   setSelectedEnvironmentId,
   setInstanceProperty,
-  toEngineState,
   upsertInstance,
   validateAlias
 } from "./catalog-state";
@@ -37,31 +36,6 @@ describe("payloadbuilder catalog state", () => {
     const next = setInstanceProperty(start, "jdbc1", "database", "appdb");
 
     expect(next.instancesByAlias.jdbc1?.properties?.database).toBe("appdb");
-  });
-
-  it("builds engineState only when aliases exist", () => {
-    expect(toEngineState(emptyCatalogDocument())).toBeUndefined();
-
-    const withAlias = upsertInstance(emptyCatalogDocument(), {
-      alias: "jdbc1",
-      catalogId: "Jdbc",
-      properties: {
-        database: "appdb"
-      }
-    });
-
-    expect(toEngineState(withAlias)).toEqual({
-      payloadbuilder: {
-        catalogs: {
-          jdbc1: {
-            catalogId: "Jdbc",
-            properties: {
-              database: "appdb"
-            }
-          }
-        }
-      }
-    });
   });
 
   it("applies engine patch merges and removals", () => {
@@ -110,14 +84,10 @@ describe("payloadbuilder catalog state", () => {
     expect(patched.instancesByAlias.jdbc3?.catalogId).toBe("Jdbc");
   });
 
-  it("stores selected environment id in engine state", () => {
+  it("stores selected environment id", () => {
     const next = setSelectedEnvironmentId(emptyCatalogDocument(), "prod");
-    expect(toEngineState(next)).toEqual({
-      payloadbuilder: {
-        selectedEnvironmentId: "prod",
-        catalogs: {}
-      }
-    });
+    expect(next.selectedEnvironmentId).toBe("prod");
+    expect(setSelectedEnvironmentId(next, "  ").selectedEnvironmentId).toBeUndefined();
   });
 
   it("applies defaultCatalogAlias from engine state patch", () => {

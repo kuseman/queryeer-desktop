@@ -291,13 +291,16 @@ export const coreQueryEnginePayloadbuilderPlugin: Plugin = {
     });
 
     const catalogStore = getPayloadbuilderCatalogStore();
-    catalogStore.subscribe(() => {
+    const syncAllPayloadbuilderMetadata = () => {
       for (const file of context.files.listFiles()) {
         if (file.mimeType === "application/plbsql") {
           syncPayloadbuilderMetadata(file.fileId, context.files, catalogStore);
         }
       }
-    });
+    };
+    catalogStore.subscribe(syncAllPayloadbuilderMetadata);
+    // The enabled catalogs and the default come from Settings too: once loaded, and when the user changes them
+    context.settings.subscribe(syncAllPayloadbuilderMetadata);
 
     // Write metadata for any PLB file the first time it appears in the registry
     // (covers workspace restore before catalog store receives a runtime update).
@@ -363,6 +366,11 @@ function syncPayloadbuilderMetadata(
     }
   }
 
+  const current = file.metadata ?? {};
+  const keys = new Set([...Object.keys(current), ...Object.keys(metadata)]);
+  if ([...keys].every((key) => Object.is(current[key], metadata[key]))) {
+    return;
+  }
   files.updateFile(fileId, { metadata });
 }
 

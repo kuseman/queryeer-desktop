@@ -51,6 +51,10 @@ describe("payloadbuilder catalog store", () => {
   });
 
   it("persists document under payloadbuilder.catalogs key per file", () => {
+    getConfiguredCatalogAliasesMock.mockReturnValue([
+      { alias: "jdbc1", catalogId: "Jdbc", enabled: true },
+      { alias: "jdbc2", catalogId: "Jdbc", enabled: true }
+    ]);
     const filesRegistry = new FileRegistry().createFilesRegistry();
     const store = getPayloadbuilderCatalogStore();
     store.initialize(filesRegistry);
@@ -94,11 +98,11 @@ describe("payloadbuilder catalog store", () => {
 
     expect(persistedOne?.[PAYLOADBUILDER_CATALOGS_VIEW_STATE_KEY]).toBeDefined();
     expect(persistedTwo?.[PAYLOADBUILDER_CATALOGS_VIEW_STATE_KEY]).toBeDefined();
-    expect(store.listInstances(fileOne.fileId).map((x) => x.alias)).toEqual(["jdbc1"]);
-    expect(store.listInstances(fileTwo.fileId).map((x) => x.alias)).toEqual(["jdbc2"]);
+    expect(store.listInstances(fileOne.fileId).map((x) => x.properties)).toEqual([{ database: "appdb" }, {}]);
+    expect(store.listInstances(fileTwo.fileId).map((x) => x.properties)).toEqual([{}, { database: "reporting" }]);
   });
 
-  it("keeps configured alias order and appends dynamic aliases", () => {
+  it("lists the aliases from settings in their order, not aliases found only in the file", () => {
     getConfiguredCatalogAliasesMock.mockReturnValue([
       { alias: "jdbc2", catalogId: "Jdbc", title: "Reports", enabled: false },
       { alias: "jdbc1", catalogId: "Jdbc", enabled: true }
@@ -124,11 +128,108 @@ describe("payloadbuilder catalog store", () => {
     });
 
     const instances = store.listInstances(file.fileId);
-    expect(instances.map((x) => x.alias)).toEqual(["jdbc2", "jdbc1", "jdbc3"]);
+    expect(instances.map((x) => x.alias)).toEqual(["jdbc2", "jdbc1"]);
     expect(instances[0]?.title).toBe("Reports");
     expect(instances[0]?.enabled).toBe(false);
     expect(instances[1]?.properties).toEqual({ database: "appdb" });
-    expect(instances[2]?.enabled).toBe(true);
+  });
+
+  it("drops an alias removed from settings, also after a restart", () => {
+    getConfiguredCatalogAliasesMock.mockReturnValue([
+      { alias: "jdbc1", catalogId: "Jdbc", enabled: true },
+      { alias: "jdbc3", catalogId: "Jdbc", enabled: true }
+    ]);
+    const filesRegistry = new FileRegistry().createFilesRegistry();
+    const store = getPayloadbuilderCatalogStore();
+    store.initialize(filesRegistry);
+    const file = filesRegistry.openFile({ uri: "untitled:file-removed-alias", mimeType: "application/plbsql" });
+    store.setProperty(file.fileId, "jdbc3", "connectionId", "first");
+
+    getConfiguredCatalogAliasesMock.mockReturnValue([{ alias: "jdbc1", catalogId: "Jdbc", enabled: true }]);
+    expect(store.listInstances(file.fileId).map((x) => x.alias)).toEqual(["jdbc1"]);
+    store.initialize(filesRegistry);
+    expect(store.listInstances(file.fileId).map((x) => x.alias)).toEqual(["jdbc1"]);
+    expect(store.buildEngineState(file.fileId)).toEqual({
+      payloadbuilder: { defaultCatalogAlias: undefined, catalogs: { jdbc1: { catalogId: "Jdbc", properties: {} } } }
+    });
+  });
+
+  it("accepts a query's patch when the file's default alias was removed from settings", () => {
+    getConfiguredCatalogAliasesMock.mockReturnValue([
+      { alias: "jdbc1", catalogId: "Jdbc", enabled: true },
+      { alias: "jdbc3", catalogId: "Jdbc", enabled: true }
+    ]);
+    const filesRegistry = new FileRegistry().createFilesRegistry();
+    const store = getPayloadbuilderCatalogStore();
+    store.initialize(filesRegistry);
+    const file = filesRegistry.openFile({ uri: "untitled:file-removed-default", mimeType: "application/plbsql" });
+    store.setDefaultCatalogAlias(file.fileId, "jdbc3");
+    expect(store.getCatalogMeta(file.fileId).defaultCatalogAlias).toBe("jdbc3");
+
+    getConfiguredCatalogAliasesMock.mockReturnValue([{ alias: "jdbc1", catalogId: "Jdbc", enabled: true }]);
+    expect(store.getCatalogMeta(file.fileId)).toEqual({
+      enabledAliases: ["jdbc1"],
+      selectedEnvironmentId: undefined,
+      defaultCatalogAlias: undefined
+    });
+    const submittedEngineState = store.buildEngineState(file.fileId);
+    const applied = store.applyEngineStatePatch(
+      file.fileId,
+      { payloadbuilder: { catalogs: { jdbc1: { catalogId: "Jdbc", properties: { database: "appdb" } } } } },
+      submittedEngineState
+    );
+
+    expect(applied).toBe(true);
+    expect(store.listInstances(file.fileId)[0]?.properties).toEqual({ database: "appdb" });
+
+    getConfiguredCatalogAliasesMock.mockReturnValue([
+      { alias: "jdbc1", catalogId: "Jdbc", enabled: true },
+      { alias: "jdbc3", catalogId: "Jdbc", enabled: true }
+    ]);
+    expect(store.getCatalogMeta(file.fileId).defaultCatalogAlias).toBe("jdbc3");
+  });
+
+  it("keeps a file's entry while settings haven't loaded, and drops it once they show the type changed", () => {
+    getConfiguredCatalogAliasesMock.mockReturnValue([{ alias: "jdbc3", catalogId: "elasticsearch", enabled: true }]);
+    const filesRegistry = new FileRegistry().createFilesRegistry();
+    const store = getPayloadbuilderCatalogStore();
+    store.initialize(filesRegistry);
+    const file = filesRegistry.openFile({ uri: "untitled:file-unloaded", mimeType: "application/plbsql" });
+    store.setProperty(file.fileId, "jdbc3", "connectionId", "cluster1");
+
+    getConfiguredCatalogAliasesMock.mockReturnValue([]);
+    store.initialize(filesRegistry);
+    store.setSelectedEnvironmentId(file.fileId, "prod");
+    const persisted = () => (filesRegistry.getFile(file.fileId)?.persistentViewState?.[
+      PAYLOADBUILDER_CATALOGS_VIEW_STATE_KEY
+    ] as { instancesByAlias: Record<string, unknown> }).instancesByAlias;
+    expect(persisted().jdbc3).toEqual({ catalogId: "elasticsearch", properties: { connectionId: "cluster1", index: "" } });
+
+    getConfiguredCatalogAliasesMock.mockReturnValue([{ alias: "jdbc3", catalogId: "Jdbc", enabled: true }]);
+    store.setSelectedEnvironmentId(file.fileId, "dev");
+    expect(persisted().jdbc3).toBeUndefined();
+  });
+
+  it("ignores a file's properties for an alias whose catalog type changed in settings", () => {
+    getConfiguredCatalogAliasesMock.mockReturnValue([{ alias: "jdbc3", catalogId: "elasticsearch", enabled: true }]);
+    const filesRegistry = new FileRegistry().createFilesRegistry();
+    const store = getPayloadbuilderCatalogStore();
+    store.initialize(filesRegistry);
+    const file = filesRegistry.openFile({ uri: "untitled:file-changed-type", mimeType: "application/plbsql" });
+    store.setProperty(file.fileId, "jdbc3", "connectionId", "cluster1");
+
+    getConfiguredCatalogAliasesMock.mockReturnValue([{ alias: "jdbc3", catalogId: "Jdbc", enabled: true }]);
+    store.initialize(filesRegistry);
+    expect(store.listInstances(file.fileId)).toEqual([
+      { alias: "jdbc3", catalogId: "Jdbc", title: undefined, enabled: true, properties: {} }
+    ]);
+
+    store.setProperty(file.fileId, "jdbc3", "database", "appdb");
+    expect(store.listInstances(file.fileId)[0]?.properties).toEqual({ database: "appdb" });
+    const persisted = filesRegistry.getFile(file.fileId)?.persistentViewState?.[
+      PAYLOADBUILDER_CATALOGS_VIEW_STATE_KEY
+    ] as { instancesByAlias: Record<string, unknown> };
+    expect(persisted.instancesByAlias.jdbc3).toEqual({ catalogId: "Jdbc", properties: { database: "appdb" } });
   });
 
   it("builds engine state from enabled aliases only", () => {
