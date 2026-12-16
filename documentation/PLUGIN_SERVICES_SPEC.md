@@ -4,7 +4,7 @@ Status: step 1 implemented on `feature/api-0.27.0` (2026-12-07), as below, with 
 - **The definitions live in `@queryeer/api`.** `PluginServices` and `serviceKey` are in `plugin/PluginServices`; `JdbcService`/`JDBC_SERVICE` and `PayloadbuilderService`/`PAYLOADBUILDER_SERVICE` are in `queryengine/`. The engine packages re-export them, as they do every other type since 0.24, and the definitions move into the packages with the rest in step 2. The reason: the app builds only against `@queryeer/api`. The two keys are declared with a cast (`"queryengine.jdbc" as ServiceKey<JdbcService>`) rather than `serviceKey()`, so those files import types only.
 - **`JdbcService.connections`** came with step 3 (2026-12-14): `list()` (summaries without credentials: `connectionId`, `title`, `dialectId`, `enabled`) and `listDatabases(connectionId)`. No `subscribe`: the catalog panel reads the list when it renders.
 - **Steps 2 and 3 as a lint rule, not as workspace packages (2026-12-14).** `eslint/package-boundaries.json` lists the folders that become packages; `queryeer/package-boundary` lets them import only npm packages, `@queryeer/*` and their own package's folders (`with`), and the allowlist of gaps only shrinks. Both are empty now for JDBC (`plugins/core.queryengine.jdbc`) and payloadbuilder (`plugins/core.queryengine.payloadbuilder` with its filesystem, http and JDBC catalog folders); only test-only gaps are left. Closed along the way: `context.tableActions`, `JDBC_SERVICE.connections`, and the flow node types of both engines (removed, see `CORE_FLOW_V2_DIRECTION.md`).
-- **The type definitions stay in `@queryeer/api` for now.** `PluginContext` still has the deprecated `jdbcDialects`, `jdbcTreeActions`, `jdbcTreeContextMenu` and `payloadbuilderCatalog`, and keeps `jdbcDrivers`, so moving the types into the engine packages would make `@queryeer/api` depend on them. They move when the deprecated members are removed; the packages' re-exports mean plugins' imports don't change.
+- **The type definitions stay in `@queryeer/api` for now.** `PluginContext` still has the deprecated `jdbcDialects`, `jdbcTreeActions`, `jdbcTreeContextMenu` and `payloadbuilderCatalog`, and keeps `jdbcDrivers`, so moving the types into the engine packages would make `@queryeer/api` depend on them. They move when the deprecated members leave the `PluginContext` type (see Deprecation); the packages' re-exports mean plugins' imports don't change.
 - **Decisions taken (2026-12-06):** `jdbcDrivers` stays in core (decision 1), and decisions 2 and 3 stand as written.
 
 ## Why
@@ -125,9 +125,15 @@ This replaces `isDependencyActive(PAYLOADBUILDER_PLUGIN_ID)` followed by `contex
 
 ## Deprecation
 
-- **0.27:** the four deprecated members stay. Each delegates to the same registries and is marked `@deprecated` with what to use instead.
-- **Plugins in this repository:** they switch with their next release, which then needs Queryeer 0.27.
-- **Removal:** at the release that stops bundling core's JDBC and payloadbuilder. Before 1.0 there's no minimum deprecation period, but one release with the warning is the plan.
+Decided 2026-12-16: the members leave the type first and the runtime later. The dependency loop that keeps the types in `@queryeer/api` exists only in the type definitions, so removing the members from the type ends it without breaking any installed plugin.
+
+1. **0.27:** the four deprecated members stay. Each delegates to the same registries and is marked `@deprecated` with what to use instead.
+2. **The plugin releases after 0.27:** mysql, postgres and sqlserver (`jdbcDialects`, `jdbcTreeActions`, `jdbcTreeContextMenu`), and elasticsearch, kafka and mongodb (`payloadbuilderCatalog`) switch to `context.services` and require Queryeer 0.27. Done in the same round as their other 0.27 work, so each plugin gets one release.
+3. **The next core release, with step 4:**
+   - The four members are removed from the `PluginContext` type.
+   - The JDBC and payloadbuilder types move into `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api`; `@queryeer/api` no longer defines them.
+   - `PluginHost` still provides the members at runtime, untyped, and logs a deprecation warning naming the plugin when one is used. A plugin built against an older API keeps working; a plugin built against the new API can't use them.
+4. **Runtime removal:** a later release, 1.0 at the latest, once the plugins in this repository and the catalog no longer use them.
 
 ## Open decisions
 
@@ -147,4 +153,4 @@ This replaces `isDependencyActive(PAYLOADBUILDER_PLUGIN_ID)` followed by `contex
 
 2. `packages/plugin-jdbc` as a workspace package compiled against `@queryeer/api` and `@queryeer/jdbc-api` alone; every import that doesn't compile becomes public, goes away, or is a recorded gap. The type definitions move into `@queryeer/jdbc-api`.
 3. `packages/plugin-payloadbuilder` the same way; its catalogs reach the engine only through `PAYLOADBUILDER_SERVICE`, and the JDBC catalog JDBC only through `JDBC_SERVICE`.
-4. Later: the move to the plugins repository, with the API artifacts still published from core at first.
+4. Later: the move to the plugins repository, with the API artifacts still published from core at first. The deprecated members leave the `PluginContext` type and the engine types move into their packages in the same release (see Deprecation).
