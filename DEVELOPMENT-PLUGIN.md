@@ -2127,7 +2127,7 @@ Both:
 Frontend:
 
 - **Services between plugins** (§3.3.4): `context.services` with `provide`, `get` and `require`, and `serviceKey<T>(id)`. The JDBC and payloadbuilder engines offer `JDBC_SERVICE` (`@queryeer/jdbc-api`) and `PAYLOADBUILDER_SERVICE` (`@queryeer/payloadbuilder-api`).
-- **Deprecated:** `context.jdbcDialects`, `context.jdbcTreeActions`, `context.jdbcTreeContextMenu` and `context.payloadbuilderCatalog`. They still work in 0.27, on the same registries as the services, and are removed when the JDBC and payloadbuilder engines move out of Queryeer. Move to the services:
+- **Deprecated:** `context.jdbcDialects`, `context.jdbcTreeActions`, `context.jdbcTreeContextMenu` and `context.payloadbuilderCatalog`. They still work in 0.27, on the same registries as the services. The release that moves the JDBC and payloadbuilder engines out of Queryeer removes them from the `PluginContext` type; they keep working at runtime, with a warning in the log, until a later release (1.0 at the latest). Move to the services:
 
   | Before | Since 0.27 |
   |--------|------------|
@@ -2146,6 +2146,11 @@ Frontend:
 - **Smaller additions:** `context.backend.getState()` and `onStateChanged(listener)` (§5.5.1), `context.quickcommand.open(query?, { when? })` (§7.9), `outputId`, `format`, `engineId` and `engineState` on `queryEngines.execute`, and `queryEngines.executeAndCollect` (§7.8).
 - **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport`, `executeAndCollect` and `getOutputs`, a fake `components` needs `WhenExpressionEditor`, `InlineCodeEditor`, `ContextMenu` and `GraphHandle`, a whole `PluginContext` needs `graphs` and `tableActions`, a fake `JdbcService` needs `connections`, a whole `PluginContext` needs `log`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
 - **Settings:** the Database Drivers settings moved from the JDBC plugin's settings module to core's `core.jdbcdrivers`. The update check is now `core.jdbcdrivers.updateCheck.enabled`; a saved value is moved once at startup.
+
+Backend:
+
+- **Allowed column values** (since 0.27): a JDBC dialect's deep schema resolver adds the values a column accepts, e.g. from a check constraint or an enum type, with `JdbcAllowedValues.put(attributes, source, values)` (`backend-lib-queryengine-jdbc-foundation`). The editor completes them as predicate values (`WHERE status = |`) and lists them in the column's hover.
+- **Value completion for a Payloadbuilder catalog** (since 0.27): `PayloadbuilderCatalogSqlEditorServices.completeValues(request)` completes a value compared with a column of the catalog; the default completes nothing. `JdbcSqlEditorServices.completeValues` is the same for a JDBC dialect. See BACKEND_PROTOCOL.md for the completion slots.
 
 ## Reference: Example Plugins
 
