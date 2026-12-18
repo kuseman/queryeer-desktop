@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { registerJdbcDialect, getJdbcDialect, subscribeJdbcDialects, createJdbcDialectRegistry, jdbcDialectSupportsQueryPlan } from "./jdbc-dialect-registry";
+import { registerJdbcDialect, getJdbcDialect, subscribeJdbcDialects, createJdbcDialectRegistry, jdbcDialectQueryPlanCompare, jdbcDialectSupportsQueryPlan } from "./jdbc-dialect-registry";
 
 describe("jdbc-dialect-registry", () => {
 
@@ -38,6 +38,14 @@ describe("jdbc-dialect-registry", () => {
     expect(jdbcDialectSupportsQueryPlan("non-plan-dialect")).toBe(false);
     expect(jdbcDialectSupportsQueryPlan("unregistered")).toBe(false);
     expect(jdbcDialectSupportsQueryPlan(undefined)).toBe(false);
+  });
+
+  it("gives a dialect's query plan compare support", () => {
+    const queryPlanCompare = { matchKey: () => "key" };
+    registerJdbcDialect({ dialectId: "compare-dialect", supportsQueryPlan: true, queryPlanCompare });
+    expect(jdbcDialectQueryPlanCompare("compare-dialect")).toBe(queryPlanCompare);
+    expect(jdbcDialectQueryPlanCompare("plan-dialect")).toBeUndefined();
+    expect(jdbcDialectQueryPlanCompare(undefined)).toBeUndefined();
   });
 
   it("removes a dialect and its query-plan support when disposed", () => {

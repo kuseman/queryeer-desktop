@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { Disposable } from "../editor/EditorApi.js";
 import type { SecretRefValue } from "../security/Security.js";
+import type { QueryPlanCompareSupport } from "./NativeQueryEngineExtension.js";
 
 /**
  * The type of a connection form field. A dialect defines its fields in its backend `JdbcDialect.connectionSetup()`,
@@ -70,6 +71,8 @@ export type JdbcDialectContribution = {
    * Estimated Plan and the Actual Plan toggle for its files; core sends the intent `plan.estimated` or `plan.actual`.
    */
   supportsQueryPlan?: boolean;
+  /** How to compare two of the dialect's plans in Compare Query Plans; see `QueryPlanCompareSupport`. Since 0.28 */
+  queryPlanCompare?: QueryPlanCompareSupport;
 };
 
 export type JdbcDialectRegistry = {

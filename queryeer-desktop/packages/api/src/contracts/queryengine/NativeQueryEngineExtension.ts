@@ -96,13 +96,23 @@ export type NativeQueryPlanSupport = {
   supportsQueryPlan: (file: FileEntity) => boolean;
   /** Optional: calls `listener` when `supportsQueryPlan` may answer differently, so the toolbar updates. */
   subscribe?: (listener: () => void) => Disposable;
-  /** How to compare two of this engine's plans in Compare Query Plans. Since 0.28 */
-  compare?: QueryPlanCompareSupport;
+  /**
+   * How to compare two of this engine's plans in Compare Query Plans: the same for all its plans, or by the run, e.g.
+   * by its connection's dialect. Since 0.28
+   */
+  compare?: QueryPlanCompareSupport | ((run: QueryPlanCompareRun) => QueryPlanCompareSupport | undefined);
+};
+
+/** The run of a plan in Compare Query Plans, from the query history: its file may be closed by then. */
+export type QueryPlanCompareRun = {
+  engineId: string;
+  connectionId?: string;
 };
 
 /**
  * Makes Compare Query Plans understand an engine's plans. Core compares any two plans without it: it matches operators
- * by their `kind` and object (`object`, `table` or `index` properties) and compares the metrics it knows. Since 0.28
+ * by their `label` and object (`object`, `table` or `index` properties), marks one whose `label` or `kind` changed, and
+ * compares the metrics it knows. Since 0.28
  */
 export type QueryPlanCompareSupport = {
   /** Metrics to compare, besides core's; one with the `propertyId` of a core metric replaces it. */

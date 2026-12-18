@@ -875,6 +875,29 @@ describe("core.queryengine.jdbc plugin integration", () => {
     expect(support.supportsQueryPlan(file)).toBe(false);
   });
 
+  it("compares query plans the way the dialect of the run's connection says", () => {
+    mocks.getConfiguredJdbcConnectionsMock.mockReturnValue([
+      { connectionId: "conn-mssql", dialectId: "compare-mssql", enabled: true, url: "jdbc:sqlserver://x" },
+      { connectionId: "conn-pg", dialectId: "compare-pg", enabled: true, url: "jdbc:postgresql://x" }
+    ]);
+    coreQueryEngineJdbcPlugin.activate(createContext());
+    const [, support] = mocks.registerQueryPlanSupportMock.mock.calls[0] as [string, {
+      compare: (run: { engineId: string; connectionId?: string }) => unknown;
+    }];
+    const queryPlanCompare = { matchKey: () => "key" };
+    const mssql = registerJdbcDialect({ dialectId: "compare-mssql", supportsQueryPlan: true, queryPlanCompare });
+    const pg = registerJdbcDialect({ dialectId: "compare-pg", supportsQueryPlan: true });
+    try {
+      expect(support.compare({ engineId: "jdbc", connectionId: "conn-mssql" })).toBe(queryPlanCompare);
+      expect(support.compare({ engineId: "jdbc", connectionId: "conn-pg" })).toBeUndefined();
+      expect(support.compare({ engineId: "jdbc", connectionId: "gone" })).toBeUndefined();
+      expect(support.compare({ engineId: "jdbc" })).toBeUndefined();
+    } finally {
+      mssql.dispose();
+      pg.dispose();
+    }
+  });
+
   it("applies connection color to tab header style for JDBC files", () => {
     const context = createContext();
     mocks.getConfiguredJdbcConnectionsMock.mockReturnValue([
