@@ -14,6 +14,7 @@ import type { OutlineRegistry } from "../extensions/OutlineExtension.js";
 import type { ComponentType } from "react";
 import type { EditorRegistry, FrameworkEditorProps } from "../editor/EditorCapability.js";
 import type { ContextMenuRegistry, ContextMenuSurfaceProps } from "../extensions/ContextMenuExtension.js";
+import type { ComboboxProps } from "../components/Combobox.js";
 import type { PayloadbuilderCatalogRegistry } from "../queryengine/PayloadbuilderCatalogExtension.js";
 import type { TableOutputContextMenuRegistry } from "../queryengine/TableOutputContextMenuExtension.js";
 import type { JdbcTreeContextMenuRegistry } from "../queryengine/JdbcTreeContextMenuExtension.js";
@@ -151,6 +152,8 @@ export type PluginContext = {
     ContextMenu: ComponentType<ContextMenuSurfaceProps>;
     /** A connection point on a graph node type's component (`graphNodeTypes.registerNodeType`). Since 0.27. */
     GraphHandle: ComponentType<GraphHandleProps>;
+    /** A text field with suggestions, e.g. for an index or a topic; its list isn't cut off by a panel around it. Since 0.27. */
+    Combobox: ComponentType<ComboboxProps>;
   };
 };
 
