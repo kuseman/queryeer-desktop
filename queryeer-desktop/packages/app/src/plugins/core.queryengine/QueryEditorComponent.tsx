@@ -550,6 +550,7 @@ export function QueryEditorComponent({ file, editorRegistryHost, outlineRegistry
           text,
           targetOutputSessionId: executeOptions?.targetOutputSessionId ?? outputSessionIdRef.current,
           interactiveSecurity: executeOptions?.scheduled !== true,
+          ...(executeOptions?.scheduled === true ? { scheduled: true } : {}),
           ...(executeOptions?.optionsOverride ? { options: executeOptions.optionsOverride } : {}),
           ...(executeOptions?.engineOverride ? { ...executeOptions.engineOverride, standalone: true } : {})
         });

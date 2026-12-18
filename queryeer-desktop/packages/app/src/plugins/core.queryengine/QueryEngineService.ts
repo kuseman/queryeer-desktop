@@ -6,7 +6,7 @@ import { getCoreSecurityService } from "../core.security/service";
 
 type QueryEvent = { method: string; params: unknown };
 type QueryEventListener = (event: QueryEvent) => void;
-type GlobalQueryEventListener = (event: QueryEvent, context?: ExecuteParams) => void;
+export type GlobalQueryEventListener = (event: QueryEvent, context?: ExecuteParams) => void;
 type SimpleListener = () => void;
 type CancelRequestListener = (options?: CancelRequestOptions) => void;
 type ScheduleRequestListener = (options: ScheduleRequestOptions) => void;
@@ -19,7 +19,7 @@ type EngineResolverEntry = {
   id: string;
 };
 
-type ExecuteParams = {
+export type ExecuteParams = {
   engineId?: string;
   text: string;
   fileId: string;
@@ -29,6 +29,8 @@ type ExecuteParams = {
   interactiveSecurity?: boolean;
   /** A run on its own engine state, not the file's binding (`NativeQueryExecutionContext.standalone`). */
   standalone?: boolean;
+  /** A run of the file's schedule, not one the user started; the query history leaves it out. */
+  scheduled?: boolean;
 };
 
 type ExecuteRequestConsumeTarget = {

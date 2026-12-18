@@ -1,6 +1,7 @@
 import type { BackendGatewayStatus } from "../backend/index.js";
 export type { BackendGatewayStatus };
-import type { MetadataCacheChangedNotification, QueryExecuteOptions, QueryLargeValueReadParams, QueryLargeValueReadResult } from "../backend/Types.js";
+import type { MetadataCacheChangedNotification, QueryExecuteOptions, QueryLargeValueReadParams, QueryLargeValueReadResult, QueryOutputArtifact } from "../backend/Types.js";
+import type { QueryHistoryAppendParams, QueryHistoryLimits, QueryHistoryListEntry } from "./QueryHistory.js";
 import type { WorkspaceSnapshot } from "../workspace/WorkspaceSnapshot.js";
 import type { UserKeybindingsDocument } from "../commands/Keybindings.js";
 import type { ExternalFrontendPluginManifest } from "../plugin/ExternalFrontendPluginManifest.js";
@@ -236,6 +237,16 @@ export interface ShellApi {
   addRecentFile: (uri: string, maxCount?: number) => Promise<{ accepted: boolean }>;
   removeRecentFile: (uri: string) => Promise<{ removed: boolean }>;
   clearRecentFiles: () => Promise<{ cleared: boolean }>;
+  /** Records a run in the query history (core's recorder only). */
+  appendQueryHistory: (params: QueryHistoryAppendParams) => Promise<{ accepted: boolean }>;
+  /** The query history, newest first. */
+  listQueryHistory: () => Promise<QueryHistoryListEntry[]>;
+  /** A history entry's plans, or null when it has none (any more). */
+  getQueryHistoryPlans: (entryId: string) => Promise<QueryOutputArtifact[] | null>;
+  removeQueryHistory: (entryIds: string[]) => Promise<{ removed: boolean }>;
+  clearQueryHistory: () => Promise<{ cleared: boolean }>;
+  /** Sets the history's limits; the store trims to them at the next run. */
+  configureQueryHistory: (limits: QueryHistoryLimits) => Promise<{ applied: boolean }>;
   evaluateExpression: (params: {
     expression: string;
     context: Record<string, unknown>;

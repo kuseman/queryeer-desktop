@@ -17,8 +17,10 @@ import type {
   QueryExecuteResult,
   QueryLargeValueReadParams,
   QueryLargeValueReadResult,
-  MetadataCacheChangedNotification
+  MetadataCacheChangedNotification,
+  QueryOutputArtifact
 } from "@queryeer/api/backend/index.js";
+import type { QueryHistoryAppendParams, QueryHistoryLimits, QueryHistoryListEntry } from "@queryeer/api/shell/QueryHistory.js";
 import type {
   FileWatcherEvent,
   FileWatcherWatchOptions
@@ -245,6 +247,12 @@ type AppShellApi = {
   addRecentFile: (uri: string, maxCount?: number) => Promise<{ accepted: boolean }>;
   removeRecentFile: (uri: string) => Promise<{ removed: boolean }>;
   clearRecentFiles: () => Promise<{ cleared: boolean }>;
+  appendQueryHistory: (params: QueryHistoryAppendParams) => Promise<{ accepted: boolean }>;
+  listQueryHistory: () => Promise<QueryHistoryListEntry[]>;
+  getQueryHistoryPlans: (entryId: string) => Promise<QueryOutputArtifact[] | null>;
+  removeQueryHistory: (entryIds: string[]) => Promise<{ removed: boolean }>;
+  clearQueryHistory: () => Promise<{ cleared: boolean }>;
+  configureQueryHistory: (limits: QueryHistoryLimits) => Promise<{ applied: boolean }>;
   openExportStream: (params: { executionId: string; resultSetIndex: number; targetPath?: string }) => Promise<void>;
   appendExportChunk: (params: {
     executionId: string;
@@ -636,6 +644,24 @@ const appShellApi: AppShellApi = {
   },
   clearRecentFiles: async () => {
     return ipcRenderer.invoke("recent:clear");
+  },
+  appendQueryHistory: async (params) => {
+    return ipcRenderer.invoke("queryHistory:append", params);
+  },
+  listQueryHistory: async () => {
+    return ipcRenderer.invoke("queryHistory:list");
+  },
+  getQueryHistoryPlans: async (entryId: string) => {
+    return ipcRenderer.invoke("queryHistory:getPlans", { entryId });
+  },
+  removeQueryHistory: async (entryIds: string[]) => {
+    return ipcRenderer.invoke("queryHistory:remove", { entryIds });
+  },
+  clearQueryHistory: async () => {
+    return ipcRenderer.invoke("queryHistory:clear");
+  },
+  configureQueryHistory: async (limits: QueryHistoryLimits) => {
+    return ipcRenderer.invoke("queryHistory:configure", limits);
   },
   openExportStream: async (params) => {
     return ipcRenderer.invoke("workspace:export-open", params);
