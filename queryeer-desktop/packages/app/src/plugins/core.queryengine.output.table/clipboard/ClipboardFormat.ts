@@ -10,6 +10,8 @@ export type ClipboardSelection = {
   /** 2D grid aligned to the bounding box: grid[rowOffset][colOffset]. */
   grid: ClipboardCell[][];
   columns: Column[];
+  /** True for "Copy with headers": formats without their own header row (plain text) start with the column names. */
+  includeHeaders?: boolean;
 };
 
 export type ClipboardFormat = {

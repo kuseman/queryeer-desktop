@@ -84,6 +84,29 @@ describe("plainFormat — multiple rows", () => {
   });
 });
 
+describe("plainFormat — with headers", () => {
+  it("starts with a tab-separated row of column names", () => {
+    const s: ClipboardSelection = {
+      grid: [
+        [sel(true, "2024-01-01"), sel(true, "a")],
+        [sel(true, "2024-01-02"), sel(true, "b")],
+      ],
+      columns: [ts, msg],
+      includeHeaders: true,
+    };
+    expect(plainFormat.format(s)).toBe("ts\tmsg\n2024-01-01\ta\n2024-01-02\tb");
+  });
+
+  it("adds the header for a single selected cell", () => {
+    const s: ClipboardSelection = { grid: [[sel(true, 42)]], columns: [ts], includeHeaders: true };
+    expect(plainFormat.format(s)).toBe("ts\n42");
+  });
+
+  it("leaves the header out unless asked", () => {
+    expect(plainFormat.format(makeSelection([[sel(true, 42)]], [ts]))).toBe("42");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // htmlFormat
 // ---------------------------------------------------------------------------

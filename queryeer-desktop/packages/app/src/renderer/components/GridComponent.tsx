@@ -69,6 +69,10 @@ export type GridComponentSelectionSnapshot = {
   colOrder?: string[];
 };
 
+export type GridComponentCopyOptions = {
+  includeHeaders: boolean;
+};
+
 export type GridComponentContextMenuEvent = {
   clientX: number;
   clientY: number;
@@ -96,7 +100,8 @@ export type GridComponentProps = {
   resolveCellDisplayValue: (type: string, value: unknown) => string;
   resolveCellLink: (options: { value: unknown; columnType: string }) => unknown;
   onCellPrimaryAction: (options: { columnIndex: number; value: unknown; columnType: string }) => boolean;
-  onCopySelection: (snapshot: GridComponentSelectionSnapshot) => void;
+  /** Ctrl/Cmd+C copies the selection; Ctrl/Cmd+Shift+C copies it with a header row of column names. */
+  onCopySelection: (snapshot: GridComponentSelectionSnapshot, options: GridComponentCopyOptions) => void;
   onContextMenuSelection: (event: GridComponentContextMenuEvent, snapshot: GridComponentSelectionSnapshot) => void;
   isDarkTheme: boolean;
   isStreaming?: boolean;
@@ -960,6 +965,12 @@ export const GridComponent = forwardRef<GridSearchHandle, GridComponentProps>(fu
 
   const onCellClicked = useCallback((cell: Item, event: CellClickedEventArgs) => {
     const [visCol, rowIndex] = cell;
+    // Glide focuses the grid only when a click moves the current cell, so a click on the cell that is already
+    // current (e.g. after switching back to the application) would leave keyboard focus elsewhere.
+    const container = containerRef.current;
+    if (container && !container.contains(document.activeElement)) {
+      gridRef.current?.focus();
+    }
     lastClickedCellRef.current = [visCol, rowIndex];
     clickCountRef.current++;
     if (clickTimerRef.current !== null) {
@@ -1080,14 +1091,14 @@ export const GridComponent = forwardRef<GridSearchHandle, GridComponentProps>(fu
         isKeyboardActivationRef.current = true;
         return;
       }
-      if (!isPrimaryModifier(event) || event.key !== "c") return;
+      if (!isPrimaryModifier(event) || event.altKey || event.key.toLowerCase() !== "c") return;
       const model = selectionRef.current;
       if (!model) return;
       const snapshot = collectSelectionSnapshot(model);
       if (!snapshot) return;
       event.preventDefault();
       event.stopPropagation();
-      onCopySelection(snapshot);
+      onCopySelection(snapshot, { includeHeaders: event.shiftKey });
     };
     el.addEventListener("keydown", handler, true);
     return () => {

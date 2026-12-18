@@ -67,6 +67,7 @@ const latestDataEditorRef: {
     remeasureColumns: ReturnType<typeof vi.fn>;
     updateCells: ReturnType<typeof vi.fn>;
     scrollTo: ReturnType<typeof vi.fn>;
+    focus: ReturnType<typeof vi.fn>;
   } | null;
 } = { current: null };
 
@@ -96,7 +97,7 @@ vi.mock("@glideapps/glide-data-grid", () => {
     GridCellKind: { Text: "text", Uri: "uri", Image: "image" },
     DataEditor: React.forwardRef((_props: DataEditorProps, _ref: React.Ref<unknown>) => {
       latestDataEditorProps = _props;
-      const refObj = { remeasureColumns: vi.fn(), updateCells: vi.fn(), scrollTo: vi.fn() };
+      const refObj = { remeasureColumns: vi.fn(), updateCells: vi.fn(), scrollTo: vi.fn(), focus: vi.fn() };
       if (_ref && typeof _ref === "object" && "current" in _ref) {
         (_ref as React.MutableRefObject<typeof refObj>).current = refObj;
         latestDataEditorRef.current = refObj;
@@ -1078,6 +1079,87 @@ describe("GridComponent", () => {
     expect(onCopySelection).toHaveBeenCalledTimes(1);
     const snapshot = onCopySelection.mock.calls[0]?.[0];
     expect(snapshot).toBeDefined();
+  });
+
+  it("ctrl+c copies without headers and ctrl+shift+c copies with headers", async () => {
+    const onCopySelection = vi.fn();
+
+    await act(async () => {
+      root.render(
+        <GridComponent
+          columns={[{ key: "a", title: "A", type: "int" }]}
+          getRowCount={() => 1}
+          getRowsRange={() => [[1]]}
+          getRow={() => [1]}
+          subscribeRowsChanged={() => () => undefined}
+          onCopySelection={onCopySelection}
+          resolveCellDisplayValue={(_type, value) => String(value)}
+          resolveCellLink={() => null}
+          onCellPrimaryAction={() => false}
+          onContextMenuSelection={() => undefined}
+          isDarkTheme={false}
+        />
+      );
+    });
+
+    act(() => {
+      latestDataEditorProps?.onGridSelectionChange(createGridSelection({ x: 0, y: 0, width: 1, height: 1 }));
+    });
+
+    const container = rootElement.firstElementChild!;
+    act(() => {
+      container.dispatchEvent(new KeyboardEvent("keydown", { key: "c", ctrlKey: true, bubbles: true }));
+      container.dispatchEvent(new KeyboardEvent("keydown", { key: "C", ctrlKey: true, shiftKey: true, bubbles: true }));
+      container.dispatchEvent(new KeyboardEvent("keydown", { key: "C", metaKey: true, shiftKey: true, bubbles: true }));
+    });
+
+    expect(onCopySelection.mock.calls.map((call) => call[1])).toEqual([
+      { includeHeaders: false },
+      { includeHeaders: true },
+      { includeHeaders: true },
+    ]);
+  });
+
+  it("focuses the grid when the already current cell is clicked while focus is elsewhere", async () => {
+    await act(async () => {
+      root.render(
+        <GridComponent
+          columns={[{ key: "a", title: "A", type: "int" }]}
+          getRowCount={() => 1}
+          getRowsRange={() => [[1]]}
+          getRow={() => [1]}
+          subscribeRowsChanged={() => () => undefined}
+          onCopySelection={() => undefined}
+          resolveCellDisplayValue={(_type, value) => String(value)}
+          resolveCellLink={() => null}
+          onCellPrimaryAction={() => false}
+          onContextMenuSelection={() => undefined}
+          isDarkTheme={false}
+        />
+      );
+    });
+
+    act(() => {
+      latestDataEditorProps?.onGridSelectionChange(createGridSelection({ x: 0, y: 0, width: 1, height: 1 }));
+    });
+
+    const other = document.createElement("button");
+    document.body.appendChild(other);
+    other.focus();
+
+    act(() => {
+      latestDataEditorProps?.onCellClicked([0, 0], createCellEvent());
+    });
+    expect(latestDataEditorRef.current?.focus).toHaveBeenCalledTimes(1);
+
+    const gridFocusTarget = document.createElement("button");
+    rootElement.firstElementChild!.appendChild(gridFocusTarget);
+    gridFocusTarget.focus();
+    act(() => {
+      latestDataEditorProps?.onCellClicked([0, 0], createCellEvent());
+    });
+    expect(latestDataEditorRef.current?.focus).toHaveBeenCalledTimes(1);
+    other.remove();
   });
 
   it("copy without column reorder has undefined colOrder", async () => {
