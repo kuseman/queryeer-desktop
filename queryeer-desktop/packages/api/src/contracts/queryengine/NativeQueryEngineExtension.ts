@@ -3,6 +3,7 @@ import type { QueryExecuteOptions, QueryLargeValueReadResult } from "../backend/
 import type { CollectedResults } from "./QueryEngineTypes.js";
 import type { Disposable } from "../editor/EditorApi.js";
 import type { FileEntity } from "../files/FileEntity.js";
+import type { GraphVertex } from "../graph/GraphDocument.js";
 import type { QueryEditorHeaderItemContribution } from "./QueryEditorHeaderExtension.js";
 import type { QueryEditorStatusItemContribution } from "./QueryEditorStatusExtension.js";
 
@@ -95,6 +96,32 @@ export type NativeQueryPlanSupport = {
   supportsQueryPlan: (file: FileEntity) => boolean;
   /** Optional: calls `listener` when `supportsQueryPlan` may answer differently, so the toolbar updates. */
   subscribe?: (listener: () => void) => Disposable;
+  /** How to compare two of this engine's plans in Compare Query Plans. Since 0.28 */
+  compare?: QueryPlanCompareSupport;
+};
+
+/**
+ * Makes Compare Query Plans understand an engine's plans. Core compares any two plans without it: it matches operators
+ * by their `kind` and object (`object`, `table` or `index` properties) and compares the metrics it knows. Since 0.28
+ */
+export type QueryPlanCompareSupport = {
+  /** Metrics to compare, besides core's; one with the `propertyId` of a core metric replaces it. */
+  metrics?: QueryPlanCompareMetric[];
+  /**
+   * A key that is the same for the same operator in two plans of this engine, e.g. operator and index; `undefined`
+   * when the vertex has none. Never the vertex id, which is stable only within one plan.
+   */
+  matchKey?: (vertex: GraphVertex) => string | undefined;
+};
+
+/** A number that Compare Query Plans shows with its change, on a vertex or in the plan's document properties. */
+export type QueryPlanCompareMetric = {
+  /** The property's id, in a vertex's or the document's property groups. */
+  propertyId: string;
+  /** Which change is better: shown green, the other red; `neutral` changes are not coloured. */
+  direction: "lowerIsBetter" | "higherIsBetter" | "neutral";
+  /** A change smaller than this gets no badge on the vertex (the property table shows every change). */
+  absoluteMinimum?: number;
 };
 
 export type NativeQueryEngineRegistry = {
