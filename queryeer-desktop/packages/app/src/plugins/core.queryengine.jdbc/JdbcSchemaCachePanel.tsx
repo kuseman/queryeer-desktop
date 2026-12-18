@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getJdbcSchemaCacheStore } from "./jdbc-schema-cache-store";
 import type { JdbcSchemaCrawlStatus } from "@queryeer/api/backend/Types";
+import { Button } from "./jdbc-components";
 import "./JdbcSchemaCachePanel.css";
 
 type RowData = {
@@ -106,15 +107,14 @@ export function JdbcSchemaCachePanel() {
     <div className="schema-cache-panel">
       <div className="schema-cache-panel__header">
         <span className="schema-cache-panel__title">Schema Cache</span>
-        <button
-          type="button"
-          className="schema-cache-panel__refresh-btn"
+        <Button
+          size="small"
           onClick={handleRefreshAll}
           disabled={isLoading}
           title="Refresh all"
         >
           {isLoading ? "Loading..." : "↻ Refresh"}
-        </button>
+        </Button>
       </div>
       <table className="schema-cache-panel__table">
         <thead>
@@ -188,15 +188,14 @@ function ConnectionGroup({ connectionId, rows, refreshingKey, onRefreshRow, onTo
             </td>
             <td>
               <div className="schema-cache-panel__actions">
-                <button
-                  type="button"
-                  className="schema-cache-panel__action-btn"
+                <Button
+                  size="small"
                   onClick={() => onRefreshRow(row.connectionId, row.scope, row.databaseKey ?? undefined)}
                   disabled={isRefreshing}
                   title="Force refresh"
                 >
                   {isRefreshing ? "..." : "Refresh"}
-                </button>
+                </Button>
               </div>
             </td>
           </tr>

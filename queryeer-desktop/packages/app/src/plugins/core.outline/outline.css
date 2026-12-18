@@ -166,17 +166,5 @@
 }
 
 .outline-help-close {
-  display: block;
-  margin: 16px 0 0;
-  padding: 6px 16px;
-  border: 1px solid var(--border, #3c3c3c);
-  border-radius: 4px;
-  background: var(--badge-background, rgba(128, 128, 128, 0.2));
-  color: var(--foreground, #cccccc);
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.outline-help-close:hover {
-  background: var(--titlebar-hover);
+  margin-top: 16px;
 }

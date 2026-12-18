@@ -16,30 +16,7 @@
   background: var(--bg-2);
 }
 
-.flow-editor-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-0);
-  border-radius: 4px;
-  font-size: 12px;
-  padding: 3px 10px;
-  cursor: pointer;
-}
-
-.flow-editor-button:hover:not(:disabled) {
-  border-color: var(--accent-muted);
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.flow-editor-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.flow-editor-button .codicon {
+.flow-editor-header .q-button .codicon {
   font-size: 12px;
 }
 
@@ -49,15 +26,6 @@
   gap: 6px;
   color: var(--text-1);
   font-size: 12px;
-}
-
-.flow-environment-selector select {
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-1);
-  color: var(--text-0);
-  font-size: 12px;
-  padding: 2px 6px;
 }
 
 .flow-editor-status {
@@ -228,18 +196,6 @@
 .flow-node-sidecar-input {
   min-width: 0;
   width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-0);
-  color: var(--text-0);
-  font-size: 12px;
-  padding: 3px 6px;
-}
-
-.flow-node-sidecar-input:focus {
-  outline: none;
-  border-color: var(--accent-muted);
 }
 
 .flow-node-sidecar-input-invalid {

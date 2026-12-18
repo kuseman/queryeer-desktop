@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Select } from "../../renderer/components/Controls";
 import { getThemeService } from "./runtime";
 
 export function ThemeSettingsEditor(props: {
@@ -24,18 +25,17 @@ export function ThemeSettingsEditor(props: {
 
   return (
     <div>
-      <select
+      <Select
         value={selected}
         onChange={(event) => props.setValue(event.target.value)}
         disabled={props.readonly}
-        className="settings-input"
       >
         {themes.map((theme) => (
           <option key={theme.id} value={theme.id}>
             {theme.name}
           </option>
         ))}
-      </select>
+      </Select>
       {selectedTheme?.description ? (
         <p className="settings-description">{selectedTheme.description}</p>
       ) : null}

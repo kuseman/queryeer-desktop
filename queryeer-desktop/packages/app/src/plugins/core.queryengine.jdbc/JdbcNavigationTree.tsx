@@ -6,6 +6,7 @@ import type { JdbcTreeNode } from "./jdbc-navigation-types";
 import { getJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
 import type { ContextMenuSurfaceItem } from "@queryeer/api/extensions/ContextMenuExtension";
 import { activateTreeNode } from "./jdbc-tree-node-context";
+import { Button } from "./jdbc-components";
 
 type Props = {
   store: JdbcNavigationStore;
@@ -132,13 +133,13 @@ export function JdbcNavigationTree({ store, activeFileConnectionId, activeFileDa
   return (
     <div className="jdbc-nav-tree">
       <div className="jdbc-nav-tree-header">
-        <button
-          className="jdbc-nav-link-toggle"
+        <Button
+          variant="ghost"
+          size="small"
+          icon={state.linkToActiveFile ? "⛓" : "⊘"}
           title={state.linkToActiveFile ? "Unlink from active file" : "Link to active file"}
           onClick={() => store.toggleLinkToActiveFile()}
-        >
-          {state.linkToActiveFile ? "⛓" : "⊘"}
-        </button>
+        />
       </div>
       <div ref={treeBodyRef} className="jdbc-nav-tree-body">
         {state.connectionEntries.map((entry) => (

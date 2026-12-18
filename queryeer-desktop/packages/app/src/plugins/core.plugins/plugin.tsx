@@ -9,6 +9,7 @@ import type {
 import type { DialogExtension } from "@queryeer/api/extensions/DialogExtension";
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
 import type { InstalledPluginVerification, MarketplacePlugin } from "@queryeer/api/plugin/PluginMarketplace";
+import { Button, TextField } from "../../renderer/components/Controls";
 import { AvailableView, UpdatesView } from "../core.marketplace/MarketplaceViews";
 import { marketplaceStore, pluginsNotInstalled, pluginsWithUpdates, useMarketplace, type PluginManagerTab } from "../core.marketplace/marketplace-store";
 import { Badge, Icon, StatusDot, toneOfHealth, type Tone } from "../core.observability/components";
@@ -248,12 +249,12 @@ export function PluginManagerEditor({ onShowInObservability, showMessage = nativ
         </div>
         {tab === "installed" && (
           <div className="plugin-manager-header-actions">
-            <button type="button" className="plugin-manager-button" onClick={() => void loadInventory()} disabled={state.loading}>
+            <Button onClick={() => void loadInventory()} disabled={state.loading}>
               Refresh
-            </button>
-            <button type="button" className="plugin-manager-button plugin-manager-button-primary" onClick={() => void handleInstall()} disabled={state.installing || state.loading}>
+            </Button>
+            <Button variant="primary" onClick={() => void handleInstall()} disabled={state.installing || state.loading}>
               {state.installing ? "Installing..." : "Install ZIP"}
-            </button>
+            </Button>
           </div>
         )}
       </header>
@@ -308,7 +309,7 @@ export function PluginManagerEditor({ onShowInObservability, showMessage = nativ
             ) : (
               <div className="plugin-manager-body">
                 <nav className="plugin-manager-list-pane" aria-label="Plugins">
-                  <input
+                  <TextField
                     type="search"
                     className="plugin-manager-search"
                     placeholder="Search plugins"
@@ -456,12 +457,12 @@ function PluginDetails({
         <div className="plugin-manager-update">
           <span>Version {update.update.version} is available.</span>
           {onUpdate && (
-            <button type="button" className="plugin-manager-button plugin-manager-button-primary" onClick={() => onUpdate(item.id)} disabled={updating}>
+            <Button variant="primary" onClick={() => onUpdate(item.id)} disabled={updating}>
               {updating ? "Updating..." : `Update to ${update.update.version}`}
-            </button>
+            </Button>
           )}
           {update.update.releaseNotesUrl && /^https:\/\//i.test(update.update.releaseNotesUrl) && (
-            <button type="button" className="plugin-manager-button marketplace-text-link" onClick={() => void window.appShell.openExternal(update.update!.releaseNotesUrl!)}>
+            <button type="button" className="marketplace-text-link" onClick={() => void window.appShell.openExternal(update.update!.releaseNotesUrl!)}>
               Release notes
             </button>
           )}
@@ -501,17 +502,17 @@ function PluginDetails({
 
       <div className="plugin-manager-actions">
         {plugin && (
-          <button type="button" className="plugin-manager-button" onClick={() => onToggle(plugin)} disabled={plugin.status === "missing" || plugin.uninstallPending === true || updating}>
+          <Button onClick={() => onToggle(plugin)} disabled={plugin.status === "missing" || plugin.uninstallPending === true || updating}>
             {updating ? "Updating..." : plugin.enabled ? "Disable" : "Enable"}
-          </button>
+          </Button>
         )}
         {plugin && !plugin.uninstallPending && (
-          <button type="button" className="plugin-manager-button" onClick={() => onUninstall(plugin.id)} disabled={updating}>
+          <Button onClick={() => onUninstall(plugin.id)} disabled={updating}>
             Uninstall
-          </button>
+          </Button>
         )}
         {onShowInObservability && !item.development?.error && item.managed?.status !== "missing" && (
-          <button type="button" className="plugin-manager-button plugin-manager-link" onClick={() => onShowInObservability(item.id)}>
+          <button type="button" className="plugin-manager-link" onClick={() => onShowInObservability(item.id)}>
             Show in Observability
           </button>
         )}

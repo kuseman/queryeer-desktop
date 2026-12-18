@@ -104,7 +104,10 @@
   min-width: 0;
 }
 
-.assistant-select,
+.assistant-select {
+  width: 100%;
+}
+
 .assistant-input {
   width: 100%;
   border: 1px solid var(--border);
@@ -114,29 +117,7 @@
   font-size: var(--ui-font-size-sm);
 }
 
-.assistant-select {
-  min-width: 0;
-  padding: 3px 5px;
-}
-
-.assistant-button {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-overlay-soft);
-  color: var(--text-0);
-  padding: 3px 7px;
-  cursor: pointer;
-  font-size: var(--ui-font-size-sm);
-  white-space: nowrap;
-}
-
-.assistant-button:hover:not(:disabled) {
-  background: var(--titlebar-hover);
-}
-
-.assistant-button:disabled,
-.assistant-input:disabled,
-.assistant-select:disabled {
+.assistant-input:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }

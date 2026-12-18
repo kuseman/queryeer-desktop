@@ -8,6 +8,7 @@ import { getConfiguredJdbcConnections } from "./jdbc-settings";
 import { writeJdbcContextMetadata } from "./jdbc-metadata";
 import { getJdbcDatabaseCache } from "./jdbc-database-cache";
 import { prewarmJdbcDatabaseSchema, prewarmJdbcTopSchema } from "./jdbc-schema-prewarm";
+import { Select } from "./jdbc-components";
 
 function readSelectedDatabase(
   filesRegistry: FilesRegistry,
@@ -189,8 +190,9 @@ export function JdbcConnectionSelector({ fileId, fileMediator, filesRegistry }: 
     <div className="jdbc-nav-selector">
       <div className="jdbc-nav-selector-row">
         <label className="jdbc-nav-selector-label">Connection</label>
-        <select
+        <Select
           data-testid="jdbc-connection-select"
+          size="small"
           className="jdbc-nav-selector-select"
           value={connectionId}
           onChange={(e) => void handleConnectionChange(e.target.value)}
@@ -201,7 +203,7 @@ export function JdbcConnectionSelector({ fileId, fileMediator, filesRegistry }: 
               {c.title ?? "Untitled connection"}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="jdbc-nav-selector-row">
         <label className="jdbc-nav-selector-label">Database</label>
@@ -210,8 +212,9 @@ export function JdbcConnectionSelector({ fileId, fileMediator, filesRegistry }: 
             loading…
           </span>
         ) : (
-          <select
+          <Select
             data-testid="jdbc-database-select"
+            size="small"
             className="jdbc-nav-selector-select"
             value={selectedDatabase}
             onChange={(e) => handleDatabaseChange(e.target.value)}
@@ -223,7 +226,7 @@ export function JdbcConnectionSelector({ fileId, fileMediator, filesRegistry }: 
                 {db}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </div>
     </div>

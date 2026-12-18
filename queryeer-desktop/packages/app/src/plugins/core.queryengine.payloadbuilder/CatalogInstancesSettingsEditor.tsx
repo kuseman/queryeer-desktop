@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CollectionSettingsListEditor,
-  useCollectionSettingsPersistence
+  useCollectionSettingsPersistence,
+  Button,
+  Select,
+  TextField
 } from "./payloadbuilder-components";
 import {
   listPayloadbuilderCatalogContributions,
@@ -192,7 +195,7 @@ export function CatalogInstancesSettingsEditor({ value, readonly, setValue }: Pr
                 <label className="payloadbuilder-catalog-label" htmlFor="payloadbuilder-settings-alias">
                   Alias
                 </label>
-                <input
+                <TextField
                   id="payloadbuilder-settings-alias"
                   className="payloadbuilder-catalog-input"
                   value={row.alias}
@@ -208,7 +211,7 @@ export function CatalogInstancesSettingsEditor({ value, readonly, setValue }: Pr
                 <label className="payloadbuilder-catalog-label" htmlFor="payloadbuilder-settings-catalog-id">
                   Catalog ID
                 </label>
-                <select
+                <Select
                   id="payloadbuilder-settings-catalog-id"
                   className="payloadbuilder-catalog-select"
                   value={row.catalogId}
@@ -228,7 +231,7 @@ export function CatalogInstancesSettingsEditor({ value, readonly, setValue }: Pr
                       {suggestion}
                     </option>
                     ))}
-                </select>
+                </Select>
                 {rowErrors[row.id]?.catalogId && (
                   <div className="payloadbuilder-settings-error">{rowErrors[row.id].catalogId}</div>
                 )}
@@ -237,7 +240,7 @@ export function CatalogInstancesSettingsEditor({ value, readonly, setValue }: Pr
                 <label className="payloadbuilder-catalog-label" htmlFor="payloadbuilder-settings-title">
                   Title (optional)
                 </label>
-                <input
+                <TextField
                   id="payloadbuilder-settings-title"
                   className="payloadbuilder-catalog-input"
                   value={row.title}
@@ -256,24 +259,20 @@ export function CatalogInstancesSettingsEditor({ value, readonly, setValue }: Pr
                 <span>{row.enabled ? "Enabled" : "Disabled"}</span>
               </label>
               <div className="payloadbuilder-settings-actions">
-                <button
-                  type="button"
-                  className="payloadbuilder-catalog-button"
+                <Button
                   disabled={readonly || rows[0]?.id === row.id}
                   onClick={() => moveRow(row.id, -1)}
                   title="Move up"
                 >
                   Up
-                </button>
-                <button
-                  type="button"
-                  className="payloadbuilder-catalog-button"
+                </Button>
+                <Button
                   disabled={readonly || rows[rows.length - 1]?.id === row.id}
                   onClick={() => moveRow(row.id, 1)}
                   title="Move down"
                 >
                   Down
-                </button>
+                </Button>
               </div>
             </div>
           );

@@ -2,6 +2,7 @@ import { disposeOnCleanup } from "../../core/plugin-runtime/disposables";
 import { memo, useEffect, useRef, useState } from "react";
 import type { NotificationRecord } from "@queryeer/api/extensions/NotificationExtension";
 import { getNotificationService } from "./notification-service";
+import { Button } from "../../renderer/components/Controls";
 
 function NotificationStatusItemComponent(): JSX.Element {
   const service = getNotificationService();
@@ -74,12 +75,12 @@ function NotificationPopover({
       <div className="notification-popover-header">
         <strong>Notifications</strong>
         <div className="notification-popover-actions">
-          <button type="button" onClick={() => service.clearAll()} disabled={notifications.length === 0}>
+          <Button size="small" onClick={() => service.clearAll()} disabled={notifications.length === 0}>
             Clear all
-          </button>
-          <button type="button" onClick={onClose} aria-label="Close notifications">
+          </Button>
+          <Button size="small" onClick={onClose} aria-label="Close notifications">
             Close
-          </button>
+          </Button>
         </div>
       </div>
       <div className="notification-popover-list">
@@ -119,9 +120,10 @@ export function NotificationCard({
       <div className="notification-card-main">
         <div className="notification-card-title-row">
           <strong>{notification.title}</strong>
-          <button
-            type="button"
-            className="notification-card-close"
+          <Button
+            variant="ghost"
+            size="small"
+            icon="x"
             aria-label={mode === "toast" ? "Dismiss notification" : "Clear notification"}
             onClick={() => {
               if (mode === "toast") {
@@ -130,24 +132,22 @@ export function NotificationCard({
                 service.clear(notification.id);
               }
             }}
-          >
-            x
-          </button>
+          />
         </div>
         {notification.message ? <p>{notification.message}</p> : null}
         {notification.actions && notification.actions.length > 0 ? (
           <div className="notification-card-actions">
             {notification.actions.map((action) => (
-              <button
+              <Button
                 key={action.id}
-                type="button"
+                size="small"
                 onClick={() => {
                   service.markRead(notification.id);
                   void action.run();
                 }}
               >
                 {action.label}
-              </button>
+              </Button>
             ))}
           </div>
         ) : null}

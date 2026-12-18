@@ -30,13 +30,6 @@
 .jdbc-nav-selector-select {
   width: 100%;
   min-width: 0;
-  font-size: 12px;
-  background: var(--input-bg, #3c3c3c);
-  color: var(--text, #ccc);
-  border: 1px solid var(--border, #555);
-  border-radius: 3px;
-  padding: 2px 4px;
-  height: 22px;
 }
 
 .jdbc-nav-selector-loading {
@@ -65,22 +58,6 @@
   padding: 2px 4px;
   border-bottom: 1px solid var(--border, #3c3c3c);
   flex-shrink: 0;
-}
-
-.jdbc-nav-link-toggle {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--text-muted, #888);
-  font-size: 14px;
-  padding: 2px 4px;
-  border-radius: 3px;
-  line-height: 1;
-}
-
-.jdbc-nav-link-toggle:hover {
-  background: var(--titlebar-hover, rgba(255, 255, 255, 0.07));
-  color: var(--text, #ccc);
 }
 
 .jdbc-nav-tree-body {

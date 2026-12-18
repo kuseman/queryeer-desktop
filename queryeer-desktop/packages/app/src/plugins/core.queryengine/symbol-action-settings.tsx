@@ -7,6 +7,7 @@ import { InlineMonacoEditor, WhenExpressionEditor } from "../core.commands/WhenE
 import type { SymbolAction } from "./symbol-action-types";
 import { getSymbolActionRegistry } from "./symbol-action-registry";
 import { getOutputRegistry } from "./output/OutputRegistry";
+import { Button, Select, TextField } from "../../renderer/components/Controls";
 import {
   listSymbolActionTemplates,
   subscribeSymbolActionTemplates,
@@ -146,8 +147,7 @@ export function SymbolActionsSettingsEditor({ value, readonly, setValue }: Props
         <div className="symbol-action-detail">
           <div className="settings-field">
             <label className="settings-field-label">Label</label>
-            <input
-              className="settings-field-input"
+            <TextField
               type="text"
               value={action.label}
               disabled={readonly}
@@ -179,8 +179,7 @@ export function SymbolActionsSettingsEditor({ value, readonly, setValue }: Props
           </div>
           <div className="settings-field">
             <label className="settings-field-label">Order</label>
-            <input
-              className="settings-field-input"
+            <TextField
               type="number"
               value={action.order ?? ""}
               disabled={readonly}
@@ -193,8 +192,7 @@ export function SymbolActionsSettingsEditor({ value, readonly, setValue }: Props
           </div>
           <div className="settings-field">
             <label className="settings-field-label">Output</label>
-            <select
-              className="settings-field-input"
+            <Select
               value={action.outputId ?? ""}
               disabled={readonly}
               onChange={(e) => {
@@ -206,7 +204,7 @@ export function SymbolActionsSettingsEditor({ value, readonly, setValue }: Props
               {getOutputRegistry().getSelectablePrimaryContributors().map((c) => (
                 <option key={c.id} value={c.id}>{c.title}</option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       );
@@ -218,8 +216,7 @@ export function SymbolActionsSettingsEditor({ value, readonly, setValue }: Props
     <>
       {templates.length > 0 && (
         <div className="symbol-action-template-toolbar">
-          <select
-            className="settings-field-input"
+          <Select
             value={selectedTemplateId}
             disabled={readonly || templates.length === 0}
             onChange={(e) => setSelectedTemplateId(e.target.value)}
@@ -230,15 +227,13 @@ export function SymbolActionsSettingsEditor({ value, readonly, setValue }: Props
                 {template.title}
               </option>
             ))}
-          </select>
-          <button
-            type="button"
-            className="settings-list-editor-add"
+          </Select>
+          <Button
             disabled={readonly || templates.length === 0 || selectedTemplateId === "__empty__"}
             onClick={handleAddFromTemplate}
           >
             Add Template
-          </button>
+          </Button>
         </div>
       )}
       <CollectionSettingsListEditor

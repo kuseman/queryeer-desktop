@@ -3,6 +3,7 @@ import type { SecretRefValue } from "@queryeer/api/security/Security";
 import { CollectionSettingsListEditor } from "../core.settings/CollectionSettingsListEditor";
 import { copySettingSecrets } from "../core.settings/copy-secrets";
 import { PasswordFieldInput } from "../core.settings/PasswordFieldInput";
+import { Select, TextField } from "../../renderer/components/Controls";
 import {
   OPENAI_DEFAULT_HOST,
   createAssistantConnection,
@@ -89,8 +90,8 @@ export function AssistantConnectionsSettingsEditor({ value, setValue, readonly }
           <div className="assistant-settings-detail">
             <label className="settings-field">
               <span className="settings-field-label">Provider</span>
-              <select
-                className="settings-field-input"
+              <Select
+                className="settings-field-control"
                 value={connection.provider}
                 disabled={readonly}
                 onChange={(event) => {
@@ -104,18 +105,18 @@ export function AssistantConnectionsSettingsEditor({ value, setValue, readonly }
               >
                 <option value="openai">OpenAI</option>
                 <option value="custom">Custom</option>
-              </select>
+              </Select>
             </label>
             <label className="settings-field">
               <span className="settings-field-label">API Type</span>
-              <select className="settings-field-input" value={connection.apiType} disabled>
+              <Select className="settings-field-control" value={connection.apiType} disabled>
                 <option value="openai">OpenAI-compatible</option>
-              </select>
+              </Select>
             </label>
             <label className="settings-field">
               <span className="settings-field-label">Name</span>
-              <input
-                className="settings-field-input"
+              <TextField
+                className="settings-field-control"
                 value={connection.name}
                 readOnly={readonly}
                 onChange={(event) => updateConnection(connection.id, { name: event.target.value })}
@@ -123,8 +124,8 @@ export function AssistantConnectionsSettingsEditor({ value, setValue, readonly }
             </label>
             <label className="settings-field">
               <span className="settings-field-label">Host</span>
-              <input
-                className="settings-field-input"
+              <TextField
+                className="settings-field-control"
                 value={connection.host}
                 readOnly={readonly}
                 placeholder={connection.provider === "openai" ? OPENAI_DEFAULT_HOST : "http://localhost:1234/v1"}

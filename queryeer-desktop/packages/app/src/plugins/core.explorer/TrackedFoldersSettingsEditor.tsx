@@ -1,3 +1,5 @@
+import { Button, TextField } from "../../renderer/components/Controls";
+
 type TrackedFolder = {
   uri: string;
   name: string;
@@ -59,8 +61,8 @@ export function TrackedFoldersSettingsEditor({
             <div className="settings-advanced-folder-name">{row.name}</div>
             <div className="settings-advanced-folder-uri">{row.uri}</div>
           </div>
-          <input
-            type="text"
+          <TextField
+            aria-label={`Display name of ${row.name}`}
             value={row.label ?? ""}
             placeholder={row.name}
             disabled={readonly}
@@ -70,8 +72,8 @@ export function TrackedFoldersSettingsEditor({
               setValue(next);
             }}
           />
-          <input
-            type="text"
+          <TextField
+            aria-label={`Regex filter of ${row.name}`}
             value={row.filterRegex}
             disabled={readonly}
             onChange={(event) => {
@@ -80,8 +82,8 @@ export function TrackedFoldersSettingsEditor({
               setValue(next);
             }}
           />
-          <button
-            type="button"
+          <Button
+            variant="danger"
             disabled={readonly}
             onClick={() => {
               const next = rows.filter((_, i) => i !== index);
@@ -89,7 +91,7 @@ export function TrackedFoldersSettingsEditor({
             }}
           >
             Remove
-          </button>
+          </Button>
         </div>
       ))}
     </div>

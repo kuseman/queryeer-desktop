@@ -6,6 +6,7 @@ import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 import { isPrimaryModifier } from "../../../shared/platform-utils";
 import type { AssistantChatMessage, AssistantChatTool, AssistantContextItem, AssistantToolApproval, AssistantToolContribution, AssistantToolResult } from "@queryeer/api/assistant/Assistant";
 import { getCoreSettingsService } from "../../core.settings/service";
+import { Button, Select } from "../../../renderer/components/Controls";
 import { getCommandContext, subscribeCommandContext } from "../../core.commands/command-context-accessor";
 import { completeAssistantChat, listAssistantConnections, listAssistantModels } from "../assistant-service";
 import {
@@ -259,9 +260,9 @@ function AssistantChatViewComponent({ context }: Props): JSX.Element {
     return (
       <div className="assistant-panel-empty">
         <p>No assistant providers configured.</p>
-        <button type="button" className="assistant-button" onClick={() => getCoreSettingsService()?.openModalForSetting("core.assistant.connections")}>
+        <Button size="small" onClick={() => getCoreSettingsService()?.openModalForSetting("core.assistant.connections")}>
           Open Assistant Settings
-        </button>
+        </Button>
       </div>
     );
   }
@@ -269,7 +270,8 @@ function AssistantChatViewComponent({ context }: Props): JSX.Element {
   return (
     <div className="assistant-chat-view">
       <div className="assistant-chat-toolbar">
-        <select
+        <Select
+          size="small"
           className="assistant-select"
           value={selectedConnection?.id ?? ""}
           onChange={(event) => {
@@ -283,8 +285,9 @@ function AssistantChatViewComponent({ context }: Props): JSX.Element {
           {connections.map((connection) => (
             <option key={connection.id} value={connection.id}>{connection.name}</option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
+          size="small"
           className="assistant-select"
           value={selectedModelId ?? ""}
           disabled={models.length === 0}
@@ -299,13 +302,13 @@ function AssistantChatViewComponent({ context }: Props): JSX.Element {
           {models.length === 0 ? <option value="">Fetch models first</option> : models.map((model) => (
             <option key={model.id} value={model.id}>{model.label ?? model.id}</option>
           ))}
-        </select>
-        <button type="button" className="assistant-button" onClick={() => void refreshModels()} disabled={loadingModels || !selectedConnection} title="Fetch models">
+        </Select>
+        <Button size="small" onClick={() => void refreshModels()} disabled={loadingModels || !selectedConnection} title="Fetch models">
           {loadingModels ? "..." : "↻"}
-        </button>
-        <button type="button" className="assistant-button" onClick={clearChat} disabled={sending || !state?.messages.length} title="Clear chat">
+        </Button>
+        <Button size="small" onClick={clearChat} disabled={sending || !state?.messages.length} title="Clear chat">
           Clear
-        </button>
+        </Button>
       </div>
       <div ref={messageListRef} className="assistant-message-list" aria-live="polite">
         {state?.messages.length ? state.messages.map((message, index, messages) => {
@@ -358,9 +361,9 @@ function AssistantChatViewComponent({ context }: Props): JSX.Element {
             }
           }}
         />
-        <button type="submit" className="assistant-button assistant-send" disabled={!draft.trim() || !selectedModelId || sending}>
+        <Button type="submit" size="small" className="assistant-send" disabled={!draft.trim() || !selectedModelId || sending}>
           Send
-        </button>
+        </Button>
       </form>
     </div>
   );
@@ -431,9 +434,9 @@ function ToolApprovalCard(props: {
         <pre>{formatToolPayload(props.toolCall.input)}</pre>
       </details>
       <div className="assistant-tool-approval-actions">
-        <button type="button" className="assistant-button" onClick={props.deny}>Deny</button>
-        <button type="button" className="assistant-button" onClick={props.approveOnce}>Allow Once</button>
-        <button type="button" className="assistant-button" onClick={props.approveSession}>Allow For Session</button>
+        <Button size="small" onClick={props.deny}>Deny</Button>
+        <Button size="small" onClick={props.approveOnce}>Allow Once</Button>
+        <Button size="small" onClick={props.approveSession}>Allow For Session</Button>
       </div>
     </section>
   );

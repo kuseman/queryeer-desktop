@@ -31,6 +31,8 @@
   margin-bottom: 16px;
 }
 
-.tree-action-template-toolbar .settings-field-input {
-  margin: 0;
+.tree-action-detail .q-textfield,
+.tree-action-detail .q-select,
+.tree-action-template-toolbar .q-select {
+  width: min(560px, 100%);
 }

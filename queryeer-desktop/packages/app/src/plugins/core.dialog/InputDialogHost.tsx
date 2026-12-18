@@ -4,6 +4,7 @@ import {
   resolveActiveInputDialog,
   subscribeInputDialog
 } from "./input-dialog-service";
+import { Button, TextField } from "../../renderer/components/Controls";
 import "./input-dialog.css";
 
 export function InputDialogHost(): JSX.Element | null {
@@ -56,7 +57,7 @@ export function InputDialogHost(): JSX.Element | null {
           <h2>{request.options.title}</h2>
         </header>
         <p className="dialog-input-message">{request.options.message}</p>
-        <input
+        <TextField
           className="dialog-input-field"
           type={request.options.password ? "password" : "text"}
           autoComplete="off"
@@ -78,20 +79,17 @@ export function InputDialogHost(): JSX.Element | null {
           autoFocus
         />
         <div className="dialog-input-actions">
-          <button
-            type="button"
-            className="dialog-input-button"
+          <Button
             onClick={() => resolveActiveInputDialog({ canceled: true, value: undefined })}
           >
             Cancel
-          </button>
-          <button
-            type="button"
-            className="dialog-input-button primary"
+          </Button>
+          <Button
+            variant="primary"
             onClick={() => resolveActiveInputDialog({ canceled: false, value })}
           >
             OK
-          </button>
+          </Button>
         </div>
       </div>
     </div>

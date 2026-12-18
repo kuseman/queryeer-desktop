@@ -76,34 +76,6 @@
   color: var(--text-1);
 }
 
-.timeseries-dashboard__field select {
-  background: var(--input-bg);
-  color: var(--text-0);
-  border: 1px solid var(--border);
-  font-size: var(--ui-font-size-xs);
-}
-
-.timeseries-button {
-  border: 1px solid var(--border);
-  background: var(--bg-3);
-  color: var(--text-0);
-  padding: 2px 10px;
-  cursor: pointer;
-  font-size: var(--ui-font-size-xs);
-}
-
-.timeseries-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.timeseries-button--primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--color-white);
-  padding: 4px 16px;
-}
-
 .timeseries-dashboard__error {
   padding: 4px 8px;
   border-bottom: 1px solid var(--border);
@@ -172,11 +144,6 @@
 }
 
 .timeseries-panel__action {
-  border: none;
-  background: transparent;
-  color: var(--text-1);
-  cursor: pointer;
-  font-size: var(--ui-font-size-xs);
   visibility: hidden;
 }
 

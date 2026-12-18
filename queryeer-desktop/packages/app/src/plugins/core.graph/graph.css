@@ -44,35 +44,6 @@
   font-size: var(--ui-font-size-xs);
 }
 
-.graph-layout-select {
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-2);
-  color: var(--text-0);
-  font-size: var(--ui-font-size-sm);
-  height: 24px;
-}
-
-.graph-layout-copy {
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  height: 24px;
-  padding: 0 7px;
-  background: var(--bg-2);
-  color: var(--text-0);
-  cursor: pointer;
-  font-size: var(--ui-font-size-sm);
-}
-
-.graph-layout-copy:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-
-.graph-layout-copy:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
 .graph-minimap {
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -331,21 +302,8 @@
   white-space: nowrap;
 }
 
-.graph-properties-collapse,
-.graph-properties-toggle {
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg-2);
-  color: var(--text-0);
-  cursor: pointer;
-}
-
 .graph-properties-collapse {
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  line-height: 18px;
 }
 
 .graph-properties-toggle {
@@ -353,7 +311,6 @@
   top: 10px;
   right: 10px;
   z-index: 2;
-  padding: 5px 8px;
 }
 
 .graph-properties-empty {

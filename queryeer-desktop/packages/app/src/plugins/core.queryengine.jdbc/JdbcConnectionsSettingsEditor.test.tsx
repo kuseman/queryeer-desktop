@@ -12,9 +12,10 @@ vi.mock("./jdbc-context", async () => {
   const { CollectionSettingsListEditor, useCollectionSettingsPersistence } = await import("../core.settings/CollectionSettingsListEditor");
   const { PasswordFieldInput } = await import("../core.settings/PasswordFieldInput");
   const { copySettingSecrets } = await import("../core.settings/copy-secrets");
+  const { testControls } = await import("./jdbc-test-controls");
   const context = {
     queryEngines: { invoke },
-    components: { CollectionSettingsListEditor, useCollectionSettingsPersistence, PasswordFieldInput },
+    components: { CollectionSettingsListEditor, useCollectionSettingsPersistence, PasswordFieldInput, ...testControls },
     settings: { copySecrets: copySettingSecrets },
     // Drivers are installed, so no driver notice shows
     jdbcDrivers: { getDriverState: () => "installed", subscribeToDriverStates: () => ({ dispose: () => undefined }), getDriver: () => undefined }

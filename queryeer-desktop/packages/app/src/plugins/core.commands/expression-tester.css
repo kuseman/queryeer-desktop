@@ -16,38 +16,8 @@
 }
 
 .expr-tester-file-select {
-  background: var(--surface-overlay-weak);
-  border: 1px solid var(--border);
-  color: var(--text-0);
-  font-size: var(--ui-font-size-sm);
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
   flex: 1;
   min-width: 0;
-}
-
-.expr-tester-file-select:focus {
-  outline: none;
-  border-color: var(--accent-muted);
-}
-
-.expr-tester-refresh-btn {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text-2);
-  font-size: 14px;
-  line-height: 1;
-  padding: 4px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.expr-tester-refresh-btn:hover {
-  background: var(--surface-overlay);
-  color: var(--text-0);
-  border-color: var(--accent-muted);
 }
 
 .expr-tester-context {
@@ -67,21 +37,6 @@
   color: var(--text-2);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-}
-
-.expr-tester-context-open {
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-1);
-  border-radius: 4px;
-  padding: 2px 8px;
-  font-size: var(--ui-font-size-xs);
-  cursor: pointer;
-}
-
-.expr-tester-context-open:hover {
-  color: var(--text-0);
-  border-color: var(--accent-muted);
 }
 
 .expr-tester-context-body {
@@ -200,21 +155,6 @@
   padding: 8px 10px;
   background: var(--surface-overlay-weak);
   border-bottom: 1px solid var(--border);
-}
-
-.expr-tester-context-close {
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-1);
-  border-radius: 4px;
-  padding: 2px 8px;
-  font-size: var(--ui-font-size-xs);
-  cursor: pointer;
-}
-
-.expr-tester-context-close:hover {
-  color: var(--text-0);
-  border-color: var(--accent-muted);
 }
 
 .expr-tester-context-modal-text {

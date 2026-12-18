@@ -10,6 +10,7 @@ import {
   clearWhenExpressionModelVariables
 } from "./when-expression-language";
 import { getRegisteredWhenExpressionTemplates } from "./when-expression-template-registry";
+import { Button } from "../../renderer/components/Controls";
 import "./when-expression-editor.css";
 
 void React;
@@ -236,9 +237,8 @@ function WhenInfoPopover({ readonly, onSelectTemplate }: WhenInfoPopoverProps): 
                         {template.description && <div>{template.description}</div>}
                       </td>
                       <td className="when-expr-info-action-cell">
-                        <button
-                          type="button"
-                          className="when-expr-info-insert-btn"
+                        <Button
+                          size="small"
                           disabled={readonly}
                           onClick={() => {
                             onSelectTemplate(template.when);
@@ -246,7 +246,7 @@ function WhenInfoPopover({ readonly, onSelectTemplate }: WhenInfoPopoverProps): 
                           }}
                         >
                           Insert
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))}

@@ -5,6 +5,7 @@ import type {
 } from "@queryeer/api/settings/SettingsExtension";
 import { Fragment, useCallback, useEffect, useRef } from "react";
 import { passwordWritesSettled } from "./PasswordFieldInput";
+import { Button } from "../../renderer/components/Controls";
 
 export type { CollectionSettingsListItem };
 
@@ -51,35 +52,33 @@ export function CollectionSettingsListEditor({
                 <span className="settings-list-editor-item-label">{item.label}</span>
                 {item.subtitle && <span className="settings-list-editor-item-subtitle">{item.subtitle}</span>}
               </button>
-              <button
-                type="button"
-                className="settings-list-editor-icon-button"
+              <Button
+                size="small"
                 disabled={readonly}
                 onClick={() => void clone(item.id)}
                 title="Clone"
                 aria-label={`Clone ${item.label}`}
               >
                 Clone
-              </button>
-              <button
-                type="button"
-                className="settings-list-editor-icon-button"
+              </Button>
+              <Button
+                size="small"
                 disabled={readonly}
                 onClick={() => onDelete(item.id)}
                 title="Delete"
                 aria-label={`Delete ${item.label}`}
               >
                 Delete
-              </button>
+              </Button>
             </div>
           ))
         ) : (
           <div className="settings-list-editor-empty">No items yet.</div>
         )}
 
-        <button type="button" className="settings-list-editor-add" onClick={onAdd} disabled={readonly}>
+        <Button size="small" onClick={onAdd} disabled={readonly}>
           {addLabel ?? "Add"}
-        </button>
+        </Button>
       </aside>
       <section className="settings-list-editor-details">
         {/* Keyed by item so each item gets fresh field state: a password field reused across items would keep the

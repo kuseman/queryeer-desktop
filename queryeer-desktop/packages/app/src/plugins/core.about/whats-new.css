@@ -71,20 +71,3 @@
   display: flex;
   gap: 8px;
 }
-
-.whats-new-button {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-2);
-  color: var(--text-0);
-  cursor: pointer;
-  padding: 5px 12px;
-}
-
-.whats-new-button:hover {
-  border-color: var(--accent);
-}
-
-.whats-new-button.primary {
-  border-color: var(--accent);
-}
