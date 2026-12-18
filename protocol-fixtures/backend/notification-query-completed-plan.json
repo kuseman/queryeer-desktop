@@ -1,0 +1,53 @@
+{
+  "protocolVersion": "1.0.0",
+  "type": "notification",
+  "method": "queryengine.completed",
+  "params": {
+    "queryExecutionId": "exec-fixture-1",
+    "metrics": {
+      "durationMs": 120,
+      "rowCount": 2
+    },
+    "features": ["rows", "plan"],
+    "artifacts": [
+      {
+        "id": "plan-1",
+        "capability": "plan",
+        "kind": "graph",
+        "title": "Actual Query Plan",
+        "graph": {
+          "id": "plan-1",
+          "title": "Query plan",
+          "layout": { "direction": "right-left" },
+          "properties": [
+            {
+              "id": "statement",
+              "label": "Statement",
+              "properties": [
+                { "id": "cpuMs", "label": "CPU time", "value": 15, "unit": "ms", "important": true },
+                { "id": "elapsedMs", "label": "Elapsed time", "value": 21, "unit": "ms", "important": true }
+              ]
+            }
+          ],
+          "vertices": [
+            { "id": "relop-0", "label": "Index Seek", "kind": "Index Seek" },
+            { "id": "relop-1", "label": "Key Lookup", "kind": "Key Lookup" }
+          ],
+          "edges": [
+            { "id": "relop-1-relop-0", "sourceVertexId": "relop-1", "targetVertexId": "relop-0", "label": "2" }
+          ]
+        }
+      },
+      {
+        "id": "plan-2",
+        "capability": "plan",
+        "kind": "graph",
+        "graph": {
+          "id": "plan-2",
+          "vertices": [],
+          "edges": []
+        }
+      }
+    ]
+  }
+}

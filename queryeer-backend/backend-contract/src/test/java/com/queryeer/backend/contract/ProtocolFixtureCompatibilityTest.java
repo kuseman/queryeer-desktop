@@ -17,6 +17,9 @@ import com.queryeer.backend.contract.file.FileCloseParams;
 import com.queryeer.backend.contract.file.FileCloseResult;
 import com.queryeer.backend.contract.file.FileOpenParams;
 import com.queryeer.backend.contract.file.FileOpenResult;
+import com.queryeer.backend.contract.graph.GraphDocument;
+import com.queryeer.backend.contract.graph.GraphProperty;
+import com.queryeer.backend.contract.graph.GraphPropertyGroup;
 import com.queryeer.backend.contract.handshake.HandshakeResult;
 import com.queryeer.backend.contract.health.PingResult;
 import com.queryeer.backend.contract.plugin.PluginInvokeParams;
@@ -401,6 +404,53 @@ class ProtocolFixtureCompatibilityTest
         Assertions.assertEquals(2, params.metrics()
                 .rowCount());
         Assertions.assertNotNull(params.engineState());
+    }
+
+    @Test
+    void queryCompletedPlanFixtureIsCompatible() throws IOException
+    {
+        BackendEnvelope notification = readFixture("notification-query-completed-plan.json");
+
+        QueryCompletedNotification params = objectMapper.convertValue(notification.params(), QueryCompletedNotification.class);
+        Assertions.assertEquals(List.of("rows", "plan"), params.features());
+        Assertions.assertEquals(2, params.artifacts()
+                .size());
+        GraphDocument withProperties = params.artifacts()
+                .get(0)
+                .graph();
+        Assertions.assertEquals(2, withProperties.vertices()
+                .size());
+        Assertions.assertEquals("statement", withProperties.properties()
+                .get(0)
+                .id());
+        Assertions.assertEquals(15, ((Number) withProperties.properties()
+                .get(0)
+                .properties()
+                .get(0)
+                .value()).intValue());
+        Assertions.assertNull(params.artifacts()
+                .get(1)
+                .graph()
+                .properties());
+    }
+
+    @Test
+    void graphDocumentWithoutPropertiesOmitsThem()
+    {
+        GraphDocument document = new GraphDocument("g", null, null, null, List.of(), List.of());
+        String json = objectMapper.writeValueAsString(document);
+        Assertions.assertFalse(json.contains("\"properties\""), json);
+        Assertions.assertNull(objectMapper.readValue(json, GraphDocument.class)
+                .properties());
+
+        GraphDocument withProperties = new GraphDocument("g", null, null, null, List.of(), List.of(),
+                List.of(new GraphPropertyGroup("statement", "Statement", List.of(new GraphProperty("cpuMs", "CPU time", 15, "ms", true)))));
+        GraphDocument roundTripped = objectMapper.readValue(objectMapper.writeValueAsString(withProperties), GraphDocument.class);
+        Assertions.assertEquals("cpuMs", roundTripped.properties()
+                .get(0)
+                .properties()
+                .get(0)
+                .id());
     }
 
     @Test
