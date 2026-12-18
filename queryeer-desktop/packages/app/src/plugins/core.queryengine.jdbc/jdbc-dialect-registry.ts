@@ -34,6 +34,11 @@ export function jdbcDialectSupportsQueryPlan(dialectId: unknown): boolean {
   return typeof dialectId === "string" && dialects.get(dialectId.trim())?.supportsQueryPlan === true;
 }
 
+/** How to compare the dialect's query plans (`queryPlanCompare`). */
+export function jdbcDialectQueryPlanCompare(dialectId: string | undefined): JdbcDialectContribution["queryPlanCompare"] {
+  return dialectId ? dialects.get(dialectId.trim())?.queryPlanCompare : undefined;
+}
+
 /** Called when a dialect is registered or removed, so open editors pick up a late plugin. */
 export function subscribeJdbcDialects(listener: () => void): () => void {
   listeners.add(listener);

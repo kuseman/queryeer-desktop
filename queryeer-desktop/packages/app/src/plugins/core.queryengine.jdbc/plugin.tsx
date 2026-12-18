@@ -18,7 +18,7 @@ import { createJdbcDatabaseQuickCommandProvider } from "./jdbc-database-quick-co
 import { JdbcPanel } from "./JdbcPanel";
 import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
 import { getJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
-import { createJdbcDialectRegistry, jdbcDialectSupportsQueryPlan, subscribeJdbcDialects } from "./jdbc-dialect-registry";
+import { createJdbcDialectRegistry, jdbcDialectQueryPlanCompare, jdbcDialectSupportsQueryPlan, subscribeJdbcDialects } from "./jdbc-dialect-registry";
 import { createJdbcTreeActionRegistry } from "./tree-action-template-registry";
 import { getTreeActionRegistry } from "./tree-action-registry";
 import { TREE_ACTIONS_SETTING_ID } from "./tree-action-types";
@@ -235,7 +235,11 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
     // (`JdbcDialect.queryPlanExecutor()`)
     context.queryEngines.registerQueryPlanSupport("jdbc", {
       supportsQueryPlan: (file) => jdbcDialectSupportsQueryPlan(file.metadata?.["core.queryengine.jdbc.dialectId"]),
-      subscribe: (listener) => ({ dispose: subscribeJdbcDialects(listener) })
+      subscribe: (listener) => ({ dispose: subscribeJdbcDialects(listener) }),
+      // By the dialect of the run's connection: the run's file may be closed
+      compare: (run) => jdbcDialectQueryPlanCompare(
+        getConfiguredJdbcConnections().find((connection) => connection.connectionId === run.connectionId)?.dialectId
+      )
     });
 
     context.quickcommand.registerProvider(createJdbcDatabaseQuickCommandProvider(context));
