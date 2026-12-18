@@ -61,17 +61,3 @@
   justify-content: flex-end;
   gap: 8px;
 }
-
-.dialog-message-button {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-overlay-soft);
-  color: var(--text-0);
-  min-height: 30px;
-  padding: 4px 10px;
-  cursor: pointer;
-}
-
-.dialog-message-button.primary {
-  border-color: var(--accent);
-}

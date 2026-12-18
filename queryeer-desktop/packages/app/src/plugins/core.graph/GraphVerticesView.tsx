@@ -3,6 +3,7 @@ import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import type { GraphDocument } from "@queryeer/api/graph";
 import { getGraphDocumentRepository } from "./GraphDocumentRepository";
+import { TextField } from "../../renderer/components/Controls";
 import { getVisibleVertexIds, setAllVerticesVisible, subscribeToVisibleVertices, toggleVisibleVertex } from "./graph-visible-vertices-store";
 
 /** The sidebar list of the active graph's vertices, to filter them and pick the ones the graph editor shows. */
@@ -94,8 +95,8 @@ export function GraphVerticesView({ context }: { context: PluginContext }): Reac
   return (
     <div className="graph-vertices-view">
       <div className="graph-vertices-search">
-        <input
-          type="text"
+        <TextField
+          size="small"
           placeholder="Filter vertices..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}

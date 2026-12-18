@@ -1,4 +1,5 @@
 import type { MimeIconProps } from "@queryeer/api/files/FilesRegistry";
+import { Button } from "../../renderer/components/Controls";
 
 type MimeTypeOption = {
   mimeType: string;
@@ -149,24 +150,22 @@ export function MimeTypesSettingsEditor({
                 {option.label}
               </span>
               <div className="settings-mime-grid-order">
-                <button
-                  type="button"
-                  className="settings-list-editor-icon-button"
+                <Button
+                  size="small"
                   disabled={readonly || index === 0}
                   onClick={() => move(index, -1)}
                   title="Move up"
                 >
                   Up
-                </button>
-                <button
-                  type="button"
-                  className="settings-list-editor-icon-button"
+                </Button>
+                <Button
+                  size="small"
                   disabled={readonly || index === items.length - 1}
                   onClick={() => move(index, 1)}
                   title="Move down"
                 >
                   Down
-                </button>
+                </Button>
               </div>
               <span className="settings-mime-grid-position">#{index + 1}</span>
             </div>

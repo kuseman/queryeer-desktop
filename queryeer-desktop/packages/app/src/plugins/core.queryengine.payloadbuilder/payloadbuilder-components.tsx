@@ -1,3 +1,5 @@
+import { forwardRef } from "react";
+import type { ButtonProps, SelectProps, TextFieldProps } from "@queryeer/api/components/Controls";
 import type {
   CollectionSettingsListEditorProps,
   PasswordFieldInputProps,
@@ -24,3 +26,18 @@ export const useCollectionSettingsPersistence: UseCollectionSettingsPersistence 
 export function copySettingSecrets<T>(value: T): Promise<T> {
   return getPayloadbuilderPluginContext().settings.copySecrets(value);
 }
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(props, ref) {
+  const Component = getPayloadbuilderPluginContext().components.Button;
+  return <Component ref={ref} {...props} />;
+});
+
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(props, ref) {
+  const Component = getPayloadbuilderPluginContext().components.Select;
+  return <Component ref={ref} {...props} />;
+});
+
+export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(props, ref) {
+  const Component = getPayloadbuilderPluginContext().components.TextField;
+  return <Component ref={ref} {...props} />;
+});

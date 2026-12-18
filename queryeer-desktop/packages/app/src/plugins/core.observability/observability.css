@@ -108,25 +108,6 @@
   letter-spacing: 0.08em;
 }
 
-.obs-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-2);
-  color: var(--text-0);
-  font: inherit;
-  cursor: pointer;
-}
-
-.obs-button:hover {
-  border-color: var(--accent);
-  background: var(--bg-3);
-}
-
-.obs-button:focus-visible,
 .obs-nav-item:focus-visible,
 .obs-chip:focus-visible,
 .obs-plugin-item:focus-visible,

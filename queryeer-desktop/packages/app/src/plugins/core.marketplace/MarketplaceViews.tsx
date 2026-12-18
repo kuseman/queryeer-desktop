@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { MarketplacePlugin, MarketplacePluginVersion } from "@queryeer/api/plugin/PluginMarketplace";
+import { Button, TextField } from "../../renderer/components/Controls";
 import { Badge } from "../core.observability/components";
 import { matchesQuery } from "../core.observability/model";
 import { categoryLabel, groupByCategory, groupLabel } from "../core.plugins/plugin-categories";
@@ -66,9 +67,9 @@ export function CatalogStatus({ snapshot, store = marketplaceStore }: { snapshot
               ? "Reading the plugin catalog..."
               : "The plugin catalog hasn't been read yet."}
         </span>
-        <button type="button" className="plugin-manager-button" onClick={() => void store.check(true)} disabled={snapshot.checking}>
+        <Button onClick={() => void store.check(true)} disabled={snapshot.checking}>
           {snapshot.checking ? "Checking..." : "Check Now"}
-        </button>
+        </Button>
       </div>
       {error && (
         <div className="plugin-manager-alert plugin-manager-alert-error">
@@ -85,7 +86,7 @@ function ReleaseNotesLink({ version, openExternal }: { version: MarketplacePlugi
     return null;
   }
   return (
-    <button type="button" className="plugin-manager-button marketplace-text-link" onClick={() => openExternal(url)}>
+    <button type="button" className="marketplace-text-link" onClick={() => openExternal(url)}>
       Release notes
     </button>
   );
@@ -121,14 +122,13 @@ export function UpdatesView({ snapshot, store = marketplaceStore, onInstalled, o
             <span className="plugin-manager-muted">
               {updates.length === 0 ? "All updates are installed." : updates.length === 1 ? "1 update available" : `${updates.length} updates available`}
             </span>
-            <button
-              type="button"
-              className="plugin-manager-button plugin-manager-button-primary"
+            <Button
+              variant="primary"
               onClick={() => void updateAll()}
               disabled={updates.length === 0 || updatingAll || snapshot.installingIds.length > 0}
             >
               {updatingAll ? "Updating..." : "Update All"}
-            </button>
+            </Button>
           </div>
           <ul className="marketplace-list" aria-label="Plugin updates">
             {shown.map((plugin) => {
@@ -147,9 +147,9 @@ export function UpdatesView({ snapshot, store = marketplaceStore, onInstalled, o
                   <div className="plugin-manager-actions">
                     <ReleaseNotesLink version={plugin.update} openExternal={openExternal} />
                     {plugin.update && !outcome?.ok && (
-                      <button type="button" className="plugin-manager-button" onClick={() => void install(plugin)} disabled={installing || updatingAll}>
+                      <Button size="small" onClick={() => void install(plugin)} disabled={installing || updatingAll}>
                         {installing ? "Updating..." : "Update"}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </li>
@@ -183,7 +183,7 @@ export function AvailableView({ snapshot, store = marketplaceStore, onInstalled,
       ) : (
         <div className="plugin-manager-body">
           <nav className="plugin-manager-list-pane" aria-label="Available plugins">
-            <input
+            <TextField
               type="search"
               className="plugin-manager-search"
               placeholder="Search the catalog"
@@ -293,13 +293,13 @@ function AvailableDetails({
 
       <div className="plugin-manager-actions">
         {available && !outcome?.ok && (
-          <button type="button" className="plugin-manager-button plugin-manager-button-primary" onClick={onInstall} disabled={installing}>
+          <Button variant="primary" onClick={onInstall} disabled={installing}>
             {installing ? "Installing..." : "Install"}
-          </button>
+          </Button>
         )}
         <ReleaseNotesLink version={available} openExternal={openExternal} />
         {plugin.repository && /^https:\/\//i.test(plugin.repository) && (
-          <button type="button" className="plugin-manager-button marketplace-text-link" onClick={() => openExternal(plugin.repository!)}>
+          <button type="button" className="marketplace-text-link" onClick={() => openExternal(plugin.repository!)}>
             Repository
           </button>
         )}

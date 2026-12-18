@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { JdbcConnections } from "@queryeer/api/queryengine/JdbcService";
 import type { PayloadbuilderCatalogPanelProps } from "../core.queryengine.payloadbuilder/catalog-contributions";
 import { registerPayloadbuilderCatalogContribution } from "../core.queryengine.payloadbuilder/catalog-contributions";
+import { Select } from "../core.queryengine.payloadbuilder/payloadbuilder-components";
 
 const JDBC_CATALOG_ID = "jdbc";
 
@@ -104,8 +105,9 @@ function PayloadbuilderJdbcPanel({ alias, properties, setProperty }: Payloadbuil
       <label className="payloadbuilder-catalog-label" htmlFor={`payloadbuilder-jdbc-connection-${alias}`}>
         Connection
       </label>
-      <select
+      <Select
         id={`payloadbuilder-jdbc-connection-${alias}`}
+        size="small"
         className="payloadbuilder-catalog-select"
         value={selectedConnectionId}
         disabled={connections.length === 0}
@@ -124,13 +126,14 @@ function PayloadbuilderJdbcPanel({ alias, properties, setProperty }: Payloadbuil
             {connection.title?.trim() || "Untitled connection"}
           </option>
         ))}
-      </select>
+      </Select>
 
       <label className="payloadbuilder-catalog-label" htmlFor={`payloadbuilder-jdbc-database-${alias}`}>
         Database
       </label>
-      <select
+      <Select
         id={`payloadbuilder-jdbc-database-${alias}`}
+        size="small"
         className="payloadbuilder-catalog-select"
         value={selectedDatabase}
         disabled={loadingDatabases || selectableDatabases.length === 0}
@@ -143,7 +146,7 @@ function PayloadbuilderJdbcPanel({ alias, properties, setProperty }: Payloadbuil
             {entry}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

@@ -43,6 +43,7 @@ import { GridComponent } from "../../renderer/components/GridComponent";
 import type { GridComponentColumn, GridComponentRow, GridComponentSelectionSnapshot, GridComponentState, GridSearchHandle } from "../../renderer/components/GridComponent";
 import { getFilesRegistry } from "../core.commands/files-registry-accessor";
 import { buildTableSelectionWhenContext } from "./table-when-context";
+import { Button, TextField } from "../../renderer/components/Controls";
 
 const GRID_STATE_KEY = defineStateKey<Record<string, GridComponentState>>("core.queryengine.output.table.gridState");
 const ACTIVE_RESULT_SET_KEY = defineStateKey<Record<string, number>>("core.queryengine.output.table.activeResultSet");
@@ -960,7 +961,8 @@ export function TableOutputView({ context, onPreviewValue }: { context: OutputCo
     >
       {searchOpen && (
         <div className="table-output-findbar">
-          <input
+          <TextField
+            size="small"
             ref={searchInputRef}
             value={searchText}
             placeholder="Find"
@@ -976,8 +978,8 @@ export function TableOutputView({ context, onPreviewValue }: { context: OutputCo
               }
             }}
           />
-          <button type="button" onClick={() => handleFindPrev()} disabled={!searchText}>Prev</button>
-          <button type="button" onClick={() => handleFindNext()} disabled={!searchText}>Next</button>
+          <Button size="small" onClick={() => handleFindPrev()} disabled={!searchText}>Prev</Button>
+          <Button size="small" onClick={() => handleFindNext()} disabled={!searchText}>Next</Button>
           <label>
             <input type="checkbox" checked={searchCaseSensitive} onChange={(e) => setSearchCaseSensitive(e.target.checked)} />
             Aa
@@ -994,7 +996,7 @@ export function TableOutputView({ context, onPreviewValue }: { context: OutputCo
             <input type="checkbox" checked={searchMarkAll} onChange={(e) => setSearchMarkAll(e.target.checked)} />
             Mark all
           </label>
-          <button type="button" onClick={handleCloseFind}>Close</button>
+          <Button size="small" onClick={handleCloseFind}>Close</Button>
         </div>
       )}
       {!isStacked && context.resultSets.length > 1 && (
@@ -1076,6 +1078,7 @@ export function TableOutputView({ context, onPreviewValue }: { context: OutputCo
                         Showing {tableSettings.maxRows.toLocaleString()} rows — result was truncated.
                         {resultSet.exportPath && (
                           <button
+                            type="button"
                             className="table-output-limit-open"
                             onClick={() => void window.appShell.openPath(resultSet.exportPath!)}
                           >
@@ -1125,6 +1128,7 @@ export function TableOutputView({ context, onPreviewValue }: { context: OutputCo
                   Showing {tableSettings.maxRows.toLocaleString()} rows — result was truncated.
                   {activeSet.exportPath && (
                     <button
+                      type="button"
                       className="table-output-limit-open"
                       onClick={() => void window.appShell.openPath(activeSet.exportPath!)}
                     >

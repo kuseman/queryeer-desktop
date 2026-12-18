@@ -11,18 +11,22 @@ const mocks = vi.hoisted(() => ({
   backendStateListeners: new Set<(state: string) => void>()
 }));
 
-vi.mock("./jdbc-context", () => ({
-  getJdbcPluginContext: () => ({
-    queryEngines: { invoke: mocks.invokeMock },
-    backend: {
-      onStateChanged: (listener: (state: string) => void) => {
-        mocks.backendStateListeners.add(listener);
-        return { dispose: () => mocks.backendStateListeners.delete(listener) };
+vi.mock("./jdbc-context", async () => {
+  const { testControls } = await import("./jdbc-test-controls");
+  return {
+    getJdbcPluginContext: () => ({
+      components: testControls,
+      queryEngines: { invoke: mocks.invokeMock },
+      backend: {
+        onStateChanged: (listener: (state: string) => void) => {
+          mocks.backendStateListeners.add(listener);
+          return { dispose: () => mocks.backendStateListeners.delete(listener) };
+        }
       }
-    }
-  }),
-  findJdbcPluginContext: () => undefined
-}));
+    }),
+    findJdbcPluginContext: () => undefined
+  };
+});
 
 vi.mock("./jdbc-settings", () => ({
   getConfiguredJdbcConnections: mocks.getConfiguredJdbcConnectionsMock

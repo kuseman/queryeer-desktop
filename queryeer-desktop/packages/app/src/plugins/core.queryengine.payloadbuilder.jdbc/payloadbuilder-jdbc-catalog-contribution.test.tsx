@@ -15,6 +15,13 @@ const configuredConnectionsMock = vi.hoisted(() => vi.fn(() => [
 // What the JDBC plugin offers as JDBC_SERVICE.connections
 const connections = { list: configuredConnectionsMock, listDatabases: loadMock };
 
+// The payloadbuilder plugin's context.components, as plain stand-ins
+vi.mock("../core.queryengine.payloadbuilder/payloadbuilder-context", async () => {
+  const { testControls } = await import("../core.queryengine.payloadbuilder/payloadbuilder-test-controls");
+  const context = { components: testControls };
+  return { getPayloadbuilderPluginContext: () => context, findPayloadbuilderPluginContext: () => context };
+});
+
 import { getPayloadbuilderCatalogContribution } from "../core.queryengine.payloadbuilder/catalog-contributions";
 import { registerPayloadbuilderJdbcCatalogContribution } from "./payloadbuilder-jdbc-catalog-contribution";
 

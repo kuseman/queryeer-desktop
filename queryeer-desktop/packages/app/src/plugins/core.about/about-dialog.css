@@ -36,22 +36,6 @@
   font-weight: 600;
 }
 
-.about-dialog-close {
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-0);
-  border-radius: 6px;
-  width: 28px;
-  height: 28px;
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-}
-
-.about-dialog-close:hover {
-  background: var(--titlebar-hover);
-}
-
 .about-dialog-tabs {
   display: flex;
   gap: 0;
@@ -299,20 +283,6 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.about-copy {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-2);
-  color: var(--text-0);
-  cursor: pointer;
-  padding: 3px 10px;
-  font-size: var(--ui-font-size-xs);
-}
-
-.about-copy:hover {
-  border-color: var(--accent);
 }
 
 .about-plugins-table {

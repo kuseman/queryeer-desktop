@@ -19,6 +19,7 @@ import {
   withFieldDefaults
 } from "./jdbc-connection-fields";
 import { JdbcDriverNotice } from "./JdbcDriverNotice";
+import { Button, Select, TextField } from "./jdbc-components";
 import "./jdbc-settings.css";
 
 type JdbcDialectOption = {
@@ -257,7 +258,7 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
               <label className="jdbc-settings-label" htmlFor={`jdbc-title-${row.id}`}>
                 Title
               </label>
-              <input
+              <TextField
                 id={`jdbc-title-${row.id}`}
                 className="jdbc-settings-input"
                 value={row.title}
@@ -304,7 +305,7 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
               <label className="jdbc-settings-label" htmlFor={`jdbc-dialect-${row.id}`}>
                 Database Type
               </label>
-              <select
+              <Select
                 id={`jdbc-dialect-${row.id}`}
                 className="jdbc-settings-select"
                 value={row.dialectId}
@@ -316,7 +317,7 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
                     {dialect.displayName}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             {renderDialectForm(row, readonly, (patch) => {
@@ -338,16 +339,14 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
             </label>
 
             <div className="jdbc-settings-cell">
-              <button
-                type="button"
-                className="settings-list-editor-icon-button"
+              <Button
                 disabled={readonly || testStatusByRowId[row.id]?.state === "running"}
                 onClick={() => {
                   void testConnection(row);
                 }}
               >
                 {testStatusByRowId[row.id]?.state === "running" ? "Testing..." : "Test Connection"}
-              </button>
+              </Button>
               {testStatusByRowId[row.id]?.message ? (
                 <div
                   className={
@@ -425,7 +424,7 @@ function renderDialectForm(
         <label className="jdbc-settings-label" htmlFor={`jdbc-url-${row.id}`}>
           JDBC URL
         </label>
-        <input
+        <TextField
           id={`jdbc-url-${row.id}`}
           className="jdbc-settings-input"
           value={row.url}
@@ -438,7 +437,7 @@ function renderDialectForm(
         <label className="jdbc-settings-label" htmlFor={`jdbc-username-${row.id}`}>
           Username
         </label>
-        <input
+        <TextField
           id={`jdbc-username-${row.id}`}
           className="jdbc-settings-input"
           value={row.username}

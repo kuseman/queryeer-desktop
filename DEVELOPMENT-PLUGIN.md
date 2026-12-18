@@ -2200,7 +2200,7 @@ Backend:
 
 Frontend:
 
-- **Buttons, dropdowns and text fields** (§7.7): `context.components.Button`, `Select` and `TextField`, the host's look in every view. A plain `<button>` or `<select>` still works, but has the browser's look.
+- **Buttons, dropdowns and text fields** (§7.7): `context.components.Button`, `Select` and `TextField`, the host's look in every view. A plain `<button>` or `<select>` still works, but has the browser's look. Catalog plugins that borrowed the class names `payloadbuilder-catalog-input`, `-select` and `-button` keep a look like the components' for now; switch them to the components, since host class names are no API.
 - **Tests:** a fake `components` needs `Button`, `Select` and `TextField`.
 
 ## Reference: Example Plugins

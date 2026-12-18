@@ -95,14 +95,18 @@ vi.mock("./environment-settings", () => ({
   getPayloadbuilderEnvironments: () => mocks.getEnvironments()
 }));
 
-vi.mock("./payloadbuilder-context", () => ({
-  getPayloadbuilderPluginContext: () => ({
-    settings: {
-      open: mocks.openModalForSettingMock,
-      subscribe: () => ({ dispose: () => {} })
-    }
-  })
-}));
+vi.mock("./payloadbuilder-context", async () => {
+  const { testControls } = await import("./payloadbuilder-test-controls");
+  return {
+    getPayloadbuilderPluginContext: () => ({
+      components: testControls,
+      settings: {
+        open: mocks.openModalForSettingMock,
+        subscribe: () => ({ dispose: () => {} })
+      }
+    })
+  };
+});
 
 import { PayloadbuilderCatalogSidebar } from "./PayloadbuilderCatalogSidebar";
 

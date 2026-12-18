@@ -205,33 +205,6 @@
   font-style: italic;
 }
 
-.shortcut-rule-move-btn,
-.shortcut-rule-delete-btn {
-  background: transparent;
-  border: none;
-  color: var(--text-2);
-  cursor: pointer;
-  padding: 2px 5px;
-  border-radius: 4px;
-  font-size: 13px;
-  line-height: 1;
-}
-
-.shortcut-rule-move-btn:hover,
-.shortcut-rule-delete-btn:hover {
-  background: var(--surface-overlay);
-  color: var(--text-0);
-}
-
-.shortcut-rule-move-btn:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
-.shortcut-rule-delete-btn:hover {
-  color: var(--error, #e05252);
-}
-
 .shortcut-rule-body {
   padding: 10px;
   display: flex;
@@ -285,38 +258,13 @@
 }
 
 .shortcut-output-select {
-  background: var(--surface-overlay-weak);
-  border: 1px solid var(--border);
-  color: var(--text-0);
-  font-size: var(--ui-font-size-sm);
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
   max-width: 240px;
-}
-
-.shortcut-output-select:focus {
-  outline: none;
-  border-color: var(--accent-muted);
 }
 
 /* ── Footer ───────────────────────────────────────────────────────────────── */
 
 .shortcut-add-rule-btn {
   align-self: flex-start;
-  background: transparent;
-  border: 1px dashed var(--border);
-  color: var(--text-2);
-  font-size: var(--ui-font-size-sm);
-  padding: 5px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.shortcut-add-rule-btn:hover {
-  border-color: var(--accent-muted);
-  color: var(--text-0);
-  background: var(--surface-overlay-weak);
 }
 
 .shortcut-slot-empty {

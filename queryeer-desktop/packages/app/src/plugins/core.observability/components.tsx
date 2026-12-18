@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Button } from "../../renderer/components/Controls";
 import type { Health, Severity } from "./model";
 
 export function Icon({ name, className }: { name: string; className?: string }) {
@@ -241,9 +242,9 @@ export function Mono({ children, title }: { children: ReactNode; title?: string 
 export function CopyButton({ text, label = "Copy" }: { text: () => string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
-      className="obs-button"
+    <Button
+      size="small"
+      icon={<Icon name={copied ? "check" : "copy"} />}
       onClick={() => {
         void navigator.clipboard
           ?.writeText(text())
@@ -254,8 +255,7 @@ export function CopyButton({ text, label = "Copy" }: { text: () => string; label
           .catch(() => undefined);
       }}
     >
-      <Icon name={copied ? "check" : "copy"} />
       {copied ? "Copied" : label}
-    </button>
+    </Button>
   );
 }

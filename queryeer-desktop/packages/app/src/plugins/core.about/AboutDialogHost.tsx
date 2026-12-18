@@ -12,6 +12,7 @@ import {
   hasRequestedAboutTab,
   takeRequestedAboutTab
 } from "./about-service.js";
+import { Button } from "../../renderer/components/Controls";
 import "./about-dialog.css";
 
 type TabId = "about" | "changelogs";
@@ -146,9 +147,7 @@ export function AboutDialogHost(): JSX.Element | null {
       <div className="about-dialog obs-tones">
         <header className="about-dialog-header">
           <h2>About Queryeer</h2>
-          <button type="button" className="about-dialog-close" onClick={() => closeAboutDialog()} aria-label="Close">
-            ✕
-          </button>
+          <Button variant="ghost" icon="✕" className="about-dialog-close" onClick={() => closeAboutDialog()} aria-label="Close" />
         </header>
 
         <div className="about-dialog-tabs" role="tablist">
@@ -228,9 +227,9 @@ function AboutTab(props: { state: ReturnType<typeof getAboutDialogState>; plugin
       <section className="about-plugins">
         <div className="about-plugins-head">
           <h4>Plugins</h4>
-          <button type="button" className="about-copy" onClick={copyDetails} disabled={props.plugins === null}>
+          <Button size="small" onClick={copyDetails} disabled={props.plugins === null}>
             {copyResult === "copied" ? "Copied" : copyResult === "failed" ? "Couldn't copy" : "Copy details"}
-          </button>
+          </Button>
         </div>
         {props.plugins === null ? (
           <p className="about-muted">Reading the plugins...</p>

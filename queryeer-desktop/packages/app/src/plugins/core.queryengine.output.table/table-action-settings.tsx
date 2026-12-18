@@ -6,6 +6,7 @@ import {
 import { InlineMonacoEditor, WhenExpressionEditor } from "../core.commands/WhenExpressionEditor";
 import type { TableAction, TableActionMode, TableActionOutputTarget } from "./table-action-types";
 import { getTableActionRegistry } from "./table-action-registry";
+import { Button, Select, TextField } from "../../renderer/components/Controls";
 import {
   listTableActionTemplates,
   subscribeTableActionTemplates,
@@ -191,8 +192,7 @@ export function TableActionsSettingsEditor({ value, readonly, setValue }: Props)
           </div>
           <div className="settings-field">
             <label className="settings-field-label">Mode</label>
-            <select
-              className="settings-field-input"
+            <Select
               value={action.mode}
               disabled={readonly}
               onChange={(e) => updateField(action.id, { mode: e.target.value as TableActionMode })}
@@ -200,12 +200,11 @@ export function TableActionsSettingsEditor({ value, readonly, setValue }: Props)
               {MODE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="settings-field">
             <label className="settings-field-label">Output Target</label>
-            <select
-              className="settings-field-input"
+            <Select
               value={action.outputTarget}
               disabled={readonly}
               onChange={(e) => updateField(action.id, { outputTarget: e.target.value as TableActionOutputTarget })}
@@ -213,12 +212,11 @@ export function TableActionsSettingsEditor({ value, readonly, setValue }: Props)
               {TARGET_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="settings-field">
             <label className="settings-field-label">Order</label>
-            <input
-              className="settings-field-input"
+            <TextField
               type="number"
               value={action.order ?? ""}
               disabled={readonly}
@@ -239,8 +237,7 @@ export function TableActionsSettingsEditor({ value, readonly, setValue }: Props)
     <>
       {templates.length > 0 && (
         <div className="symbol-action-template-toolbar">
-          <select
-            className="settings-field-input"
+          <Select
             value={selectedTemplateId}
             disabled={readonly || templates.length === 0}
             onChange={(e) => setSelectedTemplateId(e.target.value)}
@@ -251,15 +248,13 @@ export function TableActionsSettingsEditor({ value, readonly, setValue }: Props)
                 {template.title}
               </option>
             ))}
-          </select>
-          <button
-            type="button"
-            className="settings-list-editor-add"
+          </Select>
+          <Button
             disabled={readonly || templates.length === 0 || selectedTemplateId === "__empty__"}
             onClick={handleAddFromTemplate}
           >
             Add Template
-          </button>
+          </Button>
         </div>
       )}
       <CollectionSettingsListEditor

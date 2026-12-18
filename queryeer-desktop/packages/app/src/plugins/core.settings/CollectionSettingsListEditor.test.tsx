@@ -54,7 +54,7 @@ describe("CollectionSettingsListEditor", () => {
       click("button[title='One']");
       click("button[title='Clone']");
       click("button[title='Delete']");
-      click("button.settings-list-editor-add");
+      click("aside.settings-list-editor-items > button");
     });
 
     expect(onSelect).toHaveBeenCalledWith("one");
@@ -82,7 +82,7 @@ describe("CollectionSettingsListEditor", () => {
 
     expect(container.querySelector<HTMLButtonElement>("button[title='Clone']")?.disabled).toBe(true);
     expect(container.querySelector<HTMLButtonElement>("button[title='Delete']")?.disabled).toBe(true);
-    expect(container.querySelector<HTMLButtonElement>("button.settings-list-editor-add")?.disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>("aside.settings-list-editor-items > button")?.disabled).toBe(true);
   });
 
   it("flushes a pending debounced value on unmount", async () => {

@@ -4,6 +4,7 @@ import { getOutputRegistry } from "../output/OutputRegistry";
 import type { QueryShortcut, QueryShortcutsConfig, ShortcutRule } from "./shortcut-types";
 import { WhenExpressionEditor, InlineMonacoEditor } from "../../core.commands/WhenExpressionEditor";
 import { getKeybindingLabel } from "../../core.commands/keybinding-label-accessor";
+import { Button, Select } from "../../../renderer/components/Controls";
 import "./shortcuts-settings.css";
 
 void React;
@@ -100,23 +101,29 @@ function SlotDetail({ shortcut, onChange, readonly }: SlotDetailProps): JSX.Elem
               />
               {!readonly && (
                 <>
-                  <button
-                    className="shortcut-rule-move-btn"
+                  <Button
+                    variant="ghost"
+                    size="small"
+                    icon="↑"
                     title="Move up"
                     disabled={idx === 0}
                     onClick={() => moveRule(rule.id, -1)}
-                  >↑</button>
-                  <button
-                    className="shortcut-rule-move-btn"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="small"
+                    icon="↓"
                     title="Move down"
                     disabled={idx === shortcut.rules.length - 1}
                     onClick={() => moveRule(rule.id, 1)}
-                  >↓</button>
-                  <button
-                    className="shortcut-rule-delete-btn"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="small"
+                    icon="✕"
                     title="Delete rule"
                     onClick={() => deleteRule(rule.id)}
-                  >✕</button>
+                  />
                 </>
               )}
             </div>
@@ -156,7 +163,7 @@ function SlotDetail({ shortcut, onChange, readonly }: SlotDetailProps): JSX.Elem
 
               <div className="shortcut-field shortcut-field-output">
                 <span className="shortcut-field-label">Output</span>
-                <select
+                <Select
                   className="shortcut-output-select"
                   value={rule.outputId ?? ""}
                   disabled={readonly}
@@ -166,7 +173,7 @@ function SlotDetail({ shortcut, onChange, readonly }: SlotDetailProps): JSX.Elem
                   {outputOptions.map((o) => (
                     <option key={o.id} value={o.id}>{o.title}</option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
           </div>
@@ -174,9 +181,9 @@ function SlotDetail({ shortcut, onChange, readonly }: SlotDetailProps): JSX.Elem
       </div>
 
       {!readonly && (
-        <button className="shortcut-add-rule-btn" onClick={addRule}>
+        <Button className="shortcut-add-rule-btn" onClick={addRule}>
           + Add Rule
-        </button>
+        </Button>
       )}
     </div>
   );

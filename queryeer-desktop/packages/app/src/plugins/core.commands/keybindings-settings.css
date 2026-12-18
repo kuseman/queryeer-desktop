@@ -12,7 +12,6 @@
 .kb-settings-search {
   flex: 1;
   min-width: 220px;
-  padding: 6px 10px;
 }
 
 .kb-settings-count {
@@ -119,12 +118,11 @@
 
 .kb-settings-editor input {
   width: 180px;
-  padding: 6px 8px;
 }
 
 .kb-settings-editor .recording {
-  border-color: #a40;
-  color: #a40;
+  border-color: var(--state-warning);
+  color: var(--state-warning);
 }
 
 .kb-settings-conflict {

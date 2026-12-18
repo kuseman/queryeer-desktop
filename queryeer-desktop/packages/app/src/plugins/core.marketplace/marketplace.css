@@ -48,9 +48,17 @@
   margin: 4px 0 0;
 }
 
-/* Two classes, so it wins over .plugin-manager-button whichever stylesheet loads last */
-.plugin-manager-button.marketplace-text-link {
-  border-color: transparent;
+/* A link-styled button, also in the Installed tab's details */
+.marketplace-text-link {
+  border: 1px solid transparent;
+  border-radius: 6px;
   background: transparent;
   color: var(--accent);
+  cursor: pointer;
+  padding: 5px 11px;
+}
+
+.marketplace-text-link:hover {
+  border-color: var(--accent);
+  background: var(--bg-3);
 }

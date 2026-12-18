@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getJdbcPluginContext } from "./jdbc-context";
+import { Button } from "./jdbc-components";
 
 type Props = {
   dialectId: string;
@@ -44,33 +45,29 @@ export function JdbcDriverNotice({ dialectId, readonly, manualHint }: Props): JS
       {state === "missing" ? (
         <>
           <span>{name} isn't installed. Queryeer can't connect until it is.</span>
-          <button
-            type="button"
-            className="jdbc-settings-button"
+          <Button
             disabled={readonly || busy}
             onClick={() => void run(() => drivers.installDriver(dialectId))}
           >
             {busy ? "Installing..." : "Install driver"}
-          </button>
+          </Button>
         </>
       ) : state === "incomplete" ? (
         <>
           <span>{name}&apos;s files don&apos;t match, so it may not load. Updating it repairs it.</span>
-          <button type="button" className="jdbc-settings-button" onClick={() => drivers.openDriverSettings()}>
+          <Button onClick={() => drivers.openDriverSettings()}>
             Open driver settings
-          </button>
+          </Button>
         </>
       ) : (
         <>
           <span>{name} is installed and works after the backend restarts.</span>
-          <button
-            type="button"
-            className="jdbc-settings-button"
+          <Button
             disabled={readonly || busy}
             onClick={() => void run(() => drivers.restartBackend())}
           >
             {busy ? "Restarting..." : "Restart backend"}
-          </button>
+          </Button>
         </>
       )}
     </div>

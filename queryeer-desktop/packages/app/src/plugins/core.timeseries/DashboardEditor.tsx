@@ -1,5 +1,6 @@
 import type { DashboardDefinition, PanelDefinition } from "@queryeer/api/plugin/TimeSeries";
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { Button, Select } from "../../renderer/components/Controls";
 import { liveRange, panelData, toCsv } from "./chart-data";
 import { INTERVALS_MS, WINDOWS_MS, type DashboardSession } from "./dashboard-session";
 import { DialTile } from "./DialTile";
@@ -32,9 +33,9 @@ export function DashboardEditor({ session, copyText }: { session: DashboardSessi
           ) : (
             <div className="timeseries-dashboard__hint">Polls while it is open. Its history is kept in memory only, so it starts empty.</div>
           )}
-          <button type="button" className="timeseries-button timeseries-button--primary" disabled={session.phase === "loading"} onClick={() => void session.start()}>
+          <Button variant="primary" disabled={session.phase === "loading"} onClick={() => void session.start()}>
             {session.phase === "loading" ? "Starting…" : session.phase === "failed" ? "Try again" : "Start"}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -68,13 +69,14 @@ function LiveDashboard({ session, definition, copyText }: { session: DashboardSe
         </span>
         <span className="timeseries-dashboard__spacer" />
         {zoom ? (
-          <button type="button" className="timeseries-button" onClick={() => setZoom(null)} title="Follow the newest samples again">
+          <Button size="small" onClick={() => setZoom(null)} title="Follow the newest samples again">
             Live
-          </button>
+          </Button>
         ) : null}
         <label className="timeseries-dashboard__field">
           Window
-          <select
+          <Select
+            size="small"
             value={session.windowMs}
             onChange={(event) => {
               setZoom(null);
@@ -86,30 +88,30 @@ function LiveDashboard({ session, definition, copyText }: { session: DashboardSe
                 {windowLabel(ms)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="timeseries-dashboard__field">
           Every
-          <select value={session.intervalMs} onChange={(event) => session.setInterval(Number(event.target.value))}>
+          <Select size="small" value={session.intervalMs} onChange={(event) => session.setInterval(Number(event.target.value))}>
             {intervals.map((ms) => (
               <option key={ms} value={ms}>
                 {intervalLabel(ms)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {session.running ? (
-          <button type="button" className="timeseries-button" onClick={() => session.pause()} title="Stop polling, keep the history">
+          <Button size="small" onClick={() => session.pause()} title="Stop polling, keep the history">
             Pause
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="timeseries-button" onClick={() => void session.start()}>
+          <Button size="small" onClick={() => void session.start()}>
             Resume
-          </button>
+          </Button>
         )}
-        <button type="button" className="timeseries-button" onClick={() => session.clear()} title="Drop the history">
+        <Button size="small" onClick={() => session.clear()} title="Drop the history">
           Clear
-        </button>
+        </Button>
       </div>
       {session.error ? (
         <div className="timeseries-dashboard__error" role="alert">
@@ -183,8 +185,9 @@ function Panel({
       <header className="timeseries-panel__header">
         <span className="timeseries-panel__title">{panel.title}</span>
         {data ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="small"
             className="timeseries-panel__action"
             title="Copy the visible data as CSV"
             onClick={() =>
@@ -195,7 +198,7 @@ function Panel({
             }
           >
             {copied ? "Copied" : "Copy CSV"}
-          </button>
+          </Button>
         ) : null}
       </header>
       {panel.kind === "line" && data ? (
