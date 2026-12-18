@@ -499,6 +499,8 @@ export function injectStyles(): void {
 
 Plugin CSS may rely on these stable host theme variables: `--bg-0` through `--bg-3`, `--text-0` through `--text-3`, `--accent`, `--accent-muted`, `--focus-border`, `--border`, `--input-bg`, `--surface-1`, `--surface-overlay-weak`, `--surface-overlay-soft`, `--state-error`, `--state-error-soft`, `--state-warning`, `--success`, `--state-select-bg`, `--state-select-bg-hover`, `--ui-font-size-xs`, `--ui-font-size-sm`, `--ui-font-size-md`, `--ui-font-size-title`, `--font-mono`, and `--editor-font`. Host CSS class names are implementation details and are not a plugin API.
 
+**Buttons, dropdowns and text fields** (since 0.28): use `context.components.Button`, `Select` and `TextField` instead of your own `<button>`, `<select>` and `<input>`, so they look like the rest of Queryeer and follow its themes. The host doesn't style the plain elements, and its class names are not an API, so a plain `<button>` gets the browser's look. Keep your own CSS for layout, e.g. a width; leave colours, borders and padding to the components. Use `"small"` in toolbars and sidebars, `"normal"` in dialogs and forms; one `"primary"` button for what a dialog or form is for, `"danger"` for an action that deletes, `"ghost"` for a toolbar's icon button. See §7.7.
+
 **Build output:** `dist/` will contain a subfolder named after the plugin directory (e.g., `dist/hello-world-panel/`) with `plugin.js` (self-contained bundle) and `plugin.json` (manifest with `entryModule: "./plugin.js"` adjusted for the deployable context). Copy that subfolder to Queryeer's per-user managed plugins directory and it works as-is.
 
 ### 4.7 Installation
@@ -1219,6 +1221,26 @@ const { Combobox } = context.components;
   placeholder="Topic"
 />
 ```
+
+**Buttons, dropdowns and text fields** (since 0.28). `context.components.Button`, `Select` and `TextField` are Queryeer's own, for a plugin's views, panels, dialogs and settings renderers (§4.6 says when to use them). Each takes every prop of the element it draws, plus (`ButtonProps`, `SelectProps` and `TextFieldProps` from `@queryeer/api/components/Controls`):
+
+- `size`: `"normal"` (default) or `"small"`, for a toolbar or a sidebar;
+- `Button`: `variant`, `"secondary"` (default), `"primary"`, `"danger"` or `"ghost"`; `icon`, shown before the label, alone for an icon button (give it an `aria-label`); `pressed`, for a toggle. Its `type` is `"button"` unless given, so it doesn't submit a form around it;
+- `Select`: the `<option>`s as children;
+- `TextField`: a `type` you type a line of text in, `"text"` (default), `"search"`, `"number"`, `"password"`, `"email"`, `"url"` or `"tel"` (`TextFieldType`). A checkbox, radio button, color or file input is a plain `<input>`.
+
+```tsx
+const { Button, Select, TextField } = context.components;
+<TextField size="small" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filter" />
+<Select size="small" value={level} onChange={(event) => setLevel(event.target.value)}>
+  <option value="info">Info</option>
+  <option value="debug">Debug</option>
+</Select>
+<Button size="small" icon={<span className="codicon codicon-refresh" />} onClick={refresh}>Refresh</Button>
+<Button variant="primary" onClick={save}>Save</Button>
+```
+
+A `ref` reaches the element, e.g. to focus a field: `const ref = useRef<HTMLInputElement>(null); <TextField ref={ref} />` (`HTMLButtonElement` for `Button`, `HTMLSelectElement` for `Select`). Your own CSS on a component wins over the host's look, whatever its specificity, e.g. a red border on an invalid field: the host's rules for them are in the cascade layer `queryeer-controls`.
 
 Use `context.components.CollectionSettingsListEditor` for host-styled add, clone, delete, selection, validation markers, read-only behavior, and a caller-rendered detail pane. `context.components.useCollectionSettingsPersistence` provides `persistNow` and debounced persistence helpers; the latest pending debounced value is flushed when the component unmounts.
 
@@ -2173,6 +2195,13 @@ Backend:
 
 - **Allowed column values** (since 0.27): a JDBC dialect's deep schema resolver adds the values a column accepts, e.g. from a check constraint or an enum type, with `JdbcAllowedValues.put(attributes, source, values)` (`backend-lib-queryengine-jdbc-foundation`). The editor completes them as predicate values (`WHERE status = |`) and lists them in the column's hover.
 - **Value completion for a Payloadbuilder catalog** (since 0.27): `PayloadbuilderCatalogSqlEditorServices.completeValues(request)` completes a value compared with a column of the catalog; the default completes nothing. `JdbcSqlEditorServices.completeValues` is the same for a JDBC dialect. See BACKEND_PROTOCOL.md for the completion slots.
+
+## 19. Upgrading Plugins to 0.28.0
+
+Frontend:
+
+- **Buttons, dropdowns and text fields** (§7.7): `context.components.Button`, `Select` and `TextField`, the host's look in every view. A plain `<button>` or `<select>` still works, but has the browser's look.
+- **Tests:** a fake `components` needs `Button`, `Select` and `TextField`.
 
 ## Reference: Example Plugins
 

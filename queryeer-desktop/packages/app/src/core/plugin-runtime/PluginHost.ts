@@ -61,6 +61,7 @@ import { PasswordFieldInput } from "../../plugins/core.settings/PasswordFieldInp
 import { InlineMonacoEditor, WhenExpressionEditor } from "../../plugins/core.commands/WhenExpressionEditor";
 import { ContextMenuSurface } from "../../renderer/components/ContextMenuSurface";
 import { Combobox } from "../../renderer/components/Combobox";
+import { Button, Select, TextField } from "../../renderer/components/Controls";
 import { createPluginLog } from "./plugin-log";
 import {
   CollectionSettingsListEditor,
@@ -249,7 +250,10 @@ export class PluginHost {
         ContextMenu: ContextMenuSurface,
         // React Flow's Handle: GraphHandleProps' positions are its Position values
         GraphHandle: Handle as unknown as ComponentType<GraphHandleProps>,
-        Combobox
+        Combobox,
+        Button,
+        Select,
+        TextField
       }
     };
 

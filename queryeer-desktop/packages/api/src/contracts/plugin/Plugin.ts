@@ -15,6 +15,7 @@ import type { ComponentType } from "react";
 import type { EditorRegistry, FrameworkEditorProps } from "../editor/EditorCapability.js";
 import type { ContextMenuRegistry, ContextMenuSurfaceProps } from "../extensions/ContextMenuExtension.js";
 import type { ComboboxProps } from "../components/Combobox.js";
+import type { ButtonComponent, SelectComponent, TextFieldComponent } from "../components/Controls.js";
 import type { PayloadbuilderCatalogRegistry } from "../queryengine/PayloadbuilderCatalogExtension.js";
 import type { TableOutputContextMenuRegistry } from "../queryengine/TableOutputContextMenuExtension.js";
 import type { JdbcTreeContextMenuRegistry } from "../queryengine/JdbcTreeContextMenuExtension.js";
@@ -154,6 +155,12 @@ export type PluginContext = {
     GraphHandle: ComponentType<GraphHandleProps>;
     /** A text field with suggestions, e.g. for an index or a topic; its list isn't cut off by a panel around it. Since 0.27. */
     Combobox: ComponentType<ComboboxProps>;
+    /** Queryeer's button: use it, not a `<button>` of your own, so every view's buttons look the same. Since 0.28. */
+    Button: ButtonComponent;
+    /** Queryeer's dropdown, a native `<select>` with the host's look. Since 0.28. */
+    Select: SelectComponent;
+    /** Queryeer's single-line text field. Since 0.28. */
+    TextField: TextFieldComponent;
   };
 };
 
