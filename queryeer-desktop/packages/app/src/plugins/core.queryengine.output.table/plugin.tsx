@@ -375,6 +375,28 @@ const TableGrid = forwardRef<GridSearchHandle, TableGridProps>(function TableGri
     cancelSearch: () => gridCompRef.current?.cancelSearch(),
   }), []);
 
+  const copySelection = (snapshot: GridComponentSelectionSnapshot, includeHeaders: boolean): void => {
+    const model = snapshot.model;
+    const box = getBoundingBox(model, schema.columns.length);
+    if (!box) return;
+    const grid = buildClipboardGridFromRows(getRowsBySelection(snapshot), box, (r, c) => isCellSelected(model, r, c));
+    const numCols = box.colIndexEnd - box.colIndexStart + 1;
+    const selectedOffsets = Array.from({ length: numCols }, (_, i) => i).filter((ci) => grid.some((row) => row[ci].selected));
+    const colOrder = snapshot.colOrder;
+    if (colOrder && selectedOffsets.length > 1) {
+      selectedOffsets.sort((a, b) => {
+        const keyA = gridColumns[box.colIndexStart + a]?.key;
+        const keyB = gridColumns[box.colIndexStart + b]?.key;
+        if (!keyA || !keyB) return 0;
+        return colOrder.indexOf(keyA) - colOrder.indexOf(keyB);
+      });
+    }
+    const filteredCols = selectedOffsets.map((ci) => schema.columns[box.colIndexStart + ci]);
+    const filteredGrid = grid.map((row) => selectedOffsets.map((ci) => row[ci]));
+    if (filteredGrid.length === 0 || filteredCols.length === 0) return;
+    void writeToClipboard({ grid: filteredGrid, columns: filteredCols, includeHeaders });
+  };
+
   return (
     <>
       <GridComponent
@@ -421,27 +443,7 @@ const TableGrid = forwardRef<GridSearchHandle, TableGridProps>(function TableGri
           onPreviewValue({ title: "Value Preview", value: formatPreviewValue(value, mimeType), mimeType });
           return true;
         }}
-        onCopySelection={(snapshot) => {
-          const model = snapshot.model;
-          const box = getBoundingBox(model, schema.columns.length);
-          if (!box) return;
-          const grid = buildClipboardGridFromRows(getRowsBySelection(snapshot), box, (r, c) => isCellSelected(model, r, c));
-          const numCols = box.colIndexEnd - box.colIndexStart + 1;
-          const selectedOffsets = Array.from({ length: numCols }, (_, i) => i).filter((ci) => grid.some((row) => row[ci].selected));
-          const colOrder = snapshot.colOrder;
-          if (colOrder && selectedOffsets.length > 1) {
-            selectedOffsets.sort((a, b) => {
-              const keyA = gridColumns[box.colIndexStart + a]?.key;
-              const keyB = gridColumns[box.colIndexStart + b]?.key;
-              if (!keyA || !keyB) return 0;
-              return colOrder.indexOf(keyA) - colOrder.indexOf(keyB);
-            });
-          }
-          const filteredCols = selectedOffsets.map((ci) => schema.columns[box.colIndexStart + ci]);
-          const filteredGrid = grid.map((row) => selectedOffsets.map((ci) => row[ci]));
-          if (filteredGrid.length === 0 || filteredCols.length === 0) return;
-          void writeToClipboard({ grid: filteredGrid, columns: filteredCols });
-        }}
+        onCopySelection={(snapshot, options) => copySelection(snapshot, options.includeHeaders)}
         onContextMenuSelection={(event, snapshot) => {
           setContextMenu({ x: event.clientX, y: event.clientY, sections: [], loading: true });
           const selection = buildSelectionSnapshot(snapshot.model, getRowsBySelection(snapshot), schema.columns.length);
@@ -459,7 +461,14 @@ const TableGrid = forwardRef<GridSearchHandle, TableGridProps>(function TableGri
             cellValuesByRow,
             ...resolveTableOutputFileInfo(fileId)
           };
-          void resolveTableContextMenuItems(getTableOutputContextMenuProviders(), menuContext).then((sections) => {
+          const copySection: TableOutputContextMenuItem[] = selection.hasSelection
+            ? [
+              { id: "core.queryengine.output.table.contextMenu.copy", label: "Copy", run: () => copySelection(snapshot, false) },
+              { id: "core.queryengine.output.table.contextMenu.copyWithHeaders", label: "Copy with headers", run: () => copySelection(snapshot, true) },
+            ]
+            : [];
+          void resolveTableContextMenuItems(getTableOutputContextMenuProviders(), menuContext).then((providerSections) => {
+            const sections = copySection.length > 0 ? [copySection, ...providerSections] : providerSections;
             if (sections.length === 0) {
               setContextMenu(null);
               return;
