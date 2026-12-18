@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Plugin, PluginContext } from "@queryeer/api/plugin/Plugin";
+import { Combobox } from "../../renderer/components/Combobox";
+import { Button, Select, TextField } from "../../renderer/components/Controls";
 import { PluginHost } from "./PluginHost";
 
 describe("PluginHost JDBC driver contexts", () => {
@@ -323,5 +325,15 @@ describe("PluginHost contribution ownership and activation timing", () => {
     await host.start([{ id: "plugin.ok", name: "Ok", version: "1.2.3", kind: "feature", description: "Does things", modulePath: "./plugin.ok/module" }]);
 
     expect(host.getDiagnostics().pluginManifests[0]).toMatchObject({ id: "plugin.ok", name: "Ok", version: "1.2.3", kind: "feature", description: "Does things" });
+  });
+
+  it("gives plugins the host's controls on context.components", async () => {
+    const host = createHost();
+    let components: PluginContext["components"] | undefined;
+    host.register({ manifest: { id: "plugin.ui", name: "Ui", version: "1.0.0", kind: "feature" }, activate: (context) => { components = context.components; } });
+
+    await host.start();
+
+    expect(components).toMatchObject({ Button, Select, TextField, Combobox });
   });
 });
