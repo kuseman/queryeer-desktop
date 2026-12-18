@@ -60,6 +60,7 @@ import { storeSettingSecret } from "../../plugins/core.settings/store-secret";
 import { PasswordFieldInput } from "../../plugins/core.settings/PasswordFieldInput";
 import { InlineMonacoEditor, WhenExpressionEditor } from "../../plugins/core.commands/WhenExpressionEditor";
 import { ContextMenuSurface } from "../../renderer/components/ContextMenuSurface";
+import { Combobox } from "../../renderer/components/Combobox";
 import { createPluginLog } from "./plugin-log";
 import {
   CollectionSettingsListEditor,
@@ -247,7 +248,8 @@ export class PluginHost {
         InlineCodeEditor: InlineMonacoEditor,
         ContextMenu: ContextMenuSurface,
         // React Flow's Handle: GraphHandleProps' positions are its Position values
-        GraphHandle: Handle as unknown as ComponentType<GraphHandleProps>
+        GraphHandle: Handle as unknown as ComponentType<GraphHandleProps>,
+        Combobox
       }
     };
 

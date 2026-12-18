@@ -1198,6 +1198,28 @@ A table result provider's `getItems(context)` receives the selection (`selection
 
 Use `context.components.PasswordFieldInput` in advanced settings renderers for credentials. The component stores plaintext through the host vault and reports only a `SecretRefValue` to the plugin.
 
+**A text field with suggestions** (since 0.27). `context.components.Combobox` is for a value the user picks from a list or types freely, such as an index pattern, a topic or a database, in a settings renderer, a catalog panel or your own view. Its list is drawn above the rest of Queryeer, so a panel or scroll container around the field doesn't cut it off, and it opens above the field when there's no room below. It opens on typing, the Down arrow or its ▾ button; Enter or a click chooses an option. Escape closes the list without closing a dialog around it, and scrolling outside the list closes it too, as a native select does. Props (`ComboboxProps` from `@queryeer/api/components/Combobox`):
+
+- `value` and `onChange(value)`, called on each change to the text and when an option is chosen;
+- `options`: strings, or `{ value, label?, detail? }` with `detail` shown dimmed after the label;
+- `filter`: `"contains"` (default) lists the options containing the text, ignoring case; `"none"` lists `options` as you pass them, when you match the text yourself, e.g. as a wildcard pattern;
+- `summary`: a line above the options, e.g. "Loading…" or "40 matching, first 200 shown", shown also with no options; `maxOptions` (200 by default);
+- `onOpen()`: called when the list opens, and when the ▾ button is clicked while nothing is listed, e.g. to load the options;
+- `placeholder`, `disabled`, `id`, `ariaLabel`, `toggleLabel`, `className`, and `inputClassName` to make the field look like your other inputs.
+
+```tsx
+const { Combobox } = context.components;
+<Combobox
+  id={`topic-${alias}`}
+  value={topic}
+  onChange={(next) => setProperty("topic", next)}
+  options={topics}
+  summary={loading ? "Loading topics…" : undefined}
+  onOpen={() => { if (topics.length === 0) void loadTopics(); }}
+  placeholder="Topic"
+/>
+```
+
 Use `context.components.CollectionSettingsListEditor` for host-styled add, clone, delete, selection, validation markers, read-only behavior, and a caller-rendered detail pane. `context.components.useCollectionSettingsPersistence` provides `persistNow` and debounced persistence helpers; the latest pending debounced value is flushed when the component unmounts.
 
 Since 0.27, two editors for fields in an advanced settings renderer, such as the user's own actions with a `when` and a query template:
@@ -2139,12 +2161,12 @@ Frontend:
   `context.jdbcDrivers` stays, and gains the driver-state members `getDriverState`, `subscribeToDriverStates`, `offerInstall`, `installDriver`, `restartBackend` and `openDriverSettings` (§7.12). A plugin that uses `context.services` or these members needs Queryeer 0.27: declare `>=0.27.0 <1.0.0` as its `frontend.apiVersion`.
 - **Query plans for any engine** (§7.8): `context.queryEngines.registerQueryPlanSupport(engineId, { supportsQueryPlan, subscribe? })`. Estimated Plan and Actual Plan are core's now, for every engine that registers it; JDBC dialects still turn them on with `supportsQueryPlan`. Their command ids changed from `core.queryengine.jdbc.showEstimatedPlan` and `core.queryengine.jdbc.toggleActualPlan` to `core.queryengine.showEstimatedPlan` and `core.queryengine.toggleActualPlan`.
 - **The command context** (§7.4): `context.commands.getContext()`, `onContextChanged(listener)` and `createContextScope(id)`, so a plugin's view can put its selection in the context, and `context.expressions.evaluateWhen(expression, values?)` and `renderTemplate(template, values?)` to evaluate against it.
-- **Components and more for a plugin's own views and settings:** `context.components.WhenExpressionEditor` and `InlineCodeEditor` (§7.7), `context.components.ContextMenu` (§7.5), `context.components.GraphHandle` and `context.graphs.setGraph` (§7.18), `context.queryEngines.getOutputs()` (§7.8), and `context.log` (§7.11).
+- **Components and more for a plugin's own views and settings:** `context.components.WhenExpressionEditor` and `InlineCodeEditor` (§7.7), `context.components.ContextMenu` (§7.5), `context.components.GraphHandle` and `context.graphs.setGraph` (§7.18), `context.components.Combobox` (§7.7), `context.queryEngines.getOutputs()` (§7.8), and `context.log` (§7.11).
 - **The user's JDBC connections** (§3.3.4): `JDBC_SERVICE.connections.list()` gives each connection's `connectionId`, `title`, `dialectId` and `enabled`, without credentials, and `listDatabases(connectionId)` its databases, e.g. for a catalog panel that picks a connection.
 - **Table action templates** (§7.12.2): `context.tableActions.registerTemplate(template)`, like `symbolActions`.
 - **Removed:** `flowMappingFields` on a payloadbuilder catalog contribution, and the `PayloadbuilderCatalogFlowMappingField` type. Only Queryeer's flow editor read them, and its payloadbuilder and JDBC node types are gone until flow is reworked. Delete the field.
 - **Smaller additions:** `context.backend.getState()` and `onStateChanged(listener)` (§5.5.1), `context.quickcommand.open(query?, { when? })` (§7.9), `outputId`, `format`, `engineId` and `engineState` on `queryEngines.execute`, and `queryEngines.executeAndCollect` (§7.8).
-- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport`, `executeAndCollect` and `getOutputs`, a fake `components` needs `WhenExpressionEditor`, `InlineCodeEditor`, `ContextMenu` and `GraphHandle`, a whole `PluginContext` needs `graphs` and `tableActions`, a fake `JdbcService` needs `connections`, a whole `PluginContext` needs `log`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
+- **Tests:** `PluginContext` has the new member `services`, so a test that builds a whole `PluginContext` object needs it, e.g. `services: { provide: () => ({ dispose: () => undefined }), get: () => undefined, require: () => { throw new Error("no services"); } }`. A fake `jdbcDrivers` needs the six new members too, a fake `queryEngines` needs `registerQueryPlanSupport`, `executeAndCollect` and `getOutputs`, a fake `components` needs `WhenExpressionEditor`, `InlineCodeEditor`, `ContextMenu`, `GraphHandle` and `Combobox`, a whole `PluginContext` needs `graphs` and `tableActions`, a fake `JdbcService` needs `connections`, a whole `PluginContext` needs `log`, a fake `backend` needs `getState` and `onStateChanged`, a fake `quickcommand` needs `open`, a fake `commands` needs `getContext`, `onContextChanged` and `createContextScope`, and a fake `expressions` needs `evaluateWhen` and `renderTemplate`.
 - **Settings:** the Database Drivers settings moved from the JDBC plugin's settings module to core's `core.jdbcdrivers`. The update check is now `core.jdbcdrivers.updateCheck.enabled`; a saved value is moved once at startup.
 
 Backend:

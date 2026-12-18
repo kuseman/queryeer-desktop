@@ -218,3 +218,102 @@ body {
     transform: rotate(360deg);
   }
 }
+
+/* context.components.Combobox: the list is portalled to the body, so panels around the field don't cut it off */
+.q-combobox {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.q-combobox-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-right: none;
+  border-radius: 4px 0 0 4px;
+  background: var(--input-bg);
+  color: var(--text-0);
+  font: inherit;
+}
+
+.q-combobox-input:focus {
+  outline: none;
+  border-color: var(--focus-border);
+}
+
+.q-combobox-toggle {
+  width: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0 4px 4px 0;
+  background: var(--surface-1);
+  color: var(--text-1);
+  cursor: pointer;
+}
+
+.q-combobox-toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.q-combobox-popup {
+  position: fixed;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--vscode-menu-background, var(--bg-1));
+  border: 1px solid var(--vscode-menu-border, var(--border));
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--vscode-menu-foreground, var(--text-0));
+}
+
+.q-combobox-summary {
+  flex: none;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--text-1);
+  border-bottom: 1px solid var(--border);
+}
+
+.q-combobox-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.q-combobox-option {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.q-combobox-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.q-combobox-option-detail {
+  margin-left: auto;
+  flex: none;
+  font-size: 11px;
+  color: var(--text-1);
+}
+
+.q-combobox-option-active {
+  background: var(--vscode-menu-selectionBackground, var(--accent));
+  color: var(--vscode-menu-selectionForeground, #ffffff);
+}
+
+.q-combobox-option-active .q-combobox-option-detail {
+  color: inherit;
+}
