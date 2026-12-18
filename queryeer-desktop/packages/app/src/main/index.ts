@@ -45,6 +45,7 @@ import {
 } from "./workspace/workspace-store.js";
 import { defaultSettingsDirPath, SettingsStore } from "./settings/settings-store.js";
 import { defaultRecentFilesPath, RecentFilesStore } from "./recent-files/recent-files-store.js";
+import { defaultQueryHistoryDir, QueryHistoryStore } from "./query-history/query-history-store.js";
 import { SecurityService } from "./security/security-service.js";
 import { defaultSecurityDirPath, VaultStore } from "./security/vault-store.js";
 import { AssistantHttpService } from "./assistant/assistant-http-service.js";
@@ -126,6 +127,7 @@ let settingsStore: SettingsStore | null = null;
 let backupStore: BackupStore | null = null;
 let queryExportStore: QueryExportStore | null = null;
 let recentFilesStore: RecentFilesStore | null = null;
+let queryHistoryStore: QueryHistoryStore | null = null;
 let securityService: SecurityService | null = null;
 let pluginInventoryService: PluginInventoryService | null = null;
 /** What this start did with the bundled plugins; the post-upgrade notification reports the failures. */
@@ -490,6 +492,10 @@ app.whenReady().then(async () => {
     recentFilesPath: defaultRecentFilesPath(app.getPath("userData"))
   });
   recentFilesStore.wireIpc();
+  queryHistoryStore = new QueryHistoryStore({
+    historyDir: defaultQueryHistoryDir(app.getPath("userData"))
+  });
+  queryHistoryStore.wireIpc();
   securityService = new SecurityService(
     new VaultStore({
       securityDirPath: defaultSecurityDirPath(app.getPath("userData"))
