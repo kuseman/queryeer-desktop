@@ -1,5 +1,6 @@
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
 import { getQueryPlanCompareSupport } from "../core.queryengine/query-plan/plan-support";
+import { QueryPlanMessage } from "../core.queryengine/query-plan/QueryPlanGraph";
 import { QUERY_HISTORY_SERVICE } from "../core.queryengine.history/api";
 import { registerPlanCompareCommands } from "./compare-commands";
 import { PLAN_COMPARE_EDITOR_ID, PLAN_COMPARE_MIME_TYPE, PLAN_COMPARE_STATE_KEY, planCompareDocumentOf } from "./compare-document";
@@ -34,7 +35,7 @@ export const coreQueryPlanComparePlugin: Plugin = {
       render: ({ activeFile } = {}) => {
         const document = planCompareDocumentOf(activeFile);
         if (!activeFile || !document) {
-          return <div className="pc-editor pc-message">This tab doesn't say which runs it compares.</div>;
+          return <QueryPlanMessage alert>This tab doesn't say which runs it compares.</QueryPlanMessage>;
         }
         const session = planCompareSessionFor(activeFile.fileId, document, {
           service: history,

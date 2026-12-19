@@ -25,10 +25,12 @@ Not in v1:
 
 Query History and Plan Compare are two core plugins, and the dependency runs one way: compare uses the history; the history knows nothing of compare.
 
-- `core.queryengine.history` (`plugins/core.queryengine.history`): records runs, keeps them through main's store, and has the history tab, its sidebar, its limits and a run's plan tab. Other plugins get its runs with `context.services.require(QUERY_HISTORY_SERVICE)`, a `QueryHistoryApi` (`list`, `getPlans`, `subscribe`, `open({ withPlanOnly })`, `registerToolbarAction`), from its `api.ts`, which also holds the helpers about runs others need (`isRunOfFile`, `queryFileRef`, `runLabel`). Nothing else of the history is imported by another plugin.
+- `core.queryengine.history` (`plugins/core.queryengine.history`): records runs, keeps them through main's store, and has the history tab, its sidebar, its limits and a run's plan tab. Other plugins get its runs with `context.services.require(QUERY_HISTORY_SERVICE)`, a `QueryHistoryApi` (`list`, `getRun` (a run with its plan graphs), `subscribe`, `open({ withPlanOnly })`, `registerToolbarAction`), from its `api.ts`, which also holds the helpers about runs others need (`isRunOfFile`, `queryFileRef`, `runLabel`). Nothing else of the history is imported by another plugin.
 - `core.queryengine.plancompare` (`plugins/core.queryengine.plancompare`): the compare tab and sidebar, Compare with Previous Plan, Compare Query Plans…, and Compare Plans in the history's toolbar (a toolbar action it registers); and the matching, diffing and decorating of two plans, which know nothing of the history. Without it the history works on, with no Compare Plans button.
 
 Both are entries of `eslint/package-boundaries.json`: the lint rule lets each import only `@queryeer/api` and the `core.queryengine` (and other) internals listed there, the gaps to close before either can become a package of its own. Compare's entry lists the history's `api`; the history's lists nothing of compare.
+
+A plan is drawn the same way in all three places, the query output's Plan, a history run's plan tab and Compare: with core's `QueryPlanGraph` (`core.queryengine/query-plan`), a `GraphViewer` with the operators' icons, its selection in the query plans' interaction store. The output and the history's tab also share `QueryPlanStatements`, the statement list beside the plan; it is the same component, so a change to it shows in both. All three show `QueryPlanMessage` in place of a plan that is read, gone or missing. The assistant's plan tools see only the active query file's latest plan, the output's: a plan in a history or compare tab is not offered to the assistant (later, if wanted).
 
 ## Query History
 

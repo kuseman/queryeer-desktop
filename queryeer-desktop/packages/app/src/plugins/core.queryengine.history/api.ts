@@ -1,6 +1,6 @@
 import type { Disposable } from "@queryeer/api/editor/EditorApi";
 import { serviceKey } from "@queryeer/api/plugin/PluginServices";
-import type { QueryOutputArtifact } from "@queryeer/api/backend/Types.js";
+import type { PlanGraphArtifact } from "../core.queryengine/query-plan/artifact-store";
 import type { QueryHistoryListEntry } from "@queryeer/api/shell/QueryHistory.js";
 
 /**
@@ -10,14 +10,20 @@ import type { QueryHistoryListEntry } from "@queryeer/api/shell/QueryHistory.js"
 export type QueryHistoryApi = {
   /** The runs, newest first. */
   list(): Promise<QueryHistoryListEntry[]>;
-  /** A run's plans, or null when it has none (any more). */
-  getPlans(entryId: string): Promise<QueryOutputArtifact[] | null>;
+  /** A run with its plans; undefined when the run is no longer in the history. */
+  getRun(entryId: string): Promise<QueryHistoryRun | undefined>;
   /** Called whenever the history changed; returns a function that stops. */
   subscribe(listener: () => void): () => void;
   /** Opens the history tab, e.g. with only the runs that have plans. */
   open(options?: { withPlanOnly?: boolean }): Promise<void>;
   /** A button in the history's toolbar, acting on the selected runs. */
   registerToolbarAction(action: QueryHistoryToolbarAction): Disposable;
+};
+
+/** A run of the history and its plan graphs, a statement each; none when its plans are no longer kept. */
+export type QueryHistoryRun = {
+  entry: QueryHistoryListEntry;
+  plans: PlanGraphArtifact[];
 };
 
 export type QueryHistoryToolbarAction = {

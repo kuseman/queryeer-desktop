@@ -21,7 +21,7 @@ function fakeContext(respond: Record<string, (...args: unknown[]) => unknown> = 
 
 const history: QueryHistoryApi = {
   list: async () => [],
-  getPlans: async () => null,
+  getRun: async () => undefined,
   subscribe: () => () => undefined,
   open: async () => undefined,
   registerToolbarAction: () => ({ dispose: () => undefined })
@@ -58,7 +58,7 @@ describe("coreQueryPlanComparePlugin", () => {
     coreQueryPlanComparePlugin.activate(context);
     const tab = { fileId: "compare-1", mimeType: PLAN_COMPARE_MIME_TYPE } as FileEntity;
     planCompareSessionFor("compare-1", { entryA: "a", entryB: "b", title: "Compare" }, {
-      service: { list: async () => [], getPlans: async () => null },
+      service: { getRun: async () => undefined },
       compareSupport: () => undefined,
       persist: () => undefined
     });

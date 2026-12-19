@@ -114,7 +114,7 @@ describe("query history and plan compare", () => {
       notifications: { notify: vi.fn() }
     } as never, {
       list: () => service.list(),
-      getPlans: (entryId) => service.getPlans(entryId),
+      getRun: (entryId) => service.getRun(entryId),
       subscribe: (listener) => service.subscribe(listener),
       open: async () => undefined,
       registerToolbarAction: () => ({ dispose: () => undefined })

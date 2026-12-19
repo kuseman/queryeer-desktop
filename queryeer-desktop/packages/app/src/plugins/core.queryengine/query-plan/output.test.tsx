@@ -81,6 +81,22 @@ describe("query plan output registration", () => {
     }));
   });
 
+  it("says so in place of a plan when the run sent no plan graph", async () => {
+    const context = makePluginContext();
+    registerQueryPlanOutput(context);
+    const contributor = outputRegistryMock.register.mock.calls
+      .map((call) => call[0] as OutputContributor)
+      .find((candidate) => candidate.id === "core.graph.queryPlanOutput");
+
+    await act(async () => {
+      root.render(<>{contributor!.render({ ...baseOutputContext, artifacts: [] })}</>);
+    });
+
+    const message = rootElement.querySelector(".query-plan-message");
+    expect(message?.getAttribute("role")).toBe("alert");
+    expect(message?.textContent).toBe("The run reported a query plan, but sent no plan graph.");
+  });
+
   it("shows a compact selector for multiple plan artifacts", async () => {
     const context = makePluginContext();
     registerQueryPlanOutput(context);

@@ -4,7 +4,7 @@ import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 import { getOutputRegistry } from "../output/OutputRegistry";
 import { QUERY_PLAN_OUTPUT_ID } from "./constants";
 import { createQueryPlanAssistantContextContributions, createQueryPlanAssistantTools } from "./assistant-tools";
-import { getQueryPlanInteractionStore } from "./interaction-store";
+import { QueryPlanMessage } from "./QueryPlanGraph";
 import { QueryPlanStatements } from "./QueryPlanStatements";
 import outputGraphIconUrl from "./output.svg";
 import "./output.css";
@@ -30,8 +30,6 @@ function getArtifactViewStateKey(context: OutputContext, artifact: OutputContext
 }
 
 export function registerQueryPlanOutput(context: PluginContext): void {
-  const queryPlanInteractionStore = getQueryPlanInteractionStore();
-
   for (const contribution of createQueryPlanAssistantContextContributions(context)) {
     context.assistant.registerContextContribution(contribution);
   }
@@ -46,30 +44,23 @@ export function registerQueryPlanOutput(context: PluginContext): void {
     title: "Plan",
     icon: outputGraphIconUrl,
     priority: 50,
-    render: (outputContext) => <QueryPlanGraphOutput context={outputContext} interactionStore={queryPlanInteractionStore} />
+    render: (outputContext) => <QueryPlanGraphOutput context={outputContext} />
   });
 }
 
-function QueryPlanGraphOutput({
-  context,
-  interactionStore
-}: {
-  context: OutputContext;
-  interactionStore: ReturnType<typeof getQueryPlanInteractionStore>;
-}): JSX.Element {
+function QueryPlanGraphOutput({ context }: { context: OutputContext }): JSX.Element {
   const artifacts = useMemo(
     () => context.artifacts.filter((candidate) => candidate.kind === "graph" && candidate.capability === "plan" && Boolean(candidate.graph)),
     [context.artifacts]
   ) as Array<OutputContext["artifacts"][number] & { graph: NonNullable<OutputContext["artifacts"][number]["graph"]> }>;
 
   if (artifacts.length === 0) {
-    return <div className="graph-output-empty">Query plan feature was reported, but no graph artifact was provided.</div>;
+    return <QueryPlanMessage alert>The run reported a query plan, but sent no plan graph.</QueryPlanMessage>;
   }
   return (
     <QueryPlanStatements
       plans={artifacts}
       viewStateKey={(artifact) => getArtifactViewStateKey(context, artifact)}
-      interactionStore={interactionStore}
     />
   );
 }

@@ -9,12 +9,6 @@
   background: var(--bg-0);
 }
 
-.pc-message {
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  color: var(--text-1);
-}
 
 .pc-muted {
   color: var(--text-2);

@@ -245,10 +245,3 @@
   position: relative;
 }
 
-.qh-plan-message {
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  color: var(--text-1);
-  font-size: var(--ui-font-size-sm);
-}
