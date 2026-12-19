@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GraphDocument } from "@queryeer/api/graph";
 import type { QueryHistoryListEntry } from "@queryeer/api/shell/QueryHistory.js";
 import { testPlan } from "../../core.queryengine/query-plan/test-plans";
+import { QueryHistoryService } from "../service";
 
 // The graph viewer draws with React Flow, which jsdom can't
 vi.mock("../../core.graph/GraphViewer", () => ({
@@ -50,7 +51,10 @@ afterEach(async () => {
 });
 
 async function render(entries: QueryHistoryListEntry[]): Promise<void> {
-  const service = { list: async () => entries, getPlans: async (entryId: string) => (entryId === ENTRY.id ? PLANS : null) };
+  const service = new QueryHistoryService(() => ({
+    listQueryHistory: async () => entries,
+    getQueryHistoryPlans: async (entryId: string) => (entryId === ENTRY.id ? PLANS : null)
+  }) as never);
   await act(async () => {
     root.render(<HistoryPlanEditor document={{ entryId: ENTRY.id }} service={service} />);
   });

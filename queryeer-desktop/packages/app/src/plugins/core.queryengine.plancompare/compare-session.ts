@@ -1,7 +1,7 @@
 import type { GraphDocument, GraphVertex } from "@queryeer/api/graph";
 import type { QueryPlanCompareSupport } from "@queryeer/api/queryengine/NativeQueryEngineExtension";
 import type { QueryHistoryListEntry } from "@queryeer/api/shell/QueryHistory.js";
-import { isPlanGraphArtifact, type PlanGraphArtifact } from "../core.queryengine/query-plan/artifact-store";
+import type { PlanGraphArtifact } from "../core.queryengine/query-plan/artifact-store";
 import { getQueryPlanInteractionStore } from "../core.queryengine/query-plan/interaction-store";
 import { decorateComparedPlan, type CompareSide } from "./plan-decorate";
 import { compareMetrics, diffPlans, diffTotals, planTotals, plansDiffer, type MetricDelta, type VertexDiff } from "./plan-diff";
@@ -43,7 +43,7 @@ type ComparedRuns = {
 };
 
 export type PlanCompareSessionDeps = {
-  service: Pick<QueryHistoryApi, "list" | "getPlans">;
+  service: Pick<QueryHistoryApi, "getRun">;
   compareSupport: (run: { engineId: string; connectionId?: string }) => QueryPlanCompareSupport | undefined;
   /** Keeps the tab's reference, e.g. a new statement, with the tab. */
   persist: (document: PlanCompareDocument) => void;
@@ -254,16 +254,13 @@ export class PlanCompareSession {
 
   private async read(): Promise<void> {
     try {
-      const entries = await this.deps.service.list();
-      const a = entries.find((entry) => entry.id === this.document.entryA);
-      const b = entries.find((entry) => entry.id === this.document.entryB);
-      if (!a || !b) {
+      const [runA, runB] = await Promise.all([this.deps.service.getRun(this.document.entryA), this.deps.service.getRun(this.document.entryB)]);
+      if (!runA || !runB) {
         this.setState({ status: "error", message: "A run of this comparison is no longer in the query history." });
         return;
       }
-      const [plansA, plansB] = await Promise.all([this.deps.service.getPlans(a.id), this.deps.service.getPlans(b.id)]);
-      const graphsA = (plansA ?? []).filter(isPlanGraphArtifact);
-      const graphsB = (plansB ?? []).filter(isPlanGraphArtifact);
+      const { entry: a, plans: graphsA } = runA;
+      const { entry: b, plans: graphsB } = runB;
       if (graphsA.length === 0 || graphsB.length === 0) {
         this.setState({ status: "error", message: "The plan of a run of this comparison is no longer kept in the query history." });
         return;

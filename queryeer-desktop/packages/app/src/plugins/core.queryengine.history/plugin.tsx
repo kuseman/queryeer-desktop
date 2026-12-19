@@ -227,7 +227,7 @@ export const coreQueryHistoryPlugin: Plugin = {
     stopProvidingService?.();
     const provided = context.services.provide(QUERY_HISTORY_SERVICE, () => ({
       list: () => service.list(),
-      getPlans: (entryId) => service.getPlans(entryId),
+      getRun: (entryId) => service.getRun(entryId),
       subscribe: (listener) => service.subscribe(listener),
       open: openHistory,
       registerToolbarAction: registerQueryHistoryToolbarAction

@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import type { GraphEntity } from "@queryeer/api/graph";
 import type { QueryHistoryListEntry } from "@queryeer/api/shell/QueryHistory.js";
-import { GraphViewer } from "../core.graph/GraphViewer";
-import { resolveQueryPlanOperatorIcon } from "../core.queryengine/query-plan/icons";
 import { getQueryPlanInteractionStore } from "../core.queryengine/query-plan/interaction-store";
+import { QueryPlanGraph, QueryPlanMessage } from "../core.queryengine/query-plan/QueryPlanGraph";
 import { formatChange, formatValue, type CompareSide } from "./plan-decorate";
 import type { MetricDelta } from "./plan-diff";
 import { runLabel } from "../core.queryengine.history/api";
@@ -62,13 +61,13 @@ export function PlanCompareEditor({ session }: { session: PlanCompareSession }) 
   }, [session]);
 
   if (!state || state.status === "loading") {
-    return <div className="pc-editor pc-message">Reading the runs from the query history…</div>;
+    return <QueryPlanMessage>Reading the runs from the query history…</QueryPlanMessage>;
   }
   if (state.status === "error") {
-    return <div className="pc-editor pc-message" role="alert">{state.message}</div>;
+    return <QueryPlanMessage alert>{state.message}</QueryPlanMessage>;
   }
   if (!comparison) {
-    return <div className="pc-editor pc-message">Pick a statement on each side.</div>;
+    return <QueryPlanMessage>Pick a statement on each side.</QueryPlanMessage>;
   }
 
   return (
@@ -93,12 +92,10 @@ export function PlanCompareEditor({ session }: { session: PlanCompareSession }) 
                 {count > 1 ? <span className="pc-muted">Statement {statement + 1} of {count}</span> : null}
               </header>
               <div className="pc-graph">
-                <GraphViewer
+                <QueryPlanGraph
                   key={graph.id}
                   graph={graph}
                   viewStateKey={graph.id}
-                  iconResolver={resolveQueryPlanOperatorIcon}
-                  interactionStore={getQueryPlanInteractionStore()}
                   initialPropertiesPanelCollapsed
                   onSelectionChanged={onSelection[side]}
                 />

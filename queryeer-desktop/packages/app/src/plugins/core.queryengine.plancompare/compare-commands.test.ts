@@ -36,7 +36,7 @@ function setup(entries: QueryHistoryListEntry[], openFile?: { fileId: string; ur
   const toolbar: QueryHistoryToolbarAction[] = [];
   const history = {
     list: async () => entries,
-    getPlans: async () => null,
+    getRun: async () => undefined,
     subscribe: () => () => undefined,
     open: vi.fn(async () => undefined),
     registerToolbarAction: vi.fn((action: QueryHistoryToolbarAction) => {

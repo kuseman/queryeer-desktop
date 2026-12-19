@@ -1,4 +1,6 @@
 import type { QueryOutputArtifact } from "@queryeer/api/backend/Types.js";
+import { isPlanGraphArtifact } from "../core.queryengine/query-plan/artifact-store";
+import type { QueryHistoryRun } from "./api";
 import type { QueryHistoryAppendParams, QueryHistoryLimits, QueryHistoryListEntry } from "@queryeer/api/shell/QueryHistory.js";
 
 export type QueryHistoryBackend = Pick<
@@ -24,6 +26,15 @@ export class QueryHistoryService {
 
   public getPlans(entryId: string): Promise<QueryOutputArtifact[] | null> {
     return this.backend().getQueryHistoryPlans(entryId);
+  }
+
+  /** A run with its plan graphs (none when they are no longer kept); undefined when it is no longer in the history. */
+  public async getRun(entryId: string): Promise<QueryHistoryRun | undefined> {
+    const entry = (await this.list()).find((candidate) => candidate.id === entryId);
+    if (!entry) {
+      return undefined;
+    }
+    return { entry, plans: ((await this.getPlans(entryId)) ?? []).filter(isPlanGraphArtifact) };
   }
 
   public async remove(entryIds: string[]): Promise<void> {

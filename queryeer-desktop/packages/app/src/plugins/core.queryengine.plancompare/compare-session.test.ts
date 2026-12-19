@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { GraphDocument } from "@queryeer/api/graph";
 import type { QueryHistoryListEntry } from "@queryeer/api/shell/QueryHistory.js";
 import type { QueryOutputArtifact } from "@queryeer/api/backend/Types.js";
+import { QueryHistoryService } from "../core.queryengine.history/service";
 import { testPlan } from "../core.queryengine/query-plan/test-plans";
 import { pairPropertyRows } from "./compare-properties";
 import { planCompareDocumentOf, planCompareTitle, planCompareUri, PLAN_COMPARE_STATE_KEY, type PlanCompareDocument } from "./compare-document";
@@ -39,10 +40,10 @@ const PLAN_B = testPlan("b", { id: "b0", label: "Nested Loops", estimatedCost: 2
 function setup(options: { entries?: QueryHistoryListEntry[]; plans?: Record<string, QueryOutputArtifact[] | null>; document?: Partial<PlanCompareDocument> } = {}) {
   const persisted: PlanCompareDocument[] = [];
   const deps: PlanCompareSessionDeps = {
-    service: {
-      list: async () => options.entries ?? [run("a"), run("b", { startedAt: "2026-12-18T10:05:00.000Z", durationMs: 40 })],
-      getPlans: async (entryId) => (options.plans ?? { a: [artifact(PLAN_A)], b: [artifact(PLAN_B)] })[entryId] ?? null
-    },
+    service: new QueryHistoryService(() => ({
+      listQueryHistory: async () => options.entries ?? [run("a"), run("b", { startedAt: "2026-12-18T10:05:00.000Z", durationMs: 40 })],
+      getQueryHistoryPlans: async (entryId: string) => (options.plans ?? { a: [artifact(PLAN_A)], b: [artifact(PLAN_B)] })[entryId] ?? null
+    }) as never),
     compareSupport: vi.fn(() => undefined),
     persist: (document) => persisted.push(document)
   };

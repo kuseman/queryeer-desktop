@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import type { QueryOutputArtifact } from "@queryeer/api/backend/Types.js";
-import { GraphViewer } from "../../core.graph/GraphViewer";
-import { resolveQueryPlanOperatorIcon } from "./icons";
-import type { getQueryPlanInteractionStore } from "./interaction-store";
+import { QueryPlanGraph } from "./QueryPlanGraph";
 import "./output.css";
 
 type PlanArtifact = QueryOutputArtifact & { graph: NonNullable<QueryOutputArtifact["graph"]> };
@@ -13,13 +11,11 @@ type PlanArtifact = QueryOutputArtifact & { graph: NonNullable<QueryOutputArtifa
  */
 export function QueryPlanStatements({
   plans,
-  viewStateKey,
-  interactionStore
+  viewStateKey
 }: {
   plans: readonly PlanArtifact[];
   /** Where the viewer keeps a plan's zoom and positions. */
   viewStateKey: (plan: PlanArtifact) => string;
-  interactionStore: ReturnType<typeof getQueryPlanInteractionStore>;
 }): JSX.Element | null {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = plans.find((plan) => plan.id === selectedId) ?? plans[0];
@@ -40,12 +36,7 @@ export function QueryPlanStatements({
 
   if (plans.length === 1) {
     return (
-      <GraphViewer
-        graph={selected.graph}
-        viewStateKey={viewStateKey(selected)}
-        iconResolver={resolveQueryPlanOperatorIcon}
-        interactionStore={interactionStore}
-      />
+      <QueryPlanGraph graph={selected.graph} viewStateKey={viewStateKey(selected)} />
     );
   }
 
@@ -66,13 +57,7 @@ export function QueryPlanStatements({
         ))}
       </div>
       <div className="graph-plan-view">
-        <GraphViewer
-          key={selected.id}
-          graph={selected.graph}
-          viewStateKey={viewStateKey(selected)}
-          iconResolver={resolveQueryPlanOperatorIcon}
-          interactionStore={interactionStore}
-        />
+        <QueryPlanGraph key={selected.id} graph={selected.graph} viewStateKey={viewStateKey(selected)} />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GraphDocument, GraphEntity } from "@queryeer/api/graph";
 import type { QueryHistoryListEntry } from "@queryeer/api/shell/QueryHistory.js";
+import { QueryHistoryService } from "../core.queryengine.history/service";
 import { testPlan } from "../core.queryengine/query-plan/test-plans";
 
 type StubProps = {
@@ -89,13 +90,13 @@ afterEach(async () => {
 
 function sessionWith(entries: QueryHistoryListEntry[]) {
   return planCompareSessionFor("tab-1", { entryA: "a", entryB: "b", statementA: 0, statementB: 0 }, {
-    service: {
-      list: async () => entries,
-      getPlans: async (entryId) => {
+    service: new QueryHistoryService(() => ({
+      listQueryHistory: async () => entries,
+      getQueryHistoryPlans: async (entryId: string) => {
         const graph = entryId === "a" ? PLAN_A : entryId === "b" ? PLAN_B : undefined;
         return graph ? [{ id: graph.id, capability: "plan", kind: "graph", graph }] : null;
       }
-    },
+    }) as never),
     compareSupport: () => undefined,
     persist: () => undefined
   });
