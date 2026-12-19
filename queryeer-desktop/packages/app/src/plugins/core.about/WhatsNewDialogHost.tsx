@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCoreSettingsService } from "../core.settings/service";
 import { MarkdownRenderer } from "./AboutDialogHost";
 import { closeWhatsNew, getWhatsNewActions, getWhatsNewState, SHOW_WHATS_NEW_SETTING_ID, subscribeWhatsNew } from "./whats-new-service";
+import { Button } from "../../renderer/components/Controls";
 import "./whats-new.css";
 
 function useShowAfterUpgrade(): [boolean, (value: boolean) => void] {
@@ -60,9 +61,7 @@ export function WhatsNewDialogHost(): JSX.Element | null {
       <div className="about-dialog whats-new-dialog">
         <header className="about-dialog-header">
           <h2>{title}</h2>
-          <button type="button" className="about-dialog-close" onClick={() => closeWhatsNew()} aria-label="Close">
-            ✕
-          </button>
+          <Button variant="ghost" icon="✕" className="about-dialog-close" onClick={() => closeWhatsNew()} aria-label="Close" />
         </header>
 
         <div className="about-dialog-body whats-new-body">
@@ -79,9 +78,9 @@ export function WhatsNewDialogHost(): JSX.Element | null {
                 ))}
               </ul>
               {actions.openObservability && (
-                <button type="button" className="whats-new-button" onClick={() => actions.openObservability?.()}>
+                <Button onClick={() => actions.openObservability?.()}>
                   Open Observability
-                </button>
+                </Button>
               )}
             </section>
           )}
@@ -118,20 +117,18 @@ export function WhatsNewDialogHost(): JSX.Element | null {
           </label>
           <div className="whats-new-footer-actions">
             {actions.openChangelog && (
-              <button
-                type="button"
-                className="whats-new-button"
+              <Button
                 onClick={() => {
                   closeWhatsNew();
                   actions.openChangelog?.();
                 }}
               >
                 Full Changelog
-              </button>
+              </Button>
             )}
-            <button ref={closeRef} type="button" className="whats-new-button primary" onClick={() => closeWhatsNew()}>
+            <Button ref={closeRef} variant="primary" onClick={() => closeWhatsNew()}>
               Close
-            </button>
+            </Button>
           </div>
         </footer>
       </div>

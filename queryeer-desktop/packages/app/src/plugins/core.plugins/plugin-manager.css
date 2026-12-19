@@ -41,34 +41,20 @@
   gap: 8px;
 }
 
-.plugin-manager-button {
-  border: 1px solid var(--border);
+/* A link-styled button */
+.plugin-manager-link {
+  margin-left: auto;
+  border: 1px solid transparent;
   border-radius: 6px;
-  background: var(--bg-2);
-  color: var(--text-0);
+  background: transparent;
+  color: var(--accent);
   cursor: pointer;
   padding: 5px 11px;
 }
 
-.plugin-manager-button:hover:not(:disabled) {
+.plugin-manager-link:hover {
   border-color: var(--accent);
   background: var(--bg-3);
-}
-
-.plugin-manager-button:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.plugin-manager-button-primary {
-  border-color: var(--accent);
-}
-
-.plugin-manager-link {
-  margin-left: auto;
-  border-color: transparent;
-  background: transparent;
-  color: var(--accent);
 }
 
 .plugin-manager-alert {
@@ -120,16 +106,6 @@
 
 .plugin-manager-search {
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-1);
-  color: var(--text-0);
-  padding: 5px 8px;
-}
-
-.plugin-manager-search:focus {
-  outline: none;
-  border-color: var(--accent);
 }
 
 .plugin-manager-filters {

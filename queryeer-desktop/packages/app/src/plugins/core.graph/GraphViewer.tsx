@@ -9,6 +9,7 @@ import { getGraphViewState, setGraphViewState } from "./graph-view-state-store";
 import { getVisibleVertexIds, hasVisibleVertexEntry, setAllVerticesVisible, subscribeToVisibleVertices } from "./graph-visible-vertices-store";
 import { graphDocumentToMermaid } from "./graph-mermaid";
 import "@xyflow/react/dist/style.css";
+import { Button, Select } from "../../renderer/components/Controls";
 import "./graph.css";
 
 type GraphInteractionStoreLike = {
@@ -533,9 +534,9 @@ function GraphLayoutToolbar({
   return (
     <div className="graph-layout-toolbar">
       <label className="graph-layout-label" htmlFor="graph-layout-direction">Layout</label>
-      <select
+      <Select
+        size="small"
         id="graph-layout-direction"
-        className="graph-layout-select"
         value={direction}
         onChange={(event) => onDirectionChanged(event.target.value as GraphLayoutDirection | "auto")}
       >
@@ -543,16 +544,16 @@ function GraphLayoutToolbar({
         {layoutDirectionOptions.map((option) => (
           <option key={option.value} value={option.value}>{option.label}</option>
         ))}
-      </select>
-      <button
-        type="button"
+      </Select>
+      <Button
+        size="small"
         className="graph-layout-copy"
         onClick={onCopyMermaid}
         disabled={copyDisabled}
         title="Copy the currently visible graph as Mermaid flowchart source"
       >
         {copyStatus === "copied" ? "Copied" : copyStatus === "failed" ? "Copy failed" : "Copy Mermaid"}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -692,9 +693,9 @@ function GraphPropertiesPanel({
 
   if (collapsed) {
     return (
-      <button type="button" className="graph-properties-toggle" onClick={() => setCollapsed(false)}>
+      <Button size="small" className="graph-properties-toggle" onClick={() => setCollapsed(false)}>
         Properties
-      </button>
+      </Button>
     );
   }
 
@@ -709,7 +710,7 @@ function GraphPropertiesPanel({
             <div className="graph-properties-subtitle" title={entity.entity.id}>{entity.entity.id}</div>
           )}
         </div>
-        <button type="button" className="graph-properties-collapse" onClick={() => setCollapsed(true)} aria-label="Collapse properties" title="Collapse properties">×</button>
+        <Button variant="ghost" size="small" icon="×" className="graph-properties-collapse" onClick={() => setCollapsed(true)} aria-label="Collapse properties" title="Collapse properties" />
       </header>
       {groups.length === 0 ? (
         <div className="graph-properties-empty">Select a vertex or edge to inspect properties.</div>

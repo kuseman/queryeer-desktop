@@ -13,6 +13,7 @@ import {
   clearConsoleLogEntries,
 } from "./console-state";
 import { formatConsoleLogLines } from "./console-format";
+import { Button, Select } from "../../renderer/components/Controls";
 
 export const CONSOLE_PANEL_TAB_ID = "core.panel.console.tab";
 
@@ -231,9 +232,9 @@ function ConsolePanel() {
       toolbarContent={(
         <>
           <label htmlFor="console-level-filter" className="console-panel-filter-label">Level</label>
-          <select
+          <Select
+            size="small"
             id="console-level-filter"
-            className="console-panel-filter"
             value={levelFilter}
             onChange={(event) => {
               setLevelFilter(event.target.value as BackendLogLevel);
@@ -242,16 +243,16 @@ function ConsolePanel() {
             {LOG_LEVEL_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
-          </select>
-          <button
-            type="button"
+          </Select>
+          <Button
+            size="small"
             className="console-panel-clear"
             onClick={() => {
               void clearConsole();
             }}
           >
             Clear
-          </button>
+          </Button>
         </>
       )}
     />

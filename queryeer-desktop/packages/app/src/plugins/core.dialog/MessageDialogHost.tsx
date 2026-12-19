@@ -4,6 +4,7 @@ import {
   resolveActiveMessageDialog,
   subscribeMessageDialog
 } from "./message-dialog-service";
+import { Button } from "../../renderer/components/Controls";
 import "./message-dialog.css";
 
 export function MessageDialogHost(): JSX.Element | null {
@@ -77,15 +78,14 @@ export function MessageDialogHost(): JSX.Element | null {
         {request.options.detail && <pre className="dialog-message-detail">{request.options.detail}</pre>}
         <div className="dialog-message-actions">
           {options.map((option, index) => (
-            <button
+            <Button
               key={`${option.value}-${index}`}
-              type="button"
               ref={index === 0 ? primaryButtonRef : undefined}
-              className={`dialog-message-button${index === 0 ? " primary" : ""}`}
+              variant={index === 0 ? "primary" : "secondary"}
               onClick={() => resolveActiveMessageDialog({ action: option.value })}
             >
               {option.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

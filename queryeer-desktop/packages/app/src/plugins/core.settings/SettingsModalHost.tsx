@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { SettingDefinition } from "@queryeer/api/settings/SettingsExtension";
 import { PasswordFieldInput } from "./PasswordFieldInput";
 import { getCoreSettingsService } from "./service";
+import { Button, Select, TextField } from "../../renderer/components/Controls";
 import "./settings-modal.css";
 
 type TreeNode = {
@@ -165,18 +166,16 @@ export function SettingsModalHost(): JSX.Element | null {
       <div className="settings-modal">
         <header className="settings-modal-header">
           <h2>Settings</h2>
-          <button
-            type="button"
-            className="settings-modal-close"
+          <Button
+            variant="ghost"
+            icon="x"
             onClick={() => service.closeModal()}
             aria-label="Close settings"
-          >
-            x
-          </button>
+          />
         </header>
 
         <div className="settings-modal-toolbar">
-          <input
+          <TextField
             type="search"
             value={queryInput}
             onChange={(event) => setQueryInput(event.target.value)}
@@ -333,11 +332,11 @@ function SettingEditor(props: {
           )}
 
           {definition.type === "string" && (
-            <input
+            <TextField
               type="text"
               value={stringDraft}
               onChange={(event) => setStringDraft(event.target.value)}
-              className="settings-field-input"
+              className="settings-field-control"
             />
           )}
 
@@ -357,28 +356,28 @@ function SettingEditor(props: {
           )}
 
           {definition.type === "number" && (
-            <input
+            <TextField
               type="number"
               value={numberDraft}
               min={definition.constraints?.min}
               max={definition.constraints?.max}
               onChange={(event) => setNumberDraft(event.target.value)}
-              className="settings-field-input"
+              className="settings-field-control"
             />
           )}
 
           {definition.type === "enum" && (
-            <select
+            <Select
               value={typeof value === "string" ? value : String(definition.defaultValue)}
               onChange={(event) => void onChange(event.target.value)}
-              className="settings-field-input"
+              className="settings-field-control"
             >
               {(definition.options ?? []).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
 
           {definition.type === "json" && (
@@ -389,8 +388,7 @@ function SettingEditor(props: {
                 rows={8}
                 className="settings-field-textarea"
               />
-              <button
-                type="button"
+              <Button
                 onClick={() => {
                   try {
                     const parsed = JSON.parse(draft);
@@ -402,7 +400,7 @@ function SettingEditor(props: {
                 className="settings-apply-button"
               >
                 Apply JSON
-              </button>
+              </Button>
             </>
           )}
         </>

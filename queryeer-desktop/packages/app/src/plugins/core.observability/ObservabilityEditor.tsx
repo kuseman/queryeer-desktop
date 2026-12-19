@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { BackendGatewayStatus } from "@queryeer/api/backend";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
+import { Button } from "../../renderer/components/Controls";
 import { getQueryEngineService } from "../core.queryengine/QueryEngineService";
 import { BACKEND_STATE_TONES, BackendSection } from "./BackendSection";
 import { Badge, Card, CopyButton, EmptyState, Icon, Meter, Sparkline, StatTile, StatusDot, toneOfSeverity, type Tone } from "./components";
@@ -61,10 +62,9 @@ export function ObservabilityEditor({ listFiles, openFile }: ObservabilityEditor
             <StatusDot tone={backendStatus ? BACKEND_STATE_TONES[backendStatus.state] : "neutral"} pulse />
             Live
           </span>
-          <button type="button" className="obs-button" onClick={refresh} title="Refresh now">
-            <Icon name="refresh" />
+          <Button size="small" icon={<Icon name="refresh" />} onClick={refresh} title="Refresh now">
             Refresh
-          </button>
+          </Button>
           <CopyButton text={() => buildReport(runtime, rows, attention, backendStatus)} label="Copy report" />
         </div>
       </header>

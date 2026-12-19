@@ -1,3 +1,5 @@
+import { forwardRef } from "react";
+import type { ButtonProps, SelectProps, TextFieldProps } from "@queryeer/api/components/Controls";
 import type {
   CollectionSettingsListEditorProps,
   PasswordFieldInputProps,
@@ -16,6 +18,21 @@ export function PasswordFieldInput(props: PasswordFieldInputProps): JSX.Element 
   const Input = getJdbcPluginContext().components.PasswordFieldInput;
   return <Input {...props} />;
 }
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(props, ref) {
+  const Component = getJdbcPluginContext().components.Button;
+  return <Component ref={ref} {...props} />;
+});
+
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(props, ref) {
+  const Component = getJdbcPluginContext().components.Select;
+  return <Component ref={ref} {...props} />;
+});
+
+export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(props, ref) {
+  const Component = getJdbcPluginContext().components.TextField;
+  return <Component ref={ref} {...props} />;
+});
 
 export const useCollectionSettingsPersistence: UseCollectionSettingsPersistence = (options) =>
   getJdbcPluginContext().components.useCollectionSettingsPersistence(options);

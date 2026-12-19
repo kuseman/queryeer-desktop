@@ -12,6 +12,7 @@ import {
   type ValuePreviewWindowState,
 } from "./value-preview-dialog-service";
 import "./value-preview-dialog.css";
+import { Button } from "../../renderer/components/Controls";
 import { isPrimaryModifier } from "../../shared/platform-utils";
 
 let monacoModuleInstance: typeof monacoType | null = null;
@@ -293,11 +294,11 @@ function ValuePreviewWindow({ windowState }: { windowState: ValuePreviewWindowSt
       <div className="dialog-value-preview-header" onMouseDown={onHeaderMouseDown}>
         <span className="dialog-value-preview-title" title={windowLabel}>{windowLabel}</span>
         <div className="dialog-value-preview-actions">
-          <button type="button" className="dialog-value-preview-action-btn" onClick={handleFind} aria-label="Find" title="Find (Ctrl+F)">Find</button>
-          <button type="button" className="dialog-value-preview-action-btn" onClick={handleSelectAll} aria-label="Select all" title="Select all (Ctrl+A)">Select all</button>
-          <button type="button" className="dialog-value-preview-action-btn" onClick={handleCopyAll} aria-label="Copy all" title="Copy all to clipboard">Copy</button>
-          <button type="button" className="dialog-value-preview-min" onClick={() => minimizeValuePreviewDialog(windowState.id)} aria-label="Minimize">_</button>
-          <button type="button" className="dialog-value-preview-close" onClick={() => closeValuePreviewDialog(windowState.id)}>Close</button>
+          <Button size="small" onClick={handleFind} aria-label="Find" title="Find (Ctrl+F)">Find</Button>
+          <Button size="small" onClick={handleSelectAll} aria-label="Select all" title="Select all (Ctrl+A)">Select all</Button>
+          <Button size="small" onClick={handleCopyAll} aria-label="Copy all" title="Copy all to clipboard">Copy</Button>
+          <Button size="small" onClick={() => minimizeValuePreviewDialog(windowState.id)} aria-label="Minimize">_</Button>
+          <Button size="small" onClick={() => closeValuePreviewDialog(windowState.id)}>Close</Button>
         </div>
       </div>
       <div className="dialog-value-preview-meta">{windowState.mimeType ?? "text/plain"}</div>

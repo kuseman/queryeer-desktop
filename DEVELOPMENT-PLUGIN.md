@@ -499,6 +499,8 @@ export function injectStyles(): void {
 
 Plugin CSS may rely on these stable host theme variables: `--bg-0` through `--bg-3`, `--text-0` through `--text-3`, `--accent`, `--accent-muted`, `--focus-border`, `--border`, `--input-bg`, `--surface-1`, `--surface-overlay-weak`, `--surface-overlay-soft`, `--state-error`, `--state-error-soft`, `--state-warning`, `--success`, `--state-select-bg`, `--state-select-bg-hover`, `--ui-font-size-xs`, `--ui-font-size-sm`, `--ui-font-size-md`, `--ui-font-size-title`, `--font-mono`, and `--editor-font`. Host CSS class names are implementation details and are not a plugin API.
 
+**Buttons, dropdowns and text fields** (since 0.28): use `context.components.Button`, `Select` and `TextField` instead of your own `<button>`, `<select>` and `<input>`, so they look like the rest of Queryeer and follow its themes. The host doesn't style the plain elements, and its class names are not an API, so a plain `<button>` gets the browser's look. Keep your own CSS for layout, e.g. a width; leave colours, borders and padding to the components. Use `"small"` in toolbars and sidebars, `"normal"` in dialogs and forms; one `"primary"` button for what a dialog or form is for, `"danger"` for an action that deletes, `"ghost"` for a toolbar's icon button. See §7.7.
+
 **Build output:** `dist/` will contain a subfolder named after the plugin directory (e.g., `dist/hello-world-panel/`) with `plugin.js` (self-contained bundle) and `plugin.json` (manifest with `entryModule: "./plugin.js"` adjusted for the deployable context). Copy that subfolder to Queryeer's per-user managed plugins directory and it works as-is.
 
 ### 4.7 Installation
@@ -1220,6 +1222,26 @@ const { Combobox } = context.components;
 />
 ```
 
+**Buttons, dropdowns and text fields** (since 0.28). `context.components.Button`, `Select` and `TextField` are Queryeer's own, for a plugin's views, panels, dialogs and settings renderers (§4.6 says when to use them). Each takes every prop of the element it draws, plus (`ButtonProps`, `SelectProps` and `TextFieldProps` from `@queryeer/api/components/Controls`):
+
+- `size`: `"normal"` (default) or `"small"`, for a toolbar or a sidebar;
+- `Button`: `variant`, `"secondary"` (default), `"primary"`, `"danger"` or `"ghost"`; `icon`, shown before the label, alone for an icon button (give it an `aria-label`); `pressed`, for a toggle. Its `type` is `"button"` unless given, so it doesn't submit a form around it;
+- `Select`: the `<option>`s as children;
+- `TextField`: a `type` you type a line of text in, `"text"` (default), `"search"`, `"number"`, `"password"`, `"email"`, `"url"` or `"tel"` (`TextFieldType`). A checkbox, radio button, color or file input is a plain `<input>`.
+
+```tsx
+const { Button, Select, TextField } = context.components;
+<TextField size="small" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filter" />
+<Select size="small" value={level} onChange={(event) => setLevel(event.target.value)}>
+  <option value="info">Info</option>
+  <option value="debug">Debug</option>
+</Select>
+<Button size="small" icon={<span className="codicon codicon-refresh" />} onClick={refresh}>Refresh</Button>
+<Button variant="primary" onClick={save}>Save</Button>
+```
+
+A `ref` reaches the element, e.g. to focus a field: `const ref = useRef<HTMLInputElement>(null); <TextField ref={ref} />` (`HTMLButtonElement` for `Button`, `HTMLSelectElement` for `Select`). Your own CSS on a component wins over the host's look, whatever its specificity, e.g. a red border on an invalid field: the host's rules for them are in the cascade layer `queryeer-controls`.
+
 Use `context.components.CollectionSettingsListEditor` for host-styled add, clone, delete, selection, validation markers, read-only behavior, and a caller-rendered detail pane. `context.components.useCollectionSettingsPersistence` provides `persistNow` and debounced persistence helpers; the latest pending debounced value is flushed when the component unmounts.
 
 Since 0.27, two editors for fields in an advanced settings renderer, such as the user's own actions with a `when` and a query template:
@@ -1396,6 +1418,23 @@ disposables.push(context.queryEngines.registerQueryPlanSupport("example", {
 
 Estimated Plan runs the query with the intent `plan.estimated`, and a normal run with Actual Plan pressed with `plan.actual`; both ask for `{ capability: "plan", kind: "graph" }` in `requestedArtifacts`. The backend engine reads them from `QueryExecuteOptions` and returns the plan as a graph artifact with `QueryPublisher.completed(..., artifacts, ...)` ([BACKEND_PROTOCOL.md](documentation/BACKEND_PROTOCOL.md)); core shows it in the Query Plan output. `supportsQueryPlan` is asked for files bound to the engine; it also sets the when-expression value `hasActiveQueryPlanDialect` for the active file. A file is supported when any registration for its engine accepts it.
 
+**Comparing query plans** (since 0.28). Every run from an editor goes into the query history, with its plans, and Compare Query Plans shows two runs' plans side by side. Core compares any engine's plans: it matches operators from the roots down by the vertex `label` and the `table`/`object` and `index` properties, never by vertex id, and compares the properties it knows (`estimatedCost`, `estimatedCostPercent`, `estimatedRows`, `actualRows`, `actualRowsRead`, `actualElapsedMs`, and the totals below). An engine can do better with `compare`, the same for all its plans or by the run (the run's file may be closed by then):
+
+```ts
+disposables.push(context.queryEngines.registerQueryPlanSupport("example", {
+  supportsQueryPlan: () => true,
+  compare: {
+    // Also compare these vertex or document properties; one with a core metric's id replaces it
+    metrics: [{ propertyId: "spills", direction: "lowerIsBetter", absoluteMinimum: 1 }],
+    // The same key for the same operator in two plans, e.g. operator and index; undefined when it has none
+    matchKey: (vertex) => vertex.description ? `${vertex.label}|${vertex.description}` : undefined
+  }
+  // or: compare: (run) => supportFor(run.connectionId)
+}));
+```
+
+A plan graph may carry totals for the whole statement in `GraphDocument.properties`, in a group with id `statement` ([BACKEND_PROTOCOL.md](documentation/BACKEND_PROTOCOL.md) §6.3.1); well-known ids are `cpuMs`, `elapsedMs`, `logicalReads`, `physicalReads`, `memoryGrantKb`, `compileMs` and `warnings`. In Java, `new GraphDocument(id, title, description, layout, vertices, edges, properties)`; the constructor without `properties` stays. A JDBC dialect gives its `compare` as `queryPlanCompare` on its dialect contribution (§7.12).
+
 A MIME type claimed through `queryEngines.registerEngine` is owned by that engine. `fileMediator.bindEngine` rejects attempts to bind a file with that MIME type to another engine; MIME types not claimed by an engine remain freely bindable.
 
 Execution-context providers and query-event listeners are filtered by the supplied engine ID, so a contribution only observes and decorates that engine's executions. Providers may return `engineState`, query `options`, or both. Returned `options` replace the existing options object, so spread `context.options` when returning options to preserve values such as `maxRows` and `timeoutMs`. The provider also decorates `queryEngines.invoke` calls that include a `fileId` and object payload without an explicit `engineState`. `queryEngines.invoke` resolves to exactly what the backend provider's `QueryEngineProvider.invoke(fileId, action, payload)` returns, serialized as JSON (`undefined` when it returns `null`). The promise rejects with an `Error` when the provider throws (with its message) or when the backend isn't running. When a secret is needed and the vault is locked, it asks the user to unlock it and retries; with `{ silent: true }` it doesn't ask, and rejects unless the vault can be unlocked without asking. Tests or tools that talk the stdio protocol directly see the same value one level deeper: the `queryengine.invoke` response is `{ "result": { "result": <value> } }`. External plugins are loaded once at startup and are not hot-reloaded.
@@ -1479,6 +1518,7 @@ public Optional<JdbcConnectionSetupDefinition> connectionSetup()
 | `subtitle(properties)` | The connection's line in the connections list |
 | `validate(properties)` | Problems; any problem marks the connection invalid |
 | `supportsQueryPlan` | The backend dialect implements `queryPlanExecutor()`. Turns on Estimated Plan and the Actual Plan toggle for the dialect's files (the JDBC engine registers them with core's query plan support, §7.8); core then runs the query with the intent `plan.estimated` or `plan.actual` and asks for a plan graph (`{ capability: "plan", kind: "graph" }`), and the backend routes it to `queryPlanExecutor()` |
+| `queryPlanCompare` | How Compare Query Plans compares the dialect's plans: `metrics` and `matchKey`, as `compare` of query plan support (§7.8). The JDBC engine uses it for runs on the dialect's connections. Since 0.28 |
 
 The SQL Server, PostgreSQL and SQLite plugins, which moved out of core in 0.24, use the fields only: SQL Server's (`SqlServerConnectionSetup`) with `visibleWhen` and a Windows-only option, SQLite's file as a `FILE_PATH` field.
 
@@ -2173,6 +2213,18 @@ Backend:
 
 - **Allowed column values** (since 0.27): a JDBC dialect's deep schema resolver adds the values a column accepts, e.g. from a check constraint or an enum type, with `JdbcAllowedValues.put(attributes, source, values)` (`backend-lib-queryengine-jdbc-foundation`). The editor completes them as predicate values (`WHERE status = |`) and lists them in the column's hover.
 - **Value completion for a Payloadbuilder catalog** (since 0.27): `PayloadbuilderCatalogSqlEditorServices.completeValues(request)` completes a value compared with a column of the catalog; the default completes nothing. `JdbcSqlEditorServices.completeValues` is the same for a JDBC dialect. See BACKEND_PROTOCOL.md for the completion slots.
+
+## 19. Upgrading Plugins to 0.28.0
+
+Frontend:
+
+- **Comparing query plans** (§7.8): `compare` on `registerQueryPlanSupport`, a `QueryPlanCompareSupport` or a function of the run, with `metrics` and `matchKey`; a JDBC dialect sets `queryPlanCompare` on its contribution (§7.12). Optional: without it core still compares the plans.
+- **Buttons, dropdowns and text fields** (§7.7): `context.components.Button`, `Select` and `TextField`, the host's look in every view. A plain `<button>` or `<select>` still works, but has the browser's look. Catalog plugins that borrowed the class names `payloadbuilder-catalog-input`, `-select` and `-button` keep a look like the components' for now; switch them to the components, since host class names are no API.
+- **Tests:** a fake `components` needs `Button`, `Select` and `TextField`. A fake `window.appShell` that must be a whole `ShellApi` needs `appendQueryHistory`, `listQueryHistory`, `getQueryHistoryPlans`, `removeQueryHistory`, `clearQueryHistory` and `configureQueryHistory`.
+
+Backend:
+
+- **Statement totals of a plan** (since 0.28): `GraphDocument.properties`, e.g. a group with id `statement` and `cpuMs`, `elapsedMs`, `logicalReads`, `memoryGrantKb`. Compare Query Plans shows them above the two plans. Optional; the six-argument constructor stays.
 
 ## Reference: Example Plugins
 

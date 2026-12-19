@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { describe, it, expect } from "vitest";
-import type { RuntimePluginStatus } from "@queryeer/api/backend";
+import type { QueryCompletedNotification, RuntimePluginStatus } from "@queryeer/api/backend";
+import { isPlanGraphArtifact, queryCompletedArtifacts } from "../../plugins/core.queryengine/query-plan/artifact-store";
 
 const BACKEND_PROTOCOL_VERSION = "1.0.0";
 const FIXTURE_DIR = join(process.cwd(), "..", "..", "..", "protocol-fixtures", "backend");
@@ -165,6 +166,17 @@ describe("Protocol fixture compatibility", () => {
     const params = notification.params as Record<string, unknown>;
     expect(params.engineState).toBeDefined();
     expect(params.engineStatePatch).toBeUndefined();
+  });
+
+  it("completed notification with plan graphs, with and without document properties", () => {
+    const notification = readFixture("notification-query-completed-plan.json");
+    assertEnvelopeBase(notification);
+    const params = notification.params as unknown as QueryCompletedNotification;
+    expect(queryCompletedArtifacts(params).filter(isPlanGraphArtifact)).toHaveLength(2);
+    const [withProperties, withoutProperties] = params.artifacts!;
+    expect(withProperties!.graph.properties?.[0]?.id).toBe("statement");
+    expect(withProperties!.graph.properties?.[0]?.properties.map((property) => property.id)).toEqual(["cpuMs", "elapsedMs"]);
+    expect(withoutProperties!.graph.properties).toBeUndefined();
   });
 
   it("Payloadbuilder completed notification engineState", () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { MetadataCacheChangedNotification, MetadataCacheEntry } from "@queryeer/api/backend/Types";
 import type { MetadataLevelStatus } from "@queryeer/api/plugin/MetadataCache";
+import { Button } from "../../renderer/components/Controls";
 import { onAnyMetadataCacheChange } from "../../core/plugin-runtime/plugin-metadata-cache";
 import {
   applyChange,
@@ -222,9 +223,9 @@ export function MetadataPanel() {
           <input type="checkbox" checked={failuresOnly} onChange={(event) => setFailuresOnly(event.target.checked)} />
           Failures only
         </label>
-        <button
-          type="button"
-          className="metadata-panel__button"
+        <Button
+          size="small"
+          icon={<span className="codicon codicon-refresh" />}
           disabled={activeConnections.length === 0}
           title={tab === undefined ? undefined : `Crawl the root and used levels of every ${tab.pluginTitle} connection now`}
           onClick={() => {
@@ -233,11 +234,11 @@ export function MetadataPanel() {
             }
           }}
         >
-          <span className="codicon codicon-refresh" /> Refresh all
-        </button>
-        <button type="button" className="metadata-panel__button" title="Reload this list" onClick={() => void load()}>
-          <span className="codicon codicon-list-flat" /> Reload
-        </button>
+          Refresh all
+        </Button>
+        <Button size="small" icon={<span className="codicon codicon-list-flat" />} title="Reload this list" onClick={() => void load()}>
+          Reload
+        </Button>
       </div>
       {actionError !== null ? <div className="metadata-panel__error">{actionError}</div> : null}
       {loading && entries.length === 0 ? (
@@ -375,22 +376,21 @@ function ConnectionRows({ entry, levels, isExpanded, canCollapse, now, onToggle,
         <td className="metadata-panel__actions">
           {entry.active ? (
             <>
-              <button type="button" className="metadata-panel__button" disabled={crawling} title="Crawl the root and every used level now" onClick={() => void onRun("metadataCache.refresh", target)}>
+              <Button size="small" disabled={crawling} title="Crawl the root and every used level now" onClick={() => void onRun("metadataCache.refresh", target)}>
                 Refresh
-              </button>
-              <button
-                type="button"
-                className="metadata-panel__button"
+              </Button>
+              <Button
+                size="small"
                 title={entry.paused ? "Resume background crawls" : "Pause background crawls; explicit refreshes still run"}
                 onClick={() => void onRun("metadataCache.setPaused", { ...target, paused: !entry.paused })}
               >
                 {entry.paused ? "Resume" : "Pause"}
-              </button>
+              </Button>
             </>
           ) : null}
-          <button type="button" className="metadata-panel__button" title="Delete this connection's cache; it is crawled again" onClick={() => void onRun("metadataCache.clear", target)}>
+          <Button size="small" title="Delete this connection's cache; it is crawled again" onClick={() => void onRun("metadataCache.clear", target)}>
             Clear
-          </button>
+          </Button>
         </td>
       </tr>
       {isExpanded ? levels.map((level) => <LevelRow key={levelKey(level.path)} entry={entry} level={level} now={now} onRun={onRun} />) : null}
@@ -442,15 +442,14 @@ function LevelRow({ entry, level, now, onRun }: LevelRowProps) {
         <td>{level.path.length === 0 ? "–" : <UsageCell score={level.usageScore} />}</td>
         <td className="metadata-panel__actions">
           {entry.active ? (
-            <button
-              type="button"
-              className="metadata-panel__button"
+            <Button
+              size="small"
               disabled={crawling}
               title="Crawl this level now"
               onClick={() => void onRun("metadataCache.refresh", { pluginId: entry.pluginId, connectionId: entry.connectionId, path: level.path })}
             >
               Refresh
-            </button>
+            </Button>
           ) : null}
         </td>
       </tr>

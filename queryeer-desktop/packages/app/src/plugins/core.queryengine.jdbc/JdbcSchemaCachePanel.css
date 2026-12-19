@@ -19,25 +19,6 @@
   color: var(--text-0);
 }
 
-.schema-cache-panel__refresh-btn {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--text-0);
-  padding: 2px 8px;
-  font-size: var(--ui-font-size-xs);
-  cursor: pointer;
-  border-radius: 3px;
-}
-
-.schema-cache-panel__refresh-btn:hover {
-  background: var(--surface-overlay-soft);
-}
-
-.schema-cache-panel__refresh-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .schema-cache-panel__error {
   padding: 12px;
   color: var(--error);
@@ -124,20 +105,6 @@
 .schema-cache-panel__actions {
   display: flex;
   gap: 4px;
-}
-
-.schema-cache-panel__action-btn {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--text-0);
-  padding: 1px 6px;
-  font-size: var(--ui-font-size-xs);
-  cursor: pointer;
-  border-radius: 2px;
-}
-
-.schema-cache-panel__action-btn:hover {
-  background: var(--surface-overlay-soft);
 }
 
 .schema-cache-panel__timestamp {

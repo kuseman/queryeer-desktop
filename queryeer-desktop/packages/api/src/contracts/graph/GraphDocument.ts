@@ -90,6 +90,8 @@ export type GraphDocument = {
   layout?: GraphLayoutOptions;
   vertices: GraphVertex[];
   edges: GraphEdge[];
+  /** Properties of the whole document, e.g. a query plan's statement totals in a group with id `statement`. Since 0.28 */
+  properties?: GraphPropertyGroup[];
 };
 
 export type GraphEntityType = "vertex" | "edge";

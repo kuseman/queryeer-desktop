@@ -32,6 +32,7 @@ import { getFilesRegistry } from "../core.commands/files-registry-accessor";
 import { getCoreSettingsService } from "../core.settings/service";
 import { requestFocusSidebarView } from "../../renderer/shell/layout-sidebar-events";
 import { FLOW_CONTEXT_VIEW_ID } from "./flow-layout-ids";
+import { Button, Select } from "../../renderer/components/Controls";
 
 type Props = {
   file?: FileEntity;
@@ -455,21 +456,20 @@ export function FlowEditorComponent({ file, editorRegistryHost, outlineRegistry,
   return (
     <div className="flow-editor-shell">
       <div className="flow-editor-header">
-        <button
-          type="button"
-          className="flow-editor-button"
+        <Button
+          size="small"
+          icon={<span className="codicon codicon-clear-all" />}
           title="Clear the current execution session and context."
           onClick={() => {
             clearExecution();
           }}
           disabled={!fileId || !hasExecution}
         >
-          <span className="codicon codicon-clear-all" aria-hidden="true" />
           <span>Clear</span>
-        </button>
-        <button
-          type="button"
-          className="flow-editor-button"
+        </Button>
+        <Button
+          size="small"
+          icon={<span className="codicon codicon-play" />}
           title={canContinue
             ? getModeTooltip({ kind: "from-node", nodeId: "next" })
             : getModeTooltip({ kind: "all" })}
@@ -482,12 +482,12 @@ export function FlowEditorComponent({ file, editorRegistryHost, outlineRegistry,
           }}
           disabled={!fileId || hasRunningExecution}
         >
-          <span className="codicon codicon-play" aria-hidden="true" />
           <span>{canContinue ? "Continue" : "Run"}</span>
-        </button>
+        </Button>
         <label className="flow-environment-selector" title="Active flow environment for contribution-owned node configuration.">
           <span>Environment</span>
-          <select
+          <Select
+            size="small"
             value={environmentConfig.activeEnvironment}
             onChange={(event) => {
               void setActiveEnvironment(event.target.value);
@@ -496,18 +496,16 @@ export function FlowEditorComponent({ file, editorRegistryHost, outlineRegistry,
             {listFlowEnvironmentNames(environmentConfig).map((environment) => (
               <option key={environment} value={environment}>{environment}</option>
             ))}
-          </select>
+          </Select>
         </label>
-        <button
-          type="button"
-          className="flow-editor-button secondary"
+        <Button
+          size="small"
+          icon={<span className="codicon codicon-add" />}
           title="Create and switch to a new local flow environment."
           onClick={() => {
             void createEnvironment();
           }}
-        >
-          <span className="codicon codicon-add" aria-hidden="true" />
-        </button>
+        />
         <span className={`flow-editor-status ${statusClassName}`.trim()}>{statusMessage}</span>
       </div>
       <div className="flow-editor-body">

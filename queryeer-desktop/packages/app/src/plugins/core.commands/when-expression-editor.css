@@ -119,25 +119,6 @@
   white-space: nowrap;
 }
 
-.when-expr-info-insert-btn {
-  font-size: var(--ui-font-size-xs);
-  border: 1px solid var(--border);
-  background: var(--surface-overlay);
-  color: var(--text-1);
-  border-radius: 4px;
-  padding: 2px 8px;
-  cursor: pointer;
-}
-
-.when-expr-info-insert-btn:hover:not(:disabled) {
-  border-color: var(--accent-muted);
-}
-
-.when-expr-info-insert-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .when-expr-info-example {
   font-size: var(--ui-font-size-xs);
   color: var(--text-2);

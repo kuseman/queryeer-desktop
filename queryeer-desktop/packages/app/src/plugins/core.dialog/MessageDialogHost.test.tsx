@@ -50,7 +50,7 @@ describe("MessageDialogHost", () => {
       await Promise.resolve();
     });
 
-    const okButton = rootElement.querySelector(".dialog-message-button.primary") as HTMLButtonElement;
+    const okButton = rootElement.querySelector(".dialog-message-actions button.q-button--primary") as HTMLButtonElement;
     expect(okButton).toBeTruthy();
 
     await act(async () => {

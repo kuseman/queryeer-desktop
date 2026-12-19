@@ -5,6 +5,7 @@ import type { FilesRegistry } from "@queryeer/api/files/FilesRegistry";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
 import { getJdbcSessionStore, type JdbcConnectionSessionSnapshot } from "./jdbc-session-store";
 import "./JdbcConnectionsPanel.css";
+import { Button } from "./jdbc-components";
 
 type JdbcConnectionsPanelProps = {
   files: FilesRegistry;
@@ -110,15 +111,15 @@ export function JdbcConnectionsPanel({ files, fileMediator }: JdbcConnectionsPan
               <td className={`jdbc-sessions-panel__cell${row.state === "dead" ? " jdbc-sessions-panel__state--dead" : ""}`}>{row.state}</td>
               <td className="jdbc-sessions-panel__cell">{row.lastAccess}</td>
               <td className="jdbc-sessions-panel__cell">
-                <button
-                  type="button"
-                  className="jdbc-sessions-panel__force-close"
+                <Button
+                  variant="danger"
+                  size="small"
                   disabled={!row.canForceClose}
                   onClick={() => void handleForceClose(row)}
                   title="Force close this database session"
                 >
                   Force close
-                </button>
+                </Button>
               </td>
             </tr>
           ))}

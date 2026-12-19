@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
-import { getQueryPlanSupportVersion, registerQueryPlanSupport, subscribeQueryPlanSupport, supportsQueryPlan } from "./plan-support";
+import { getQueryPlanCompareSupport, getQueryPlanSupportVersion, registerQueryPlanSupport, subscribeQueryPlanSupport, supportsQueryPlan } from "./plan-support";
 
 function createFile(overrides: Partial<FileEntity> = {}): FileEntity {
   return {
@@ -83,5 +83,28 @@ describe("query plan support", () => {
 
   it("requires an engine id", () => {
     expect(() => registerQueryPlanSupport(" ", { supportsQueryPlan: () => true })).toThrow("engineId");
+  });
+
+  it("gives an engine's compare support, the same for every run or by the run", () => {
+    const fixed = { metrics: [{ propertyId: "x", direction: "lowerIsBetter" as const }] };
+    const byConnection = { metrics: [{ propertyId: "y", direction: "neutral" as const }] };
+    const registrations = [
+      registerQueryPlanSupport("engine-plain", { supportsQueryPlan: () => true }),
+      registerQueryPlanSupport("engine-fixed", { supportsQueryPlan: () => true, compare: fixed }),
+      registerQueryPlanSupport("engine-runs", { supportsQueryPlan: () => true, compare: (run) => (run.connectionId === "conn-1" ? byConnection : undefined) }),
+      registerQueryPlanSupport("engine-broken", { supportsQueryPlan: () => true, compare: () => { throw new Error("broken"); } })
+    ];
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(getQueryPlanCompareSupport({ engineId: "engine-plain" })).toBeUndefined();
+      expect(getQueryPlanCompareSupport({ engineId: "engine-fixed" })).toBe(fixed);
+      expect(getQueryPlanCompareSupport({ engineId: "engine-runs", connectionId: "conn-1" })).toBe(byConnection);
+      expect(getQueryPlanCompareSupport({ engineId: "engine-runs", connectionId: "conn-2" })).toBeUndefined();
+      expect(getQueryPlanCompareSupport({ engineId: "engine-broken" })).toBeUndefined();
+      expect(error).toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+      registrations.forEach((registration) => registration.dispose());
+    }
   });
 });

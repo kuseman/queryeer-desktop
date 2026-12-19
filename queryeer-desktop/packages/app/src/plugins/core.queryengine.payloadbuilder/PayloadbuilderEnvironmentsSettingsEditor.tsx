@@ -4,7 +4,9 @@ import {
   CollectionSettingsListEditor,
   useCollectionSettingsPersistence,
   copySettingSecrets,
-  PasswordFieldInput
+  PasswordFieldInput,
+  Button,
+  TextField
 } from "./payloadbuilder-components";
 import { parsePayloadbuilderEnvironments } from "./environment-settings";
 
@@ -90,12 +92,12 @@ export function PayloadbuilderEnvironmentsSettingsEditor({ value, readonly, setV
       const row = rows.find((x) => x.id === id);
       if (!row) return <div className="payloadbuilder-catalog-empty">Select an environment.</div>;
       return <div className="payloadbuilder-settings-detail-grid" role="group" aria-label="Payloadbuilder environment details">
-        <div className="payloadbuilder-settings-cell"><label>Title</label><input className="payloadbuilder-catalog-input" value={row.title} readOnly={readonly} onChange={(e) => sync(rows.map((r) => r.id === row.id ? { ...r, title: e.target.value } : r), true)} /></div>
+        <div className="payloadbuilder-settings-cell"><label>Title</label><TextField className="payloadbuilder-catalog-input" value={row.title} readOnly={readonly} onChange={(e) => sync(rows.map((r) => r.id === row.id ? { ...r, title: e.target.value } : r), true)} /></div>
         <div className="payloadbuilder-settings-cell"><label>Variables</label>
           <table className="payloadbuilder-environment-grid"><thead><tr><th>Name</th><th>Value</th><th>Secret Ref</th><th /></tr></thead><tbody>
-            {row.variables.map((v) => <tr key={v.id}><td><input className="payloadbuilder-catalog-input" value={v.key} readOnly={readonly} onChange={(e) => sync(rows.map((r) => r.id === row.id ? { ...r, variables: r.variables.map((x) => x.id === v.id ? { ...x, key: e.target.value } : x) } : r), true)} /></td><td><input className="payloadbuilder-catalog-input" value={v.value} readOnly={readonly || Boolean(v.secretRef?.secretRef)} onChange={(e) => sync(rows.map((r) => r.id === row.id ? { ...r, variables: r.variables.map((x) => x.id === v.id ? { ...x, value: e.target.value, secretRef: undefined } : x) } : r), true)} /></td><td><PasswordFieldInput inputId={`payloadbuilder-env-secret-${row.id}-${v.id}`} valueRef={v.secretRef} readonly={readonly || Boolean(v.value.trim())} onChangeRef={(nextRef) => sync(rowsRef.current.map((r) => r.id === row.id ? { ...r, variables: r.variables.map((x) => x.id === v.id ? { ...x, secretRef: nextRef, value: "" } : x) } : r), true)} /></td><td><button type="button" className="payloadbuilder-catalog-button" disabled={readonly} onClick={() => sync(rows.map((r) => r.id === row.id ? { ...r, variables: r.variables.filter((x) => x.id !== v.id) } : r))}>Delete</button></td></tr>)}
+            {row.variables.map((v) => <tr key={v.id}><td><TextField className="payloadbuilder-catalog-input" value={v.key} readOnly={readonly} onChange={(e) => sync(rows.map((r) => r.id === row.id ? { ...r, variables: r.variables.map((x) => x.id === v.id ? { ...x, key: e.target.value } : x) } : r), true)} /></td><td><TextField className="payloadbuilder-catalog-input" value={v.value} readOnly={readonly || Boolean(v.secretRef?.secretRef)} onChange={(e) => sync(rows.map((r) => r.id === row.id ? { ...r, variables: r.variables.map((x) => x.id === v.id ? { ...x, value: e.target.value, secretRef: undefined } : x) } : r), true)} /></td><td><PasswordFieldInput inputId={`payloadbuilder-env-secret-${row.id}-${v.id}`} valueRef={v.secretRef} readonly={readonly || Boolean(v.value.trim())} onChangeRef={(nextRef) => sync(rowsRef.current.map((r) => r.id === row.id ? { ...r, variables: r.variables.map((x) => x.id === v.id ? { ...x, secretRef: nextRef, value: "" } : x) } : r), true)} /></td><td><Button disabled={readonly} onClick={() => sync(rows.map((r) => r.id === row.id ? { ...r, variables: r.variables.filter((x) => x.id !== v.id) } : r))}>Delete</Button></td></tr>)}
           </tbody></table>
-          <button type="button" className="payloadbuilder-catalog-button" disabled={readonly} onClick={() => sync(rows.map((r) => r.id === row.id ? { ...r, variables: [...r.variables, { id: crypto.randomUUID(), key: "", value: "" }] } : r))}>Add Variable</button>
+          <Button disabled={readonly} onClick={() => sync(rows.map((r) => r.id === row.id ? { ...r, variables: [...r.variables, { id: crypto.randomUUID(), key: "", value: "" }] } : r))}>Add Variable</Button>
         </div>
       </div>;
     }}

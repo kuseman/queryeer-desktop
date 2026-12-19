@@ -22,5 +22,39 @@
       "core/plugin-runtime/plugin-services",
       "plugins/core.settings/CollectionSettingsListEditor"
     ]
+  },
+  "plugins/core.queryengine.history": {
+    "allowed": [
+      "plugins/core.queryengine/QueryEngineService",
+      "plugins/core.queryengine/engine-registration",
+      "plugins/core.queryengine/query-plan/QueryPlanGraph",
+      "plugins/core.queryengine/query-plan/QueryPlanStatements",
+      "plugins/core.queryengine/query-plan/artifact-store",
+      "plugins/core.settings/service",
+      "renderer/components/Controls"
+    ],
+    "allowedInTests": [
+      "plugins/core.graph/GraphViewer",
+      "plugins/core.queryengine/query-plan/test-plans"
+    ]
+  },
+  "plugins/core.queryengine.plancompare": {
+    "allowed": [
+      "plugins/core.commands/command-context-accessor",
+      "plugins/core.queryengine.history/api",
+      "plugins/core.queryengine/query-plan/QueryPlanGraph",
+      "plugins/core.queryengine/query-plan/artifact-store",
+      "plugins/core.queryengine/query-plan/interaction-store",
+      "plugins/core.queryengine/query-plan/plan-support",
+      "renderer/components/Controls"
+    ],
+    "allowedInTests": [
+      "main/query-history/query-history-store",
+      "plugins/core.graph/GraphViewer",
+      "plugins/core.queryengine.history/recorder",
+      "plugins/core.queryengine.history/service",
+      "plugins/core.queryengine/QueryEngineService",
+      "plugins/core.queryengine/query-plan/test-plans"
+    ]
   }
 }

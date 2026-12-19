@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Button } from "../../renderer/components/Controls";
 
 type OutlineHelpDialogProps = {
   onClose: () => void;
@@ -82,7 +83,7 @@ export function OutlineHelpDialog({ onClose }: OutlineHelpDialogProps): JSX.Elem
 // @outline-pattern: /^\\s*pub\\s+fn\\s+(\\w+)/ Function pub-fns
 /* @outline-pattern: /TODO\\b Variable todo */`}</pre>
 
-        <button className="outline-help-close" onClick={onClose}>Close</button>
+        <Button className="outline-help-close" onClick={onClose}>Close</Button>
       </div>
     </div>
   );

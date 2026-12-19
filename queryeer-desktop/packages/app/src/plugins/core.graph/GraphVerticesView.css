@@ -19,17 +19,6 @@
 
 .graph-vertices-search input {
   width: 100%;
-  box-sizing: border-box;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-2);
-  color: var(--text-0);
-  font-size: var(--ui-font-size-xs);
-}
-
-.graph-vertices-search input::placeholder {
-  color: var(--text-1);
 }
 
 .graph-vertices-count {

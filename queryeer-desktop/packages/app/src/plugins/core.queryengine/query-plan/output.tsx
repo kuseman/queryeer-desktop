@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { OutputContext } from "@queryeer/api/queryengine/OutputExtension";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
-import { GraphViewer } from "../../core.graph/GraphViewer";
 import { getOutputRegistry } from "../output/OutputRegistry";
 import { QUERY_PLAN_OUTPUT_ID } from "./constants";
 import { createQueryPlanAssistantContextContributions, createQueryPlanAssistantTools } from "./assistant-tools";
-import { getQueryPlanInteractionStore } from "./interaction-store";
-import { resolveQueryPlanOperatorIcon } from "./icons";
+import { QueryPlanMessage } from "./QueryPlanGraph";
+import { QueryPlanStatements } from "./QueryPlanStatements";
 import outputGraphIconUrl from "./output.svg";
 import "./output.css";
 
@@ -31,8 +30,6 @@ function getArtifactViewStateKey(context: OutputContext, artifact: OutputContext
 }
 
 export function registerQueryPlanOutput(context: PluginContext): void {
-  const queryPlanInteractionStore = getQueryPlanInteractionStore();
-
   for (const contribution of createQueryPlanAssistantContextContributions(context)) {
     context.assistant.registerContextContribution(contribution);
   }
@@ -47,76 +44,23 @@ export function registerQueryPlanOutput(context: PluginContext): void {
     title: "Plan",
     icon: outputGraphIconUrl,
     priority: 50,
-    render: (outputContext) => <QueryPlanGraphOutput context={outputContext} interactionStore={queryPlanInteractionStore} />
+    render: (outputContext) => <QueryPlanGraphOutput context={outputContext} />
   });
 }
 
-function QueryPlanGraphOutput({
-  context,
-  interactionStore
-}: {
-  context: OutputContext;
-  interactionStore: ReturnType<typeof getQueryPlanInteractionStore>;
-}): JSX.Element {
+function QueryPlanGraphOutput({ context }: { context: OutputContext }): JSX.Element {
   const artifacts = useMemo(
-    () => context.artifacts.filter((candidate) => candidate.kind === "graph" && candidate.capability === "plan"),
+    () => context.artifacts.filter((candidate) => candidate.kind === "graph" && candidate.capability === "plan" && Boolean(candidate.graph)),
     [context.artifacts]
-  );
-  const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(null);
-  const selectedArtifact = artifacts.find((artifact) => artifact.id === selectedArtifactId) ?? artifacts[0];
+  ) as Array<OutputContext["artifacts"][number] & { graph: NonNullable<OutputContext["artifacts"][number]["graph"]> }>;
 
-  useEffect(() => {
-    if (artifacts.length === 0) {
-      setSelectedArtifactId(null);
-      return;
-    }
-    if (!selectedArtifactId || !artifacts.some((artifact) => artifact.id === selectedArtifactId)) {
-      setSelectedArtifactId(artifacts[0]!.id);
-    }
-  }, [artifacts, selectedArtifactId]);
-
-  if (!selectedArtifact) {
-    return <div className="graph-output-empty">Query plan feature was reported, but no graph artifact was provided.</div>;
+  if (artifacts.length === 0) {
+    return <QueryPlanMessage alert>The run reported a query plan, but sent no plan graph.</QueryPlanMessage>;
   }
-
-  const viewer = (
-    <GraphViewer
-      graph={selectedArtifact.graph}
-      viewStateKey={getArtifactViewStateKey(context, selectedArtifact)}
-      iconResolver={resolveQueryPlanOperatorIcon}
-      interactionStore={interactionStore}
-    />
-  );
-
-  if (artifacts.length === 1) {
-    return viewer;
-  }
-
   return (
-    <div className="graph-plan-output">
-      <div className="graph-plan-list" aria-label="Query plans">
-        <span className="graph-plan-list-label">Plans</span>
-        {artifacts.map((artifact, index) => (
-          <button
-            key={artifact.id}
-            type="button"
-            className={`graph-plan-list-item${artifact.id === selectedArtifact.id ? " is-selected" : ""}`}
-            title={artifact.title}
-            onClick={() => setSelectedArtifactId(artifact.id)}
-          >
-            {`Statement ${index + 1}`}
-          </button>
-        ))}
-      </div>
-      <div className="graph-plan-view">
-        <GraphViewer
-          key={selectedArtifact.id}
-          graph={selectedArtifact.graph}
-          viewStateKey={getArtifactViewStateKey(context, selectedArtifact)}
-          iconResolver={resolveQueryPlanOperatorIcon}
-          interactionStore={interactionStore}
-        />
-      </div>
-    </div>
+    <QueryPlanStatements
+      plans={artifacts}
+      viewStateKey={(artifact) => getArtifactViewStateKey(context, artifact)}
+    />
   );
 }

@@ -4,6 +4,7 @@ import { getPayloadbuilderPluginContext } from "./payloadbuilder-context";
 import { getPayloadbuilderCatalogContribution } from "./catalog-contributions";
 import { getPayloadbuilderEnvironments } from "./environment-settings";
 import { PAYLOADBUILDER_ENVIRONMENTS_SETTING_ID } from "./environment-settings";
+import { Button, Select } from "./payloadbuilder-components";
 
 type Props = {
   fileId?: string;
@@ -58,7 +59,8 @@ export function PayloadbuilderCatalogSidebar({ fileId }: Props): JSX.Element {
           </header>
           <div className="panel-content">
             <div className="payloadbuilder-environment-selector-row">
-              <select
+              <Select
+                size="small"
                 className="payloadbuilder-catalog-select"
                 value={selectedEnvironmentId}
                 onInput={(event) =>
@@ -74,18 +76,16 @@ export function PayloadbuilderCatalogSidebar({ fileId }: Props): JSX.Element {
                     {environment.title}
                   </option>
                 ))}
-              </select>
-              <button
-                type="button"
-                className="payloadbuilder-catalog-button"
+              </Select>
+              <Button
+                size="small"
+                icon="⚙"
                 title="Open environment settings"
                 aria-label="Open environment settings"
                 onClick={() => {
                   getPayloadbuilderPluginContext().settings.open(PAYLOADBUILDER_ENVIRONMENTS_SETTING_ID);
                 }}
-              >
-                ⚙
-              </button>
+              />
             </div>
           </div>
         </section>

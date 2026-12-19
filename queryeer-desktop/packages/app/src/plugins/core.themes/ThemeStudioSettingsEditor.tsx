@@ -4,6 +4,7 @@ import { listThemeFiles, readThemeManifest, saveThemeManifest } from "./theme-fi
 import { getThemeService } from "./runtime";
 import { ACTIVE_THEME_SETTING_ID, type ThemeManifest } from "./theme-types";
 import { getCoreSettingsService } from "../core.settings/service";
+import { Button, Select, TextField } from "../../renderer/components/Controls";
 import "./theme-studio.css";
 
 type StudioTheme = ThemeManifest & { fileName: string };
@@ -110,8 +111,8 @@ export function ThemeStudioSettingsEditor(): JSX.Element {
     <div className="theme-studio">
       <div>
         <div className="theme-studio-actions" style={{ marginBottom: 8 }}>
-          <button type="button" onClick={createNew}>New</button>
-          <button type="button" onClick={duplicateFromBuiltIn}>Duplicate</button>
+          <Button onClick={createNew}>New</Button>
+          <Button onClick={duplicateFromBuiltIn}>Duplicate</Button>
         </div>
         <div className="theme-studio-list">
           {items.map((item) => (
@@ -129,11 +130,11 @@ export function ThemeStudioSettingsEditor(): JSX.Element {
 
       {draft ? (
         <div className="theme-studio-form">
-          <div className="theme-studio-row"><label>File</label><input value={draft.fileName} onChange={(e) => setDraft({ ...draft, fileName: e.target.value })} /></div>
-          <div className="theme-studio-row"><label>Id</label><input value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></div>
-          <div className="theme-studio-row"><label>Name</label><input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
-          <div className="theme-studio-row"><label>Mode</label><select value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value as "light" | "dark" })}><option value="light">Light</option><option value="dark">Dark</option></select></div>
-          <div className="theme-studio-row"><label>Description</label><input value={draft.description ?? ""} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></div>
+          <div className="theme-studio-row"><label>File</label><TextField value={draft.fileName} onChange={(e) => setDraft({ ...draft, fileName: e.target.value })} /></div>
+          <div className="theme-studio-row"><label>Id</label><TextField value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></div>
+          <div className="theme-studio-row"><label>Name</label><TextField value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></div>
+          <div className="theme-studio-row"><label>Mode</label><Select value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value as "light" | "dark" })}><option value="light">Light</option><option value="dark">Dark</option></Select></div>
+          <div className="theme-studio-row"><label>Description</label><TextField value={draft.description ?? ""} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></div>
           <label>Tokens JSON</label>
           <textarea
             rows={12}
@@ -149,8 +150,8 @@ export function ThemeStudioSettingsEditor(): JSX.Element {
             }}
           />
           <div className="theme-studio-actions">
-            <button type="button" onClick={() => void save()} disabled={saving}>Save Theme</button>
-            <button type="button" onClick={() => void applyTheme()} disabled={saving}>Apply Theme</button>
+            <Button onClick={() => void save()} disabled={saving}>Save Theme</Button>
+            <Button onClick={() => void applyTheme()} disabled={saving}>Apply Theme</Button>
           </div>
           {error ? <div className="settings-error">{error}</div> : null}
         </div>

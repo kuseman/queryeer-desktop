@@ -846,6 +846,16 @@ Backends and dialects MUST convert native graph-like formats into this protocol 
       "rankSpacing": 90,
       "nodeSpacing": 70
     },
+    "properties": [
+      {
+        "id": "statement",
+        "label": "Statement",
+        "properties": [
+          { "id": "cpuMs", "label": "CPU time", "value": 15, "unit": "ms", "important": true },
+          { "id": "logicalReads", "label": "Logical reads", "value": 1204, "important": true }
+        ]
+      }
+    ],
     "vertices": [
       {
         "id": "node-1",
@@ -902,6 +912,7 @@ Rules:
 - Edge endpoints MUST reference existing vertex ids.
 - Property values are scalar: string, number, boolean, or null. Backends SHOULD stringify structured native values in v1.
 - Tooltip properties are selected by `important: true`; the full property set is shown in the graph properties panel.
+- `graph.properties` (optional, since 0.28) holds property groups of the whole document. Query plans put their statement totals in a group with id `statement`; well-known property ids are `cpuMs`, `elapsedMs`, `logicalReads`, `physicalReads`, `memoryGrantKb`, `compileMs` and `warnings`. Compare Query Plans shows and compares them. Backends MAY leave the field out.
 - Vertex overlays are compact badges rendered on top of a vertex. Known `kind` values are `parallel`, `warning`, `info`, and `custom`; unknown values SHOULD be rendered as custom informational badges.
 
 ## 6.4a `file.change`

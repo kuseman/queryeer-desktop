@@ -9,6 +9,7 @@ import { parseQflowDocument } from "./qflow-parser";
 import { WhenExpressionEditor } from "../core.commands/WhenExpressionEditor";
 import type { CtxVar } from "../core.commands/when-expression-types";
 import { validateFlowNodeCoreMetadata } from "./flow-metadata-validation";
+import { TextField } from "../../renderer/components/Controls";
 import type { FlowDocument, FlowExecutionResult, FlowNode } from "./types";
 
 type ActiveFileRef = {
@@ -237,7 +238,8 @@ function NodeConfigurationCard(props: {
       <div className="flow-context-section-header">Active Node</div>
       <div className="flow-node-sidecar-row">
         <span className="flow-node-sidecar-label">Id</span>
-        <input
+        <TextField
+          size="small"
           className={`flow-node-sidecar-input ${isInvalid("id") ? "flow-node-sidecar-input-invalid" : ""}`.trim()}
           defaultValue={props.nodeId}
           key={`id:${props.nodeId}`}
@@ -248,7 +250,8 @@ function NodeConfigurationCard(props: {
       </div>
       <div className="flow-node-sidecar-row">
         <span className="flow-node-sidecar-label">Type</span>
-        <input
+        <TextField
+          size="small"
           className={`flow-node-sidecar-input ${isInvalid("type") ? "flow-node-sidecar-input-invalid" : ""}`.trim()}
           defaultValue={props.nodeType}
           key={`type:${props.nodeType}`}
@@ -263,7 +266,8 @@ function NodeConfigurationCard(props: {
       </div>
       <div className="flow-node-sidecar-row">
         <span className="flow-node-sidecar-label">Description</span>
-        <input
+        <TextField
+          size="small"
           className={`flow-node-sidecar-input ${isInvalid("description") ? "flow-node-sidecar-input-invalid" : ""}`.trim()}
           defaultValue={props.description ?? ""}
           key={`description:${props.nodeId}:${props.description ?? ""}`}

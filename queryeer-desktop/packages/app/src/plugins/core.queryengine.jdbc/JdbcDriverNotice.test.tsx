@@ -17,9 +17,10 @@ const service = vi.hoisted(() => ({
   restartBackend: vi.fn(async () => {})
 }));
 
-vi.mock("./jdbc-context", () => ({
-  getJdbcPluginContext: () => ({ jdbcDrivers: service })
-}));
+vi.mock("./jdbc-context", async () => {
+  const { testControls } = await import("./jdbc-test-controls");
+  return { getJdbcPluginContext: () => ({ components: testControls, jdbcDrivers: service }) };
+});
 
 import { JdbcDriverNotice } from "./JdbcDriverNotice";
 

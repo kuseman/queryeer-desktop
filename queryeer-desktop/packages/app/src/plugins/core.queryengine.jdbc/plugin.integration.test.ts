@@ -236,7 +236,7 @@ function createContext(): PluginContext {
       onActiveEditorChanged: vi.fn(() => ({ dispose: vi.fn() }))
     },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    components: { FrameworkEditor: vi.fn() as any, PasswordFieldInput: vi.fn() as any, CollectionSettingsListEditor: vi.fn() as any, useCollectionSettingsPersistence: vi.fn() as any, TimeSeriesChart: vi.fn() as any, WhenExpressionEditor: vi.fn() as any, InlineCodeEditor: vi.fn() as any, ContextMenu: vi.fn() as any, GraphHandle: vi.fn() as any, Combobox: vi.fn() as any },
+    components: { FrameworkEditor: vi.fn() as any, PasswordFieldInput: vi.fn() as any, CollectionSettingsListEditor: vi.fn() as any, useCollectionSettingsPersistence: vi.fn() as any, TimeSeriesChart: vi.fn() as any, WhenExpressionEditor: vi.fn() as any, InlineCodeEditor: vi.fn() as any, ContextMenu: vi.fn() as any, GraphHandle: vi.fn() as any, Combobox: vi.fn() as any, Button: vi.fn() as any, Select: vi.fn() as any, TextField: vi.fn() as any },
     about: { registerChangelog: vi.fn() },
     notifications: createNotificationMock(),
     assistant: createAssistantRegistryMock(),
@@ -873,6 +873,29 @@ describe("core.queryengine.jdbc plugin integration", () => {
       subscription.dispose();
     }
     expect(support.supportsQueryPlan(file)).toBe(false);
+  });
+
+  it("compares query plans the way the dialect of the run's connection says", () => {
+    mocks.getConfiguredJdbcConnectionsMock.mockReturnValue([
+      { connectionId: "conn-mssql", dialectId: "compare-mssql", enabled: true, url: "jdbc:sqlserver://x" },
+      { connectionId: "conn-pg", dialectId: "compare-pg", enabled: true, url: "jdbc:postgresql://x" }
+    ]);
+    coreQueryEngineJdbcPlugin.activate(createContext());
+    const [, support] = mocks.registerQueryPlanSupportMock.mock.calls[0] as [string, {
+      compare: (run: { engineId: string; connectionId?: string }) => unknown;
+    }];
+    const queryPlanCompare = { matchKey: () => "key" };
+    const mssql = registerJdbcDialect({ dialectId: "compare-mssql", supportsQueryPlan: true, queryPlanCompare });
+    const pg = registerJdbcDialect({ dialectId: "compare-pg", supportsQueryPlan: true });
+    try {
+      expect(support.compare({ engineId: "jdbc", connectionId: "conn-mssql" })).toBe(queryPlanCompare);
+      expect(support.compare({ engineId: "jdbc", connectionId: "conn-pg" })).toBeUndefined();
+      expect(support.compare({ engineId: "jdbc", connectionId: "gone" })).toBeUndefined();
+      expect(support.compare({ engineId: "jdbc" })).toBeUndefined();
+    } finally {
+      mssql.dispose();
+      pg.dispose();
+    }
   });
 
   it("applies connection color to tab header style for JDBC files", () => {

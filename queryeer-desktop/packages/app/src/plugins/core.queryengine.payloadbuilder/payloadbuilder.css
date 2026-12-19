@@ -14,27 +14,56 @@
 .payloadbuilder-catalog-input,
 .payloadbuilder-catalog-select {
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-0);
-  color: var(--text-0);
-  min-height: 28px;
-  padding: 4px 8px;
 }
 
-.payloadbuilder-catalog-button,
-.payloadbuilder-catalog-remove {
+/*
+ * Catalog plugins built before 0.28 (Elasticsearch, Kafka, MongoDB) borrow these class names for their own fields and
+ * buttons: keep them looking like context.components' TextField, Select and Button. New code uses the components.
+ */
+.payloadbuilder-catalog-input:not(.q-textfield),
+.payloadbuilder-catalog-select:not(.q-select) {
+  box-sizing: border-box;
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--input-bg);
+  color: var(--text-0);
+  font: inherit;
+  font-size: var(--ui-font-size-sm);
+}
+
+.payloadbuilder-catalog-input:not(.q-textfield):focus,
+.payloadbuilder-catalog-select:not(.q-select):focus {
+  outline: none;
+  border-color: var(--focus-border);
+}
+
+.payloadbuilder-catalog-button:not(.q-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 12px;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--bg-2);
   color: var(--text-0);
-  padding: 4px 8px;
+  font: inherit;
+  font-size: var(--ui-font-size-sm);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.payloadbuilder-catalog-button:disabled {
+.payloadbuilder-catalog-button:not(.q-button):hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--bg-3);
+}
+
+.payloadbuilder-catalog-button:not(.q-button):disabled {
   opacity: 0.5;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .payloadbuilder-environment-selector-row {

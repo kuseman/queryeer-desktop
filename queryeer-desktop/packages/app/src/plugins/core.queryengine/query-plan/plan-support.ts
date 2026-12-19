@@ -1,6 +1,6 @@
 import type { Disposable } from "@queryeer/api/editor/EditorApi";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
-import type { NativeQueryPlanSupport } from "@queryeer/api/queryengine/NativeQueryEngineExtension";
+import type { NativeQueryPlanSupport, QueryPlanCompareRun, QueryPlanCompareSupport } from "@queryeer/api/queryengine/NativeQueryEngineExtension";
 
 type Registration = { engineId: string; support: NativeQueryPlanSupport; subscription?: Disposable };
 
@@ -53,6 +53,25 @@ export function subscribeQueryPlanSupport(listener: () => void): () => void {
 /** Changes whenever the listeners of `subscribeQueryPlanSupport` are called, for `useSyncExternalStore`. */
 export function getQueryPlanSupportVersion(): number {
   return version;
+}
+
+/** How to compare the run's plans: from the first registration of its engine that says; one that throws says nothing. */
+export function getQueryPlanCompareSupport(run: QueryPlanCompareRun): QueryPlanCompareSupport | undefined {
+  for (const registration of registrations) {
+    const compare = registration.engineId === run.engineId ? registration.support.compare : undefined;
+    if (!compare) {
+      continue;
+    }
+    try {
+      const support = typeof compare === "function" ? compare(run) : compare;
+      if (support) {
+        return support;
+      }
+    } catch (error) {
+      console.error(`[queryengine] Query plan compare support of engine ${run.engineId} failed`, error);
+    }
+  }
+  return undefined;
 }
 
 /**

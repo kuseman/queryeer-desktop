@@ -16,6 +16,7 @@ import {
   refreshKeybindingsFromRuntime,
   subscribeKeybindingsRuntime
 } from "./keybindings-runtime-accessor";
+import { Button, TextField } from "../../renderer/components/Controls";
 import "./keybindings-settings.css";
 
 type Props = {
@@ -254,7 +255,7 @@ export function KeybindingsSettingsRenderer(_props: Props): JSX.Element {
   return (
     <div className="kb-settings-root">
       <div className="kb-settings-toolbar">
-        <input
+        <TextField
           type="search"
           className="kb-settings-search"
           value={query}
@@ -303,23 +304,23 @@ export function KeybindingsSettingsRenderer(_props: Props): JSX.Element {
                 <span className={`kb-source ${row.source}`}>{row.source}</span>
               </div>
               <div className="kb-settings-actions">
-                {!editing && <button type="button" onClick={() => { setEditingCommandId(row.commandId); setDraftKey(""); }}>Change</button>}
-                <button type="button" onClick={() => void disableCommand(row.commandId)} disabled={isSaving}>Turn off</button>
-                <button type="button" onClick={() => void resetCommand(row.commandId)} disabled={isSaving}>Reset</button>
+                {!editing && <Button size="small" onClick={() => { setEditingCommandId(row.commandId); setDraftKey(""); }}>Change</Button>}
+                <Button size="small" onClick={() => void disableCommand(row.commandId)} disabled={isSaving}>Turn off</Button>
+                <Button size="small" onClick={() => void resetCommand(row.commandId)} disabled={isSaving}>Reset</Button>
               </div>
               {editing && (
                 <div className="kb-settings-editor">
-                  <input
-                    type="text"
+                  <TextField
+                    size="small"
                     value={draftKey}
                     onChange={(event) => setDraftKey(event.target.value)}
                     placeholder="Ctrl+K"
                   />
-                  <button type="button" onClick={() => setIsRecording((s) => !s)} className={isRecording ? "recording" : ""}>
+                  <Button size="small" pressed={isRecording} onClick={() => setIsRecording((s) => !s)} className={isRecording ? "recording" : undefined}>
                     {isRecording ? "Recording..." : "Record shortcut"}
-                  </button>
-                  <button type="button" onClick={() => void rebind(row.commandId)} disabled={isSaving}>Save</button>
-                  <button type="button" onClick={() => { setEditingCommandId(null); setIsRecording(false); setDraftKey(""); }}>Cancel</button>
+                  </Button>
+                  <Button size="small" onClick={() => void rebind(row.commandId)} disabled={isSaving}>Save</Button>
+                  <Button size="small" onClick={() => { setEditingCommandId(null); setIsRecording(false); setDraftKey(""); }}>Cancel</Button>
                 </div>
               )}
               {row.hasConflict && <div className="kb-settings-conflict">Conflict: {row.conflictText}</div>}

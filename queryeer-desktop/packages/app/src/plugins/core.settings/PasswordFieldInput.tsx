@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PasswordFieldInputProps } from "@queryeer/api/settings/SettingsExtension";
 import { getCoreSecurityService } from "../core.security/service";
+import { Button } from "../../renderer/components/Controls";
 
 /** Saves started by any password field that haven't finished, i.e. stored and reported through `onChangeRef`. */
 const pendingWrites = new Set<Promise<unknown>>();
@@ -175,15 +176,13 @@ export function PasswordFieldInput({ inputId, valueRef, readonly = false, onChan
         {!unlocked && <span className="settings-setting-id">Vault locked</span>}
         {currentSecretRef && <span className="settings-setting-id">Stored securely</span>}
         {!readonly && !unlocked && (
-          <button
-            type="button"
-            className="settings-apply-button"
+          <Button
             onClick={() => {
               void unlockVault();
             }}
           >
             Unlock
-          </button>
+          </Button>
         )}
       </div>
     </div>

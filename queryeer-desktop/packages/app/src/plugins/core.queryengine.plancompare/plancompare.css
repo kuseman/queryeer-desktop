@@ -1,0 +1,182 @@
+/* Compare Query Plans */
+.pc-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--text-0);
+  font-size: var(--ui-font-size-sm);
+  background: var(--bg-0);
+}
+
+
+.pc-muted {
+  color: var(--text-2);
+}
+
+.pc-totals {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.pc-totals table,
+.pc-properties {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.pc-totals th,
+.pc-totals td {
+  padding: 2px 12px 2px 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.pc-totals thead th {
+  color: var(--text-1);
+  font-size: var(--ui-font-size-xs);
+  font-weight: 600;
+}
+
+.pc-totals tbody th {
+  color: var(--text-1);
+  font-weight: 400;
+}
+
+.pc-num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.pc-verdict-better {
+  color: #22c55e;
+}
+
+.pc-verdict-worse {
+  color: #ef4444;
+}
+
+.pc-warnings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--state-warning);
+}
+
+.pc-sides {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.pc-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pc-side + .pc-side {
+  border-left: 1px solid var(--border);
+}
+
+.pc-side-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-side-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--accent-muted, var(--bg-3));
+  font-weight: 700;
+}
+
+.pc-graph {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.pc-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 10px;
+  color: var(--text-0);
+  font-size: var(--ui-font-size-sm);
+}
+
+.pc-statements {
+  display: flex;
+  gap: 8px;
+}
+
+.pc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pc-field > span {
+  color: var(--text-1);
+  font-size: var(--ui-font-size-xs);
+}
+
+.pc-sidebar-warnings {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--state-warning);
+}
+
+.pc-pair-title {
+  font-weight: 600;
+}
+
+.pc-properties {
+  width: 100%;
+  font-size: var(--ui-font-size-xs);
+}
+
+.pc-properties th,
+.pc-properties td {
+  padding: 2px 6px 2px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.pc-properties thead th {
+  color: var(--text-1);
+}
+
+.pc-group-row th {
+  padding-top: 8px;
+  color: var(--text-1);
+  font-weight: 600;
+}
+
+.pc-value {
+  overflow-wrap: anywhere;
+}
+
+.pc-properties tr.pc-changed td {
+  background: var(--surface-overlay-weak);
+}
+
+/* The sidebar's dropdowns fill it; their look is the host's (context.components) */
+.pc-sidebar .q-select {
+  width: 100%;
+}

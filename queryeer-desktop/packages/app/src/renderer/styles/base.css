@@ -317,3 +317,136 @@ body {
 .q-combobox-option-active .q-combobox-option-detail {
   color: inherit;
 }
+
+/*
+ * context.components.Button, Select and TextField: the one look of buttons and fields in every view. In a layer, so any
+ * rule of a plugin or view on one of them wins, e.g. a red border on an invalid field, whatever order the CSS loads in.
+ */
+@layer queryeer-controls {
+  .q-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 26px;
+    padding: 3px 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-2);
+    color: var(--text-0);
+    font: inherit;
+    font-size: var(--ui-font-size-sm);
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .q-button:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--bg-3);
+  }
+
+  .q-button:focus-visible,
+  .q-select:focus-visible,
+  .q-textfield:focus-visible {
+    outline: 1px solid var(--focus-border);
+    outline-offset: 1px;
+  }
+
+  .q-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .q-button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--state-select-bg, var(--accent-muted));
+  }
+
+  .q-button--primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--color-white, #ffffff);
+  }
+
+  .q-button--primary:hover:not(:disabled) {
+    border-color: var(--accent-muted);
+    background: var(--accent-muted);
+  }
+
+  .q-button--danger:hover:not(:disabled) {
+    border-color: var(--state-error);
+    color: var(--state-error);
+  }
+
+  .q-button--ghost {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .q-button--ghost:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--surface-overlay-soft);
+  }
+
+  .q-button--small {
+    min-height: 22px;
+    padding: 1px 8px;
+    font-size: var(--ui-font-size-xs);
+  }
+
+  .q-button--icon-only {
+    padding-left: 4px;
+    padding-right: 4px;
+    min-width: 26px;
+  }
+
+  .q-button--small.q-button--icon-only {
+    min-width: 22px;
+  }
+
+  .q-button-icon {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .q-select,
+  .q-textfield {
+    box-sizing: border-box;
+    min-height: 26px;
+    min-width: 0;
+    padding: 3px 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--input-bg);
+    color: var(--text-0);
+    font: inherit;
+    font-size: var(--ui-font-size-sm);
+  }
+
+  .q-select:focus,
+  .q-textfield:focus {
+    border-color: var(--focus-border);
+  }
+
+  .q-select:disabled,
+  .q-textfield:disabled {
+    opacity: 0.6;
+  }
+
+  .q-select option {
+    background: var(--bg-1);
+    color: var(--text-0);
+  }
+
+  .q-textfield::placeholder {
+    color: var(--text-2);
+  }
+
+  .q-select--small,
+  .q-textfield--small {
+    min-height: 22px;
+    padding: 1px 6px;
+    font-size: var(--ui-font-size-xs);
+  }
+}

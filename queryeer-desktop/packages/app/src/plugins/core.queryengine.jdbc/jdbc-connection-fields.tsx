@@ -4,6 +4,7 @@ import type {
   JdbcConnectionSetupDefinition
 } from "@queryeer/api/queryengine/JdbcDialectExtension.js";
 import { PasswordFieldInput } from "./jdbc-components";
+import { Button, Select, TextField } from "./jdbc-components";
 import "./jdbc-settings.css";
 
 /**
@@ -198,7 +199,7 @@ export function JdbcConnectionFieldsForm({ connectionId, setup, properties, pass
             );
           } else if (field.type === "SELECT") {
             control = (
-              <select
+              <Select
                 id={inputId}
                 className="jdbc-settings-select"
                 value={String(value ?? "")}
@@ -215,11 +216,11 @@ export function JdbcConnectionFieldsForm({ connectionId, setup, properties, pass
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             );
           } else if (field.type === "NUMBER") {
             control = (
-              <input
+              <TextField
                 id={inputId}
                 className="jdbc-settings-input"
                 type="number"
@@ -235,16 +236,14 @@ export function JdbcConnectionFieldsForm({ connectionId, setup, properties, pass
                 : window.appShell.showDialogOpen({ title: field.label }).then((result) => (result.canceled ? undefined : result.filePaths[0]));
             control = (
               <div className="jdbc-settings-path">
-                <input
+                <TextField
                   id={inputId}
                   className="jdbc-settings-input"
                   value={String(value ?? "")}
                   readOnly={readonly}
                   onChange={(event) => update(field.id, event.target.value)}
                 />
-                <button
-                  type="button"
-                  className="jdbc-settings-button"
+                <Button
                   disabled={readonly}
                   onClick={() => {
                     void browse().then((path) => {
@@ -255,12 +254,12 @@ export function JdbcConnectionFieldsForm({ connectionId, setup, properties, pass
                   }}
                 >
                   Browse…
-                </button>
+                </Button>
               </div>
             );
           } else {
             control = (
-              <input
+              <TextField
                 id={inputId}
                 className="jdbc-settings-input"
                 value={String(value ?? "")}

@@ -58,40 +58,11 @@
   line-height: 1.35;
 }
 
-.notification-card-close {
-  border: none;
-  background: transparent;
-  color: var(--text-1);
-  cursor: pointer;
-  font-size: var(--ui-font-size-xs);
-  padding: 0 2px;
-}
-
-.notification-card-close:hover {
-  color: var(--text-0);
-}
-
 .notification-card-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
-}
-
-.notification-card-actions button,
-.notification-popover-actions button {
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--bg-2);
-  color: var(--text-0);
-  cursor: pointer;
-  font-size: var(--ui-font-size-xs);
-  padding: 4px 8px;
-}
-
-.notification-card-actions button:hover:not(:disabled),
-.notification-popover-actions button:hover:not(:disabled) {
-  background: var(--titlebar-hover);
 }
 
 .notification-status {

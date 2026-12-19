@@ -271,3 +271,9 @@
     transform: translate3d(260%, 0, 0);
   }
 }
+
+.symbol-action-detail .q-textfield,
+.symbol-action-detail .q-select,
+.symbol-action-template-toolbar .q-select {
+  width: min(560px, 100%);
+}

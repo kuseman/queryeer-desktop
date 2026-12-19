@@ -38,8 +38,6 @@
   align-items: center;
 }
 
-.theme-studio-row input,
-.theme-studio-row select,
 .theme-studio-form textarea {
   background: var(--input-bg);
   color: var(--text-0);
@@ -50,12 +48,4 @@
 .theme-studio-actions {
   display: flex;
   gap: 8px;
-}
-
-.theme-studio-actions button {
-  background: var(--bg-2);
-  color: var(--text-0);
-  border: 1px solid var(--border);
-  padding: 4px 8px;
-  cursor: pointer;
 }

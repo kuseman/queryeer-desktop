@@ -7,6 +7,7 @@ import { getCommandContext, subscribeCommandContext } from "./command-context-ac
 import { inflateDottedKeys } from "../../renderer/shell/context-value-flatten";
 import { WhenExpressionEditor } from "./WhenExpressionEditor";
 import { getExpressionRuntime } from "../core.expressions/runtime";
+import { Button, Select } from "../../renderer/components/Controls";
 import "./expression-tester.css";
 
 void React;
@@ -189,11 +190,11 @@ export function ExpressionTesterRenderer(_props: Props): JSX.Element {
       ) : (
         <>
           <div className="expr-tester-toolbar">
-            <select className="expr-tester-file-select" value={mode} onChange={(e) => setMode(e.target.value as "when" | "template") }>
+            <Select className="expr-tester-file-select" value={mode} onChange={(e) => setMode(e.target.value as "when" | "template") }>
               <option value="when">When Expression</option>
               <option value="template">Template</option>
-            </select>
-            <select
+            </Select>
+            <Select
               className="expr-tester-file-select"
               value={selectedFileId}
               onChange={handleFileChange}
@@ -204,17 +205,16 @@ export function ExpressionTesterRenderer(_props: Props): JSX.Element {
                   {f.uri}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="expr-tester-context-toolbar">
-            <button
-              type="button"
-              className="expr-tester-context-open"
+            <Button
+              size="small"
               onClick={() => setShowContextPopup(true)}
             >
               Open Context
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -244,13 +244,12 @@ export function ExpressionTesterRenderer(_props: Props): JSX.Element {
           <div className="expr-tester-context-modal" onClick={(e) => e.stopPropagation()}>
             <div className="expr-tester-context-modal-header">
               <span>Context JSON</span>
-              <button
-                type="button"
-                className="expr-tester-context-close"
+              <Button
+                size="small"
                 onClick={() => setShowContextPopup(false)}
               >
                 Close
-              </button>
+              </Button>
             </div>
             <textarea
               className="expr-tester-context-modal-text"

@@ -9,6 +9,7 @@ import {
   subscribeTreeActionTemplates,
   type TreeActionTemplateContribution
 } from "./tree-action-template-registry";
+import { Button, Select, TextField } from "./jdbc-components";
 import "./tree-action-settings.css";
 
 void React;
@@ -160,8 +161,7 @@ export function TreeActionsSettingsEditor({ value, readonly, setValue, component
         <div className="tree-action-detail">
           <div className="settings-field">
             <label className="settings-field-label">Label</label>
-            <input
-              className="settings-field-input"
+            <TextField
               type="text"
               value={action.label}
               disabled={readonly}
@@ -193,8 +193,7 @@ export function TreeActionsSettingsEditor({ value, readonly, setValue, component
           </div>
           <div className="settings-field">
             <label className="settings-field-label">Mode</label>
-            <select
-              className="settings-field-input"
+            <Select
               value={action.mode}
               disabled={readonly}
               onChange={(e) => updateField(action.id, { mode: e.target.value as TreeActionMode })}
@@ -202,12 +201,11 @@ export function TreeActionsSettingsEditor({ value, readonly, setValue, component
               {MODE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="settings-field">
             <label className="settings-field-label">Output Target</label>
-            <select
-              className="settings-field-input"
+            <Select
               value={action.outputTarget}
               disabled={readonly}
               onChange={(e) => updateField(action.id, { outputTarget: e.target.value as TreeActionOutputTarget })}
@@ -215,12 +213,11 @@ export function TreeActionsSettingsEditor({ value, readonly, setValue, component
               {TARGET_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="settings-field">
             <label className="settings-field-label">Output ID</label>
-            <select
-              className="settings-field-input"
+            <Select
               value={action.outputId ?? ""}
               disabled={readonly}
               onChange={(e) => {
@@ -232,12 +229,11 @@ export function TreeActionsSettingsEditor({ value, readonly, setValue, component
               {outputs.map((c) => (
                 <option key={c.id} value={c.id}>{c.title}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="settings-field">
             <label className="settings-field-label">Order</label>
-            <input
-              className="settings-field-input"
+            <TextField
               type="number"
               value={action.order ?? ""}
               disabled={readonly}
@@ -258,8 +254,7 @@ export function TreeActionsSettingsEditor({ value, readonly, setValue, component
     <>
       {templates.length > 0 && (
         <div className="tree-action-template-toolbar">
-          <select
-            className="settings-field-input"
+          <Select
             value={selectedTemplateId}
             disabled={readonly || templates.length === 0}
             onChange={(e) => setSelectedTemplateId(e.target.value)}
@@ -270,15 +265,13 @@ export function TreeActionsSettingsEditor({ value, readonly, setValue, component
                 {template.title}
               </option>
             ))}
-          </select>
-          <button
-            type="button"
-            className="settings-list-editor-add"
+          </Select>
+          <Button
             disabled={readonly || templates.length === 0 || selectedTemplateId === "__empty__"}
             onClick={handleAddFromTemplate}
           >
             Add Template
-          </button>
+          </Button>
         </div>
       )}
       <CollectionSettingsListEditor
