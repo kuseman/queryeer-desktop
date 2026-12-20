@@ -2,7 +2,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DevPluginShadowCopier, describeDevPluginFolders, loadableDevPlugins, parseDevPluginFolders } from "./dev-plugin-folders.js";
+import {
+  BUILTIN_BACKEND_PLUGIN_IDS,
+  DevPluginShadowCopier,
+  describeDevPluginFolders,
+  loadableDevPlugins,
+  parseDevPluginFolders
+} from "./dev-plugin-folders.js";
 import { discoverFrontendPluginFolders } from "./frontend-plugin-discovery.js";
 
 const tempRoots: string[] = [];
@@ -68,7 +74,7 @@ describe("dev-plugin-folders", () => {
 
   it("refuses built-in ids, a second folder with the same id, and a frontend that isn't built", () => {
     const root = createTempRoot();
-    const builtin = writePlugin(root, "builtin", { ...manifest, id: "queryengine.jdbc.dialect.postgres" });
+    const builtin = writePlugin(root, "builtin", { ...manifest, id: "queryengine.jdbc" });
     const core = writePlugin(root, "core", { ...manifest, id: "core.menu" });
     const first = writePlugin(root, "first", manifest);
     const second = writePlugin(root, "second", manifest);
@@ -81,6 +87,23 @@ describe("dev-plugin-folders", () => {
     expect(errors[3]).toMatch(/same id/);
     expect(errors[4]).toMatch(/doesn't exist/);
     expect(loadableDevPlugins([builtin, core, first, second, unbuilt]).map((entry) => entry.sourcePath)).toEqual([first]);
+  });
+
+  it("allows other queryengine.* ids: only the built-ins themselves are reserved", () => {
+    const root = createTempRoot();
+    const moved = writePlugin(root, "moved", { ...manifest, id: "queryengine.example" });
+
+    expect(describeDevPluginFolders([moved])[0].error).toBeUndefined();
+  });
+
+  it("reserves exactly the backend built-ins in plugins/builtin", () => {
+    // The repository's dev manifests of the built-ins, which the backend runner loads in dev
+    const builtinDir = resolve(__dirname, "../../../../../../plugins/builtin");
+    expect(existsSync(builtinDir)).toBe(true);
+    const ids = readdirSync(builtinDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(builtinDir, entry.name, "plugin.json")))
+      .map((entry) => (JSON.parse(readFileSync(join(builtinDir, entry.name, "plugin.json"), "utf8")) as { id: string }).id);
+    expect([...ids].sort()).toEqual([...BUILTIN_BACKEND_PLUGIN_IDS].sort());
   });
 
   it("finds the frontend of each folder in place", () => {

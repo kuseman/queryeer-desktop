@@ -28,6 +28,43 @@ export function dependencyEntries(manifest: Pick<PluginManifest, "id" | "depende
   return entries;
 }
 
+/**
+ * The frontend ids the query engines had while they were built into Queryeer, and the plugins that took them over when
+ * they moved out (documentation/ENGINE_MOVE_SPEC.md, D3). A plugin released before the move depends on an old id; it
+ * resolves to the successor when no plugin has the old id. For the 0.x series.
+ */
+export const MOVED_PLUGIN_IDS: Readonly<Record<string, string>> = Object.freeze({
+  "core.queryengine.jdbc": "queryengine.jdbc",
+  "core.queryengine.payloadbuilder.jdbc": "queryengine.jdbc",
+  "core.queryengine.payloadbuilder": "queryengine.payloadbuilder",
+  "core.queryengine.payloadbuilder.filesystem": "queryengine.payloadbuilder",
+  "core.queryengine.payloadbuilder.http": "queryengine.payloadbuilder"
+});
+
+/**
+ * The id a dependency on `dependencyId` means among the plugins `ids`: itself, the plugin that took over its id, or,
+ * while the engines are still built in, the built-in a new id names (the first old id in `MOVED_PLUGIN_IDS`), so a
+ * plugin can declare the new id before the move.
+ */
+export function resolveDependencyId(dependencyId: string, ids: ReadonlySet<string>): string {
+  if (ids.has(dependencyId)) {
+    return dependencyId;
+  }
+  const successor = MOVED_PLUGIN_IDS[dependencyId];
+  if (successor !== undefined) {
+    return ids.has(successor) ? successor : dependencyId;
+  }
+  const predecessor = Object.keys(MOVED_PLUGIN_IDS).find((oldId) => MOVED_PLUGIN_IDS[oldId] === dependencyId && ids.has(oldId));
+  return predecessor ?? dependencyId;
+}
+
+/** `pluginId` and the other ids of the same plugin across the move: its successor, or the old ids it took over. */
+export function movedPluginIdVariants(pluginId: string): string[] {
+  const successor = MOVED_PLUGIN_IDS[pluginId];
+  const root = successor ?? pluginId;
+  return [...new Set([pluginId, root, ...Object.keys(MOVED_PLUGIN_IDS).filter((oldId) => MOVED_PLUGIN_IDS[oldId] === root)])];
+}
+
 /** A manifest's capability list (`providesCapabilities` or `requiredCapabilities`); throws unless it is a list of names. */
 export function capabilityList(
   manifest: Pick<PluginManifest, "id" | "providesCapabilities" | "requiredCapabilities">,
@@ -74,7 +111,7 @@ export function planActivation(plugins: Plugin[]): PluginActivationPlan {
   for (const plugin of plugins) {
     const pluginId = plugin.manifest.id;
     try {
-      declared.set(pluginId, dependencyEntries(plugin.manifest));
+      declared.set(pluginId, resolveMovedDependencies(pluginId, dependencyEntries(plugin.manifest), ids, warn));
       capabilities.set(pluginId, {
         provides: capabilityList(plugin.manifest, "providesCapabilities"),
         requires: capabilityList(plugin.manifest, "requiredCapabilities")
@@ -178,6 +215,29 @@ export function planActivation(plugins: Plugin[]): PluginActivationPlan {
     warnings,
     capabilities
   };
+}
+
+/**
+ * The dependencies with old ids resolved to the plugins that took them over (`MOVED_PLUGIN_IDS`), each named once:
+ * two old ids of one successor become one dependency, required if either was.
+ */
+function resolveMovedDependencies(
+  pluginId: string,
+  entries: NormalizedDependency[],
+  ids: ReadonlySet<string>,
+  warn: (pluginId: string, message: string) => void
+): NormalizedDependency[] {
+  const byId = new Map<string, NormalizedDependency>();
+  for (const entry of entries) {
+    const id = resolveDependencyId(entry.id, ids);
+    // Only an old id is worth a warning: a new id that resolves to a built-in is the id to declare
+    if (id !== entry.id && MOVED_PLUGIN_IDS[entry.id] !== undefined) {
+      warn(pluginId, `Depends on ${entry.id}, which is now ${id}: declare ${id} instead`);
+    }
+    const existing = byId.get(id);
+    byId.set(id, { id, optional: existing ? existing.optional && entry.optional : entry.optional });
+  }
+  return [...byId.values()];
 }
 
 /** Kahn's algorithm, in registration order where the dependencies allow it. The graph is acyclic by construction. */

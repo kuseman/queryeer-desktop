@@ -160,6 +160,64 @@ describe("PluginHost services", () => {
     expect(seen).toEqual({ required: "hello required", optional: "hello optional", undeclared: undefined });
   });
 
+  it("lets a plugin released before the move reach the engine plugin's service and ask for it by its old id", async () => {
+    const host = new PluginHost({ fileWatcher });
+    let dialects: unknown;
+    let active: boolean[] = [];
+    host.register({
+      manifest: { id: "com.queryeer.jdbc.mysql", name: "mysql", version: "0.3.0", kind: "feature", dependencies: ["core.queryengine.jdbc"] },
+      activate: (context) => {
+        dialects = context.services.require(JDBC_SERVICE).dialects;
+        active = [context.isDependencyActive("core.queryengine.jdbc"), context.isDependencyActive("queryengine.jdbc")];
+      }
+    });
+    host.register({
+      manifest: { id: "queryengine.jdbc", name: "JDBC", version: "0.28.0", kind: "feature" },
+      activate: (context) => {
+        context.services.provide(JDBC_SERVICE, () => ({
+          dialects: { registerDialect: () => ({ dispose: () => undefined }) },
+          treeActions: context.jdbcTreeActions,
+          treeContextMenu: context.jdbcTreeContextMenu,
+          connections: { list: () => [], listDatabases: async () => [] }
+        }) as never);
+      }
+    });
+
+    await host.start();
+
+    expect(dialects).toHaveProperty("registerDialect");
+    expect(active).toEqual([true, true]);
+  });
+
+  it("lets a plugin declare the new id while the engine is still built in", async () => {
+    const host = new PluginHost({ fileWatcher });
+    let dialects: unknown;
+    let active: boolean[] = [];
+    host.register({
+      manifest: { id: "dialect", name: "dialect", version: "1.0.0", kind: "feature", dependencies: ["queryengine.jdbc"] },
+      activate: (context) => {
+        dialects = context.services.require(JDBC_SERVICE).dialects;
+        active = [context.isDependencyActive("queryengine.jdbc"), context.isDependencyActive("core.queryengine.jdbc")];
+      }
+    });
+    host.register({
+      manifest: { id: "core.queryengine.jdbc", name: "JDBC", version: "0.28.0", kind: "core" },
+      activate: (context) => {
+        context.services.provide(JDBC_SERVICE, () => ({
+          dialects: { registerDialect: () => ({ dispose: () => undefined }) },
+          treeActions: context.jdbcTreeActions,
+          treeContextMenu: context.jdbcTreeContextMenu,
+          connections: { list: () => [], listDatabases: async () => [] }
+        }) as never);
+      }
+    });
+
+    await host.start();
+
+    expect(dialects).toHaveProperty("registerDialect");
+    expect(active).toEqual([true, true]);
+  });
+
   it("hands a dialect the JDBC engine's registries and a catalog the payloadbuilder engine's, by their keys", async () => {
     const host = new PluginHost({ fileWatcher });
     let jdbc: unknown;

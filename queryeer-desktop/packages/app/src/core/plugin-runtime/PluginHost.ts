@@ -20,7 +20,7 @@ import { PluginServiceHost } from "./plugin-services";
 import { createTimeSeriesRegistry } from "../../plugins/core.timeseries/dashboard-registry";
 import { TimeSeriesChart } from "../../plugins/core.timeseries/TimeSeriesChart";
 import type { ContextValues } from "../../plugins/core.commands/context-values";
-import { planActivation } from "./PluginValidation";
+import { movedPluginIdVariants, planActivation } from "./PluginValidation";
 import { getFileStateRegistry } from "./FileStateRegistryImpl";
 import { getJdbcTreeContextMenuRegistry } from "../../plugins/core.queryengine.jdbc/jdbc-tree-context-menu-registry";
 import { createJdbcDialectRegistry } from "../../plugins/core.queryengine.jdbc/jdbc-dialect-registry";
@@ -295,7 +295,9 @@ export class PluginHost {
         version: plugin.manifest.version,
         ...(plugin.manifest.description !== undefined ? { description: plugin.manifest.description } : {})
       });
-      const isDependencyActive = (dependencyId: string) => activeDependencies.has(dependencyId);
+      // An engine's old and new ids (MOVED_PLUGIN_IDS) ask about the same plugin
+      const isDependencyActive = (dependencyId: string) =>
+        movedPluginIdVariants(dependencyId).some((id) => activeDependencies.has(id));
       const context: PluginContext = attributeContext({
         ...sharedContext,
         plugin: identity,
