@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 
 import com.queryeer.backend.api.PayloadMapper;
 import com.queryeer.backend.api.parse.IncrementalParseSessionService;
-import com.queryeer.backend.core.JacksonPayloadMapper;
 import com.queryeer.backend.plugin.jdbc.schema.JdbcSchemaNavigator;
 import com.queryeer.backend.queryengine.jdbc.JdbcSqlEditorServices.CompletionRequest;
 import com.queryeer.backend.queryengine.jdbc.JdbcSqlEditorServices.ValueCompletionRequest;
@@ -27,6 +26,7 @@ import com.queryeer.backend.queryengine.jdbc.schema.JdbcSchemaObject;
 import com.queryeer.backend.queryengine.sql.parser.SqlCompletionSupport;
 import com.queryeer.backend.queryengine.sql.parser.SqlHoverSupport;
 import com.queryeer.backend.queryengine.sql.parser.SqlParseContext;
+import com.queryeer.backend.testkit.TestPayloadMapper;
 
 class JdbcSqlSemanticHandlerTest
 {
@@ -153,7 +153,7 @@ class JdbcSqlSemanticHandlerTest
         SqlHoverSupport.SqlHoverPayload payload = new SqlHoverSupport.SqlHoverPayload("file1", sql, new SqlHoverSupport.SqlHoverCursor(3, 9), CONN_ID, "db1", null);
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new JacksonPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
+        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new TestPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
                 handler::semanticHover);
 
         assertNull(result);
@@ -174,7 +174,7 @@ class JdbcSqlSemanticHandlerTest
         SqlHoverSupport.SqlHoverPayload payload = new SqlHoverSupport.SqlHoverPayload("file1", sql, new SqlHoverSupport.SqlHoverCursor(6, 17), CONN_ID, "db1", null);
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new JacksonPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
+        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new TestPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
                 handler::semanticHover);
 
         assertNotNull(result);
@@ -199,7 +199,7 @@ class JdbcSqlSemanticHandlerTest
         SqlHoverSupport.SqlHoverPayload payload = new SqlHoverSupport.SqlHoverPayload("file1", sql, new SqlHoverSupport.SqlHoverCursor(6, 27), CONN_ID, "db1", null);
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new JacksonPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
+        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new TestPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
                 handler::semanticHover);
 
         assertNotNull(result);
@@ -224,7 +224,7 @@ class JdbcSqlSemanticHandlerTest
         SqlHoverSupport.SqlHoverPayload payload = new SqlHoverSupport.SqlHoverPayload("file1", sql, new SqlHoverSupport.SqlHoverCursor(5, 20), CONN_ID, "db1", null);
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new JacksonPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
+        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new TestPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
                 handler::semanticHover);
 
         assertNotNull(result);
@@ -249,7 +249,7 @@ class JdbcSqlSemanticHandlerTest
         SqlHoverSupport.SqlHoverPayload payload = new SqlHoverSupport.SqlHoverPayload("file1", sql, new SqlHoverSupport.SqlHoverCursor(5, 26), CONN_ID, "db1", null);
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new JacksonPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
+        Map<String, Object> result = (Map<String, Object>) SqlHoverSupport.hover(new TestPayloadMapper(), mock(IncrementalParseSessionService.class), "test-engine", "file1", payload,
                 handler::semanticHover);
 
         assertNotNull(result);

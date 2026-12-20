@@ -17,15 +17,15 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.queryeer.backend.core.JacksonPayloadMapper;
 import com.queryeer.backend.queryengine.jdbc.schema.JdbcSchemaObject;
+import com.queryeer.backend.testkit.TestPayloadMapper;
 
 class JdbcSchemaStoreTest
 {
     @Test
     void firstConcurrentRequestsForANewConnectionAllSucceed(@TempDir Path tempDir) throws Exception
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         JdbcSchemaObject schema = new JdbcSchemaObject("schema:main", "main", "schema", List.of(), Map.of());
         ExecutorService executor = Executors.newFixedThreadPool(8);
         try
@@ -73,7 +73,7 @@ class JdbcSchemaStoreTest
     @Test
     void persistsAndLoadsLatestSnapshot(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
 
         JdbcSchemaObject personId = new JdbcSchemaObject("column:public:person:id", "id", "column", List.of(), Map.of());
         JdbcSchemaObject table = new JdbcSchemaObject("table:public:person", "person", "table",
@@ -108,7 +108,7 @@ class JdbcSchemaStoreTest
     @Test
     void crawlStatusForConnection_TopScope_ReturnsSingleEntryWithObjectCount(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
 
         // Persist a TOP scope snapshot with 3 objects (2 databases + 1 schema)
         JdbcSchemaObject db1 = new JdbcSchemaObject("database:db1", "db1", "database", List.of(), Map.of());
@@ -128,7 +128,7 @@ class JdbcSchemaStoreTest
     @Test
     void crawlStatusForConnection_DeepScope_ReturnsEntriesPerDatabaseWithObjectCount(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
 
         // Persist a DEEP scope snapshot with database nodes and children
         JdbcSchemaObject col1 = new JdbcSchemaObject("col1", "id", "column", List.of(), Map.of());
@@ -156,7 +156,7 @@ class JdbcSchemaStoreTest
     @Test
     void crawlStatusForConnection_DeepScope_ReturnsDifferentCountsPerDatabase(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
 
         // Database "small" has 2 objects (db + 1 table)
         JdbcSchemaObject smallTable = new JdbcSchemaObject("table:small:t1", "t1", "table", List.of(), Map.of("schema", "public", "catalog", "small"));
@@ -201,7 +201,7 @@ class JdbcSchemaStoreTest
     @Test
     void crawlStatusForConnection_DeepScope_SkipsEmptyDatabaseKey(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
 
         // Persist a DEEP scope snapshot
         JdbcSchemaObject db1 = new JdbcSchemaObject("database:mydb", "mydb", "database", List.of(), Map.of());
@@ -223,7 +223,7 @@ class JdbcSchemaStoreTest
     @Test
     void crawlStatusForConnection_NoCrawlState_ReturnsDefaultEntryForTopScope(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
 
         // Don't persist anything, just check default behavior
         List<JdbcSchemaStore.CrawlStatusEntry> entries = store.crawlStatusForConnection("conn-new", JdbcSchemaCrawlScope.TOP);
@@ -239,7 +239,7 @@ class JdbcSchemaStoreTest
     @Test
     void entriesForCompletion_FiltersBySelectedDatabase(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, lookupSnapshot());
 
         List<JdbcSchemaStore.TableLookupEntry> entries = store.entriesForCompletion("conn-1", "sales", List.of("table", "view"));
@@ -255,7 +255,7 @@ class JdbcSchemaStoreTest
     @Test
     void columnNamesForTables_ReturnsColumnsFromNestedColumnsFolder(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, lookupSnapshot());
 
         Map<String, List<String>> columns = store.columnNamesForTables("conn-1", List.of("dbo.orders", "hr.employees"), null);
@@ -267,7 +267,7 @@ class JdbcSchemaStoreTest
     @Test
     void columnNamesForTables_ExplicitDatabaseOverridesSelectedDatabase(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, lookupSnapshot());
 
         Map<String, List<String>> columns = store.columnNamesForTables("conn-1", List.of("hr.hr.employees"), "sales");
@@ -278,7 +278,7 @@ class JdbcSchemaStoreTest
     @Test
     void objectDetail_ReturnsTargetTableSubtree(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, lookupSnapshot());
 
         JdbcSchemaStore.ObjectDetail detail = store.objectDetail("conn-1", "dbo.orders", "sales", List.of("table", "view", "base table"));
@@ -294,7 +294,7 @@ class JdbcSchemaStoreTest
     @Test
     void columnDetail_FiltersBySelectedDatabase(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, lookupSnapshot());
 
         JdbcSchemaStore.ColumnDetail detail = store.columnDetail("conn-1", "id", "hr");
@@ -310,7 +310,7 @@ class JdbcSchemaStoreTest
     @Test
     void findSymbol_HonorsSchemaAndSelectedDatabase(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, lookupSnapshot());
 
         JdbcSchemaStore.SymbolLookupEntry symbol = store.findSymbol("conn-1", "dbo.orders", "sales");
@@ -329,7 +329,7 @@ class JdbcSchemaStoreTest
     @Test
     void findSymbol_ExplicitDatabaseOverridesSelectedDatabase(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, lookupSnapshot());
 
         JdbcSchemaStore.SymbolLookupEntry symbol = store.findSymbol("conn-1", "hr.hr.employees", "sales");
@@ -345,7 +345,7 @@ class JdbcSchemaStoreTest
     @Test
     void findSymbol_PreservesExplicitSchemaWhenCachedObjectHasNoSchema(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         JdbcSchemaObject table = new JdbcSchemaObject("table:variantsku", "variantsku", "table", List.of(), Map.of());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, List.of(table));
 
@@ -361,7 +361,7 @@ class JdbcSchemaStoreTest
     @Test
     void objectDetail_PreservesExplicitSchemaWhenCachedObjectHasNoSchema(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         JdbcSchemaObject table = new JdbcSchemaObject("table:variantsku", "variantsku", "table", List.of(), Map.of());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, List.of(table));
 
@@ -376,7 +376,7 @@ class JdbcSchemaStoreTest
     @Test
     void persistDeepSnapshotTarget_ReplacesOnlyTargetSchema(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         JdbcSchemaObject report = new JdbcSchemaObject("table:sales:reporting:daily_sales", "daily_sales", "table", List.of(), Map.of("schema", "reporting", "catalog", "sales"));
         JdbcSchemaObject reporting = new JdbcSchemaObject("schema:sales:reporting", "reporting", "schema", List.of(report), Map.of("catalog", "sales"));
         JdbcSchemaObject sales = new JdbcSchemaObject("database:sales", "sales", "database", List.of(lookupSnapshot().get(0)
@@ -404,7 +404,7 @@ class JdbcSchemaStoreTest
     @Test
     void persistDeepSnapshotTarget_ReplacesOnlyTargetDatabase(@TempDir Path tempDir)
     {
-        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(tempDir.resolve("cache"), new TestPayloadMapper());
         store.persistSnapshot("conn-1", JdbcSchemaCrawlScope.DEEP, lookupSnapshot());
 
         JdbcSchemaObject product = new JdbcSchemaObject("table:sales:dbo:products", "products", "table", List.of(), Map.of("schema", "dbo", "catalog", "sales"));
@@ -421,7 +421,7 @@ class JdbcSchemaStoreTest
     void recoversFromCorruptedDatabase(@TempDir Path tempDir) throws Exception
     {
         Path cacheDir = tempDir.resolve("cache");
-        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new TestPayloadMapper());
 
         // First create a healthy database and persist data
         JdbcSchemaObject db1 = new JdbcSchemaObject("database:mydb", "mydb", "database", List.of(), Map.of());
@@ -449,7 +449,7 @@ class JdbcSchemaStoreTest
     void databaseKeysWorksAfterCorruptionRecovery(@TempDir Path tempDir) throws Exception
     {
         Path cacheDir = tempDir.resolve("cache");
-        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new TestPayloadMapper());
 
         // Create initial healthy database
         JdbcSchemaObject db1 = new JdbcSchemaObject("database:mydb", "mydb", "database", List.of(), Map.of());
@@ -474,7 +474,7 @@ class JdbcSchemaStoreTest
     void multipleCorruptionsAreHandledGracefully(@TempDir Path tempDir) throws Exception
     {
         Path cacheDir = tempDir.resolve("cache");
-        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new TestPayloadMapper());
 
         // Create initial healthy databases
         JdbcSchemaObject db1 = new JdbcSchemaObject("database:mydb", "mydb", "database", List.of(), Map.of());
@@ -504,7 +504,7 @@ class JdbcSchemaStoreTest
     void deletesOvergrownFileAndStartsFresh(@TempDir Path tempDir) throws Exception
     {
         Path cacheDir = tempDir.resolve("cache");
-        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new TestPayloadMapper());
 
         // Create a healthy database with data
         JdbcSchemaObject db1 = new JdbcSchemaObject("database:mydb", "mydb", "database", List.of(), Map.of());
@@ -532,7 +532,7 @@ class JdbcSchemaStoreTest
     void compactAfterSnapshotKeepsFileSmall(@TempDir Path tempDir) throws Exception
     {
         Path cacheDir = tempDir.resolve("cache");
-        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new JacksonPayloadMapper());
+        JdbcSchemaStore store = new JdbcSchemaStore(cacheDir, new TestPayloadMapper());
 
         // Persist a snapshot - should trigger compaction for files > 5MB
         // Since the test file is tiny, compactIfNeeded should skip (size < 5MB threshold)

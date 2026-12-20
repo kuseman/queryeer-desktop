@@ -1828,6 +1828,19 @@ class MyBackendPluginTest
 }
 ```
 
+**Backend test kit** (since 0.28): `com.queryeer.backend:backend-testkit`, in test scope at Queryeer's version, gives what Queryeer would pass a plugin, without Queryeer:
+- `TestPayloadMapper`, a `PayloadMapper` that maps as Queryeer's does (unknown properties ignored, a null primitive is its default), for `context.payloadMapper()`; `TestPayloadMapper.JSON_MAPPER` reads JSON fixtures the same way.
+- `InMemoryLargeValueStore`, a `LargeValueStore` that gives the cells Queryeer's gives: inline text up to the inline limit, otherwise a `QueryLargeValueCell` with a preview and a ref that `read` resolves. Small limits, e.g. `new InMemoryLargeValueStore(12, 7)`, test how an engine writes large values.
+
+```xml
+<dependency>
+    <groupId>com.queryeer.backend</groupId>
+    <artifactId>backend-testkit</artifactId>
+    <version>${queryeer.version}</version>
+    <scope>test</scope>
+</dependency>
+```
+
 ---
 
 ## 9. Distribution
@@ -2230,6 +2243,7 @@ Frontend:
 
 Backend:
 
+- **Test kit** (§8.5): `backend-testkit`, in test scope, has `TestPayloadMapper` and `InMemoryLargeValueStore`, so a plugin's tests no longer need Queryeer's unpublished classes.
 - **Statement totals of a plan** (since 0.28): `GraphDocument.properties`, e.g. a group with id `statement` and `cpuMs`, `elapsedMs`, `logicalReads`, `memoryGrantKb`. Compare Query Plans shows them above the two plans. Optional; the six-argument constructor stays.
 
 ## Reference: Example Plugins

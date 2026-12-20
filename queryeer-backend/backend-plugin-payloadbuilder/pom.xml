@@ -78,7 +78,7 @@
         <!-- TEST -->
         <dependency>
             <groupId>com.queryeer.backend</groupId>
-            <artifactId>backend-core</artifactId>
+            <artifactId>backend-testkit</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

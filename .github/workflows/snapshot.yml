@@ -5,7 +5,7 @@ run-name: Snapshot from ${{ github.ref_name }}
 # (https://central.sonatype.com/repository/maven-snapshots/), so plugins can build against unreleased core.
 #
 # - Maven only: it creates no tag, so release.yml (npm, GitHub Release, Maven Central) doesn't run.
-# - The same modules as a release: backend-api, backend-contract and the shared libraries. Modules with
+# - The same modules as a release: backend-api, backend-contract, backend-testkit and the shared libraries. Modules with
 #   skipPublishing (core, runner, built-in plugins) are left out, as in a release.
 # - Refuses a version without -SNAPSHOT, so it can never publish a release.
 # - Run it from the branch whose snapshot you want (Actions > Snapshot > Run workflow > branch).

@@ -18,7 +18,7 @@ import com.queryeer.backend.api.PayloadMapper;
 import com.queryeer.backend.api.parse.IncrementalParseFunction;
 import com.queryeer.backend.api.parse.IncrementalParseSessionService;
 import com.queryeer.backend.api.parse.ParseSessionSnapshot;
-import com.queryeer.backend.core.JacksonPayloadMapper;
+import com.queryeer.backend.testkit.TestPayloadMapper;
 
 class SqlCompletionSupportTest
 {
@@ -32,7 +32,7 @@ class SqlCompletionSupportTest
     @Test
     void completeHandlesMissingSnapshotWithoutThrowing()
     {
-        PayloadMapper payloadMapper = new JacksonPayloadMapper();
+        PayloadMapper payloadMapper = new TestPayloadMapper();
         IncrementalParseSessionService parseSessions = new EmptyParseSessionService();
         SqlCompletionSupport.SqlCompletePayload payload = new SqlCompletionSupport.SqlCompletePayload("file-1", 4L, "sel", null, null, null, new SqlCompletionSupport.SqlCompleteCursor(1, 4), null);
 
@@ -56,7 +56,7 @@ class SqlCompletionSupportTest
                 new SqlCompletionSupport.SqlCompleteCursor(1, text.length() + 1), null);
         SqlCompletionSupport.SemanticCompletionRequest[] received = new SqlCompletionSupport.SemanticCompletionRequest[1];
 
-        Map<String, Object> result = assertInstanceOf(Map.class, SqlCompletionSupport.complete(new JacksonPayloadMapper(), new EmptyParseSessionService(), "pb", null, payload, request ->
+        Map<String, Object> result = assertInstanceOf(Map.class, SqlCompletionSupport.complete(new TestPayloadMapper(), new EmptyParseSessionService(), "pb", null, payload, request ->
         {
             received[0] = request;
             return List.of(Map.of("label", "jsonPath", "kind", "option"));
@@ -81,7 +81,7 @@ class SqlCompletionSupportTest
                 new SqlCompletionSupport.SqlCompleteTrigger("triggerCharacter", "'"));
 
         Map<String, Object> result = assertInstanceOf(Map.class,
-                SqlCompletionSupport.complete(new JacksonPayloadMapper(), new EmptyParseSessionService(), "pb", null, payload, request -> List.of(Map.of("label", "x", "kind", "value"))));
+                SqlCompletionSupport.complete(new TestPayloadMapper(), new EmptyParseSessionService(), "pb", null, payload, request -> List.of(Map.of("label", "x", "kind", "value"))));
 
         assertEquals(List.of(), result.get("items"));
     }
@@ -95,7 +95,7 @@ class SqlCompletionSupportTest
                 new SqlCompletionSupport.SqlCompleteCursor(1, text.length() + 1), null);
         SqlCompletionSupport.SemanticCompletionRequest[] received = new SqlCompletionSupport.SemanticCompletionRequest[1];
 
-        SqlCompletionSupport.complete(new JacksonPayloadMapper(), new EmptyParseSessionService(), "pb", null, payload, request ->
+        SqlCompletionSupport.complete(new TestPayloadMapper(), new EmptyParseSessionService(), "pb", null, payload, request ->
         {
             received[0] = request;
             return List.of();

@@ -1,7 +1,6 @@
 package com.queryeer.backend.plugin.payloadbuilder;
 
 import java.math.BigDecimal;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -32,8 +31,6 @@ import com.queryeer.backend.api.parse.IncrementalParseFunction;
 import com.queryeer.backend.api.parse.IncrementalParseSessionService;
 import com.queryeer.backend.api.parse.ParseSessionSnapshot;
 import com.queryeer.backend.contract.query.QueryLargeValueCell;
-import com.queryeer.backend.core.DefaultLargeValueStore;
-import com.queryeer.backend.core.JacksonPayloadMapper;
 import com.queryeer.backend.plugin.payloadbuilder.PayloadbuilderQueryEngineProvider.SessionHolder;
 import com.queryeer.backend.queryengine.jdbc.JdbcConnection;
 import com.queryeer.backend.queryengine.jdbc.JdbcConnections;
@@ -44,6 +41,8 @@ import com.queryeer.backend.queryengine.jdbc.JdbcSqlEditorServices;
 import com.queryeer.backend.queryengine.payloadbuilder.PayloadbuilderCatalogProviderContributor;
 import com.queryeer.backend.queryengine.payloadbuilder.PayloadbuilderCatalogSqlEditorServices;
 import com.queryeer.backend.queryengine.sql.parser.TreeSitterSqlParseFunction;
+import com.queryeer.backend.testkit.InMemoryLargeValueStore;
+import com.queryeer.backend.testkit.TestPayloadMapper;
 
 import se.kuseman.payloadbuilder.api.QualifiedName;
 import se.kuseman.payloadbuilder.api.catalog.Catalog;
@@ -74,7 +73,7 @@ class PayloadbuilderQueryEngineProviderTest
     private static final ConfigService NOOP_CONFIG = _ -> null;
     private static final JdbcRuntimeService JDBCRUNTIMESERVICE = Mockito.mock(JdbcRuntimeService.class);
     private static final JdbcSqlEditorServices JDBC_SQL_EDITOR_SERVICES = Mockito.mock(JdbcSqlEditorServices.class);
-    private static final PayloadMapper TEST_MAPPER = new JacksonPayloadMapper();
+    private static final PayloadMapper TEST_MAPPER = new TestPayloadMapper();
     private static final IncrementalParseSessionService PARSE_SESSIONS = Mockito.mock(IncrementalParseSessionService.class);
     private static final IncrementalParseFunction PARSE_FUNCTION = Mockito.mock(IncrementalParseFunction.class);
 
@@ -625,10 +624,10 @@ class PayloadbuilderQueryEngineProviderTest
     }
 
     @Test
-    void publishTupleVectorInChunksSpillsLargeComplexCells(@org.junit.jupiter.api.io.TempDir Path tempDir) throws Exception
+    void publishTupleVectorInChunksSpillsLargeComplexCells() throws Exception
     {
         ChunkRowsPublisher publisher = new ChunkRowsPublisher();
-        DefaultLargeValueStore store = new DefaultLargeValueStore(tempDir, 12, 7);
+        InMemoryLargeValueStore store = new InMemoryLargeValueStore(12, 7);
         store.registerExecution("exec-large", "file-large");
 
         TupleVector objectTuple = TupleVector.of(Schema.of(Column.of("objectText", ResolvedType.STRING)), ValueVector.literalString("abcdef", 1));

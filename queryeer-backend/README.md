@@ -7,6 +7,7 @@ Standalone Java backend reactor for Queryeer Desktop.
 - `backend-api`: plugin SPI and injected service interfaces
 - `backend-contract`: protocol DTOs/envelopes
 - `backend-core`: plugin runtime and startup validation
+- `backend-testkit`: published test support for backend plugins (`TestPayloadMapper`, `InMemoryLargeValueStore`), so a plugin's tests don't need `backend-core`
 - `backend-transport-stdio`: stdio protocol adapter scaffold
 - `backend-runner`: executable bootstrap/wiring
 - `backend-plugin-payloadbuilder`: payloadbuilder query engine plugin

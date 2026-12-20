@@ -15,9 +15,9 @@ import com.queryeer.backend.api.QueryPublisher;
 import com.queryeer.backend.api.SecuritySessionClosedException;
 import com.queryeer.backend.api.parse.IncrementalParseFunction;
 import com.queryeer.backend.api.parse.IncrementalParseSessionService;
-import com.queryeer.backend.core.JacksonPayloadMapper;
 import com.queryeer.backend.queryengine.payloadbuilder.PayloadbuilderCatalogProviderContributor;
 import com.queryeer.backend.queryengine.payloadbuilder.PayloadbuilderCatalogRetry;
+import com.queryeer.backend.testkit.TestPayloadMapper;
 
 import se.kuseman.payloadbuilder.api.QualifiedName;
 import se.kuseman.payloadbuilder.api.catalog.Catalog;
@@ -38,7 +38,7 @@ import se.kuseman.payloadbuilder.api.execution.ValueVector;
 class PayloadbuilderCatalogRetryTest
 {
     private static final ConfigService NOOP_CONFIG = _ -> null;
-    private static final PayloadMapper TEST_MAPPER = new JacksonPayloadMapper();
+    private static final PayloadMapper TEST_MAPPER = new TestPayloadMapper();
     private static final IncrementalParseSessionService PARSE_SESSIONS = Mockito.mock(IncrementalParseSessionService.class);
     private static final IncrementalParseFunction PARSE_FUNCTION = Mockito.mock(IncrementalParseFunction.class);
 

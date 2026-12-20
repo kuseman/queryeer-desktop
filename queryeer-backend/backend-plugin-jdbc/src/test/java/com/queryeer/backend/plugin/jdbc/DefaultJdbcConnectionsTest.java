@@ -21,13 +21,13 @@ import org.junit.jupiter.api.io.TempDir;
 import com.queryeer.backend.api.ConfigService;
 import com.queryeer.backend.api.PayloadMapper;
 import com.queryeer.backend.api.SettingsModule;
-import com.queryeer.backend.core.JacksonPayloadMapper;
 import com.queryeer.backend.queryengine.jdbc.JdbcConnection;
 import com.queryeer.backend.queryengine.jdbc.JdbcDialectRegistry;
+import com.queryeer.backend.testkit.TestPayloadMapper;
 
 class DefaultJdbcConnectionsTest
 {
-    private static final PayloadMapper PAYLOAD_MAPPER = new JacksonPayloadMapper();
+    private static final PayloadMapper PAYLOAD_MAPPER = new TestPayloadMapper();
 
     @Test
     void resolveInvalidInput()

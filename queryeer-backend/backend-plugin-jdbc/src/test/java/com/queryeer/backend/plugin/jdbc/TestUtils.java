@@ -11,7 +11,7 @@ import org.mockito.stubbing.Answer;
 
 import com.queryeer.backend.api.ConfigService;
 import com.queryeer.backend.api.SettingsModule;
-import com.queryeer.backend.core.MapperUtils;
+import com.queryeer.backend.testkit.TestPayloadMapper;
 
 public class TestUtils
 {
@@ -19,7 +19,7 @@ public class TestUtils
     {
         ConfigService configService = Mockito.mock(ConfigService.class);
         @SuppressWarnings("unchecked")
-        Map<String, Object> value = MapperUtils.MAPPER.readValue(connections, Map.class);
+        Map<String, Object> value = TestPayloadMapper.JSON_MAPPER.readValue(connections, Map.class);
         when(configService.getModule(DefaultJdbcConnections.MODULE_ID)).thenReturn(new SettingsModule(DefaultJdbcConnections.MODULE_ID, 0L, "2010-10-10T10:10:10Z", value));
         when(configService.materializeSecrets(any())).thenAnswer(new Answer<Object>()
         {
