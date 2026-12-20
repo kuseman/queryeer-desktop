@@ -1,4 +1,4 @@
-import { BackendNotReadyError } from "@queryeer/api/backend/BackendNotReadyError";
+import { isBackendNotReadyError } from "@queryeer/api/backend/BackendNotReadyError";
 import { getJdbcPluginContext } from "./jdbc-context";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
 import type {
@@ -87,7 +87,7 @@ export class JdbcNavigationStore {
       await this.doFetchAndApply(nodeId, node, true, requestGeneration, options);
     } catch (e) {
       if (!this.isCurrentRequest(nodeId, requestGeneration)) return;
-      if (e instanceof BackendNotReadyError) {
+      if (isBackendNotReadyError(e)) {
         this.updateNode(nodeId, { isLoading: false });
         return;
       }
@@ -142,7 +142,7 @@ export class JdbcNavigationStore {
       await this.doFetchAndApply(nodeId, node, node.isExpanded, requestGeneration);
     } catch (e) {
       if (!this.isCurrentRequest(nodeId, requestGeneration)) return;
-      if (e instanceof BackendNotReadyError) {
+      if (isBackendNotReadyError(e)) {
         this.updateNode(nodeId, { isLoading: false });
         return;
       }

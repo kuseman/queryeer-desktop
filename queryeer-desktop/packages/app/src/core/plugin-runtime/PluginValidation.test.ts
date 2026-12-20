@@ -1,13 +1,84 @@
 import { describe, expect, it } from "vitest";
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
 import type { PluginManifest } from "@queryeer/api/plugin/PluginManifest";
-import { planActivation } from "./PluginValidation";
+import { MOVED_PLUGIN_IDS, movedPluginIdVariants, planActivation, resolveDependencyId } from "./PluginValidation";
 
 function plugin(id: string, extra: Partial<PluginManifest> = {}): Plugin {
   return { manifest: { id, name: id, version: "1.0.0", kind: "feature", ...extra }, activate: () => {} };
 }
 
 const order = (plugins: Plugin[]) => planActivation(plugins).order.map((entry) => entry.manifest.id);
+
+describe("moved plugin ids", () => {
+  it("resolves an old engine id to the plugin that took it over, only when no plugin has the old id", () => {
+    expect(resolveDependencyId("core.queryengine.jdbc", new Set(["queryengine.jdbc"]))).toBe("queryengine.jdbc");
+    // Still built in: the old id is kept
+    expect(resolveDependencyId("core.queryengine.jdbc", new Set(["core.queryengine.jdbc", "queryengine.jdbc"])))
+      .toBe("core.queryengine.jdbc");
+    // Neither there: unchanged, so the plugin is skipped with the id it declared
+    expect(resolveDependencyId("core.queryengine.jdbc", new Set())).toBe("core.queryengine.jdbc");
+    expect(resolveDependencyId("other", new Set(["queryengine.jdbc"]))).toBe("other");
+    expect(MOVED_PLUGIN_IDS["core.queryengine.payloadbuilder.filesystem"]).toBe("queryengine.payloadbuilder");
+  });
+
+  it("lists a moved plugin's other ids, for isDependencyActive", () => {
+    expect(movedPluginIdVariants("queryengine.payloadbuilder")).toEqual([
+      "queryengine.payloadbuilder",
+      "core.queryengine.payloadbuilder",
+      "core.queryengine.payloadbuilder.filesystem",
+      "core.queryengine.payloadbuilder.http"
+    ]);
+    expect(movedPluginIdVariants("core.queryengine.payloadbuilder.http")).toContain("core.queryengine.payloadbuilder.filesystem");
+    expect(movedPluginIdVariants("other")).toEqual(["other"]);
+  });
+
+  it("resolves a new id to the built-in while the engines are still in core, without a warning", () => {
+    expect(resolveDependencyId("queryengine.jdbc", new Set(["core.queryengine.payloadbuilder.jdbc", "core.queryengine.jdbc"])))
+      .toBe("core.queryengine.jdbc");
+    expect(resolveDependencyId("queryengine.payloadbuilder", new Set(["core.queryengine.payloadbuilder"])))
+      .toBe("core.queryengine.payloadbuilder");
+
+    const plan = planActivation([plugin("dialect", { dependencies: ["queryengine.jdbc"] }), plugin("core.queryengine.jdbc")]);
+    expect(plan.order.map((entry) => entry.manifest.id)).toEqual(["core.queryengine.jdbc", "dialect"]);
+    expect(plan.warnings.get("dialect")).toBeUndefined();
+  });
+
+  it("activates a plugin released before the move after the engine plugin, with a warning", () => {
+    const plan = planActivation([
+      plugin("com.queryeer.jdbc.mysql", { dependencies: ["core.queryengine.jdbc"] }),
+      plugin("queryengine.jdbc")
+    ]);
+
+    expect(plan.order.map((entry) => entry.manifest.id)).toEqual(["queryengine.jdbc", "com.queryeer.jdbc.mysql"]);
+    expect(plan.skipped.size).toBe(0);
+    expect(plan.dependencies.get("com.queryeer.jdbc.mysql")).toEqual(new Set(["queryengine.jdbc"]));
+    expect(plan.warnings.get("com.queryeer.jdbc.mysql")).toEqual([
+      "Depends on core.queryengine.jdbc, which is now queryengine.jdbc: declare queryengine.jdbc instead"
+    ]);
+  });
+
+  it("merges old ids of one successor into one dependency, required if either was", () => {
+    const plan = planActivation([
+      plugin("catalog", {
+        dependencies: [{ id: "core.queryengine.payloadbuilder", optional: true }, "core.queryengine.payloadbuilder.filesystem"]
+      }),
+      plugin("queryengine.payloadbuilder")
+    ]);
+
+    expect(plan.requiredDependencies.get("catalog")).toEqual(["queryengine.payloadbuilder"]);
+  });
+
+  it("uses an optional old id when the successor is there, and skips a required one when neither is", () => {
+    const plan = planActivation([
+      plugin("catalog", { dependencies: [{ id: "core.queryengine.payloadbuilder", optional: true }] }),
+      plugin("dialect", { dependencies: ["core.queryengine.jdbc"] }),
+      plugin("queryengine.payloadbuilder")
+    ]);
+
+    expect(plan.dependencies.get("catalog")).toEqual(new Set(["queryengine.payloadbuilder"]));
+    expect(plan.skipped.get("dialect")).toBe("Missing dependency: core.queryengine.jdbc");
+  });
+});
 
 describe("planActivation", () => {
   it("orders by dependencies, in registration order otherwise", () => {

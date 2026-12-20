@@ -36,13 +36,14 @@ Issue references are written in full: `kuseman/queryeer-desktop#N` (core) and `k
 
 - [ ] Engine types move into `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api`; `@queryeer/api` drops them
 - [ ] `jdbcDialects`, `jdbcTreeActions`, `jdbcTreeContextMenu`, `payloadbuilderCatalog` leave the `PluginContext` type; `PluginHost` provides them through the services with a deprecation warning, and no longer imports from the engine folders
-- [ ] Frontend id aliases in the dependency check and `services` visibility (D3)
-- [ ] `RESERVED_ID_PREFIXES` without `queryengine.`
-- [ ] A clear message, with a way to install, when a file's engine plugin is missing (D6)
+- [x] Frontend id aliases in the dependency check, `isDependencyActive` and `services` visibility (D3): `MOVED_PLUGIN_IDS` / `resolveDependencyId` in `PluginValidation.ts`; old ids warn, and the new ids already resolve to the built-ins
+- [x] Developer folders: `core.` and the built-in backend ids (`BUILTIN_BACKEND_PLUGIN_IDS`, checked against `plugins/builtin` by a test) are reserved, not the `queryengine.` prefix
+- [x] A clear message, with a way to install, when a file's engine plugin is missing (D6): `core.queryengine/missing-engine-notice.ts`, once per file type or engine in a session, "Open Plugin Manager"
 - [ ] `backend-testkit` (`JacksonPayloadMapper`, `MapperUtils`, a `LargeValueStore` for tests), published with `backend-api`; the engine tests use it (D9)
-- [ ] Check persisted lists (disabled plugins, upgrade report, observability) for old frontend ids
-- [ ] `isBackendNotReadyError` instead of `instanceof` in `jdbc-navigation-store.ts`; CSS imports that work in a plugin bundle
-- [ ] Review with an unanchored subagent
+- [x] Persisted lists: disabled and uninstalled ids live in the lock document, which never held the built-ins; observability stores only its section; settings are keyed by module id, which the plugins keep. Nothing to migrate
+- [x] `isBackendNotReadyError` instead of `instanceof` in `jdbc-navigation-store.ts`; CSS: the moved plugins load `.css` as text and inject it, as MongoDB does (esbuild `--loader:.css=text`), no core change
+- [x] Reviewed by an unanchored subagent (the items above); fixed: the missing-engine message fired for each file a restored workspace opens (now only the file still active after 500 ms), two messages for one missing plugin, the docs promising a warning for old ids that 0.28 can't give (the old ids still exist), `isDependencyActive` across all of a moved plugin's ids
+- [ ] The missing-engine message bypasses `pluginToastGate` on a version's first start; fine while the engines are bundled, revisit in 0.29
 
 ## 3. Plugins repository: publishing (D11)
 

@@ -325,6 +325,16 @@ describe("JdbcNavigationStore", () => {
     expect(store.getNode("conn-a::__root__")?.loadError).toBeUndefined();
   });
 
+  it("expandNode recognises a not-ready error from another copy of the API, as when bundled in a plugin", async () => {
+    mocks.getConfiguredJdbcConnectionsMock.mockReturnValue([connA]);
+    // Not this module's class: only the code says what it is
+    mocks.invokeMock.mockRejectedValue(Object.assign(new Error("not ready"), { code: "BACKEND_NOT_READY" }));
+    store.loadConnectionRoots();
+    await store.expandNode("conn-a::__root__");
+    expect(store.getNode("conn-a::__root__")?.isLoading).toBe(false);
+    expect(store.getNode("conn-a::__root__")?.loadError).toBeUndefined();
+  });
+
   it("handles null children from backend", async () => {
     mocks.getConfiguredJdbcConnectionsMock.mockReturnValue([connA]);
     mocks.invokeMock.mockResolvedValue([{ id: "id", name: "test", kind: "tables_folder", nodeType: "folder", children: null, attributes: {} }]);

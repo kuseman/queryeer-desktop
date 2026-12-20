@@ -27,6 +27,7 @@ import type { SymbolAction } from "./symbol-action-types";
 import { SymbolActionsSettingsEditor } from "./symbol-action-settings";
 import { onCoreSettingsServiceInitialized } from "../core.settings/service";
 import { querySessionKey, toQueryOutputSessionId } from "./query-session";
+import { registerMissingEngineNotice } from "./missing-engine-notice";
 
 void React;
 
@@ -139,6 +140,7 @@ export const coreQueryEnginePlugin: Plugin = {
     getQueryViewStateStore().initialize(context.files);
     registerQueryPlanOutput(context);
     registerQueryPlanActions(context);
+    registerMissingEngineNotice(context);
 
     const getActiveQueryFile = () => {
       const fileId = context.fileMediator.getActiveFileId();
