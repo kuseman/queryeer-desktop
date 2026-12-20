@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { JdbcConnections } from "@queryeer/api/queryengine/JdbcService";
+import type { JdbcConnections } from "@queryeer/jdbc-api";
 import type { PayloadbuilderCatalogPanelProps } from "../core.queryengine.payloadbuilder/catalog-contributions";
 import { registerPayloadbuilderCatalogContribution } from "../core.queryengine.payloadbuilder/catalog-contributions";
 import { Select } from "../core.queryengine.payloadbuilder/payloadbuilder-components";

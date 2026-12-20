@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
-import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
+import { JDBC_SERVICE } from "@queryeer/jdbc-api";
 import { PluginServiceHost } from "../../core/plugin-runtime/plugin-services";
 import { getJdbcDialect, registerJdbcDialect } from "./jdbc-dialect-registry";
 import { getJdbcTreeContextMenuRegistry, resetJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
@@ -199,7 +199,6 @@ function createContext(): PluginContext {
     quickcommand: { registerProvider: vi.fn(), open: mocks.openQuickCommandMock },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
-    jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },
     jdbcDrivers: {
       registerDriver: vi.fn(),
       listDrivers: vi.fn(() => []),
@@ -212,8 +211,6 @@ function createContext(): PluginContext {
       restartBackend: vi.fn(async () => undefined),
       openDriverSettings: vi.fn()
     },
-    jdbcDialects: { registerDialect: vi.fn(() => ({ dispose: vi.fn() })) },
-    jdbcTreeActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     symbolActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     tableActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     whenExpressions: {
@@ -261,7 +258,6 @@ function createContext(): PluginContext {
       registerSignatureHelpProvider: vi.fn(() => ({ dispose: vi.fn() })),
       registerDiagnosticsProvider: vi.fn(() => ({ dispose: vi.fn() }))
     },
-    payloadbuilderCatalog: { registerContribution: vi.fn() }
   };
 }
 
@@ -316,7 +312,7 @@ describe("core.queryengine.jdbc plugin integration", () => {
       .forPlugin({ id: "dialect", name: "Dialect", version: "1.0.0" }, (id) => id === provider.id)
       .require(JDBC_SERVICE);
     expect(Object.keys(jdbc).sort()).toEqual(["connections", "dialects", "treeActions", "treeContextMenu"]);
-    // The same registry as the deprecated context.jdbcDialects
+    // The same registry older plugins reach through the removed context.jdbcDialects
     const registration = jdbc.dialects.registerDialect({ dialectId: "service-test" });
     expect(getJdbcDialect("service-test")).toEqual({ dialectId: "service-test" });
     registration.dispose();

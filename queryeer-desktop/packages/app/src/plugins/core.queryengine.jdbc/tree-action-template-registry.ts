@@ -2,7 +2,7 @@ import type { Disposable } from "@queryeer/api/editor/EditorApi";
 import type {
   JdbcTreeActionRegistry,
   TreeActionTemplateContribution
-} from "@queryeer/api/settings/TreeActionTemplateContribution.js";
+} from "@queryeer/jdbc-api";
 
 export type { TreeActionTemplateContribution };
 
@@ -11,7 +11,7 @@ const listeners = new Set<() => void>();
 
 /**
  * Adds a template, replacing one with the same id. Disposing removes it unless a later registration replaced it.
- * Plugins reach this through `context.jdbcTreeActions.registerTemplate`.
+ * Plugins reach this through `context.services.require(JDBC_SERVICE).treeActions.registerTemplate`.
  */
 export function registerTreeActionTemplate(contribution: TreeActionTemplateContribution): Disposable {
   templatesById.set(contribution.id, contribution);
@@ -42,7 +42,7 @@ export function subscribeTreeActionTemplates(listener: () => void): () => void {
   };
 }
 
-/** The `context.jdbcTreeActions` every plugin gets. */
+/** The `treeActions` of the JDBC engine's service (`JDBC_SERVICE`). */
 export function createJdbcTreeActionRegistry(): JdbcTreeActionRegistry {
   return { registerTemplate: registerTreeActionTemplate };
 }

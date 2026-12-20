@@ -16,7 +16,7 @@ import { JDBC_NAV_DB_KEY, type JdbcSelectedDatabase, type JdbcTreeNode } from ".
 import { writeJdbcContextMetadata, initJdbcFileBinding } from "./jdbc-metadata";
 import { createJdbcDatabaseQuickCommandProvider } from "./jdbc-database-quick-command";
 import { JdbcPanel } from "./JdbcPanel";
-import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
+import { JDBC_SERVICE } from "@queryeer/jdbc-api";
 import { getJdbcTreeContextMenuRegistry } from "./jdbc-tree-context-menu-registry";
 import { createJdbcDialectRegistry, jdbcDialectQueryPlanCompare, jdbcDialectSupportsQueryPlan, subscribeJdbcDialects } from "./jdbc-dialect-registry";
 import { createJdbcTreeActionRegistry } from "./tree-action-template-registry";

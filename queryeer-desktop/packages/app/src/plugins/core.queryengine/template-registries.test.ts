@@ -31,7 +31,7 @@ describe("context.symbolActions", () => {
   });
 });
 
-describe("context.jdbcTreeActions", () => {
+describe("the JDBC engine's tree action templates", () => {
   it("disposing removes the template and notifies, unless a later registration replaced it", () => {
     const registry = createJdbcTreeActionRegistry();
     const listener = vi.fn();

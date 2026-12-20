@@ -3,13 +3,13 @@ import type {
   PayloadbuilderCatalogContribution,
   PayloadbuilderCatalogPanelProps,
   PayloadbuilderCatalogRegistry,
-} from "@queryeer/api/queryengine/PayloadbuilderCatalogExtension.js";
+} from "@queryeer/payloadbuilder-api";
 
 export type { PayloadbuilderCatalogContribution, PayloadbuilderCatalogPanelProps };
 
 /** Queryeer's own catalogs. */
 const builtinsByCatalogId = new Map<string, PayloadbuilderCatalogContribution>();
-/** Catalogs from plugins (`context.payloadbuilderCatalog`); one with a built-in's id replaces it while registered. */
+/** Catalogs from plugins (`PAYLOADBUILDER_SERVICE`'s `catalogs`); one with a built-in's id replaces it while registered. */
 const pluginContributionsByCatalogId = new Map<string, PayloadbuilderCatalogContribution>();
 const listeners = new Set<() => void>();
 

@@ -1,4 +1,4 @@
-import type { Disposable } from "../editor/EditorApi.js";
+import type { Disposable } from "@queryeer/api/editor/EditorApi.js";
 import type { TreeAction } from "./TreeActionSettings.js";
 
 export type TreeActionTemplateContribution = {

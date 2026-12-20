@@ -10,7 +10,7 @@ import {
   type JdbcConnectionDefinition
 } from "./jdbc-settings";
 import { getJdbcDialect, subscribeJdbcDialects } from "./jdbc-dialect-registry";
-import type { JdbcConnectionSetupDefinition } from "@queryeer/api/queryengine/JdbcDialectExtension.js";
+import type { JdbcConnectionSetupDefinition } from "@queryeer/jdbc-api";
 import {
   JdbcConnectionFieldsForm,
   fieldsSubtitle,

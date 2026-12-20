@@ -239,7 +239,6 @@ function createContext(args: {
     },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
-    jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },
     jdbcDrivers: {
       registerDriver: vi.fn(),
       listDrivers: vi.fn(() => []),
@@ -252,8 +251,6 @@ function createContext(args: {
       restartBackend: vi.fn(async () => undefined),
       openDriverSettings: vi.fn()
     },
-    jdbcDialects: { registerDialect: vi.fn(() => ({ dispose: vi.fn() })) },
-    jdbcTreeActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     symbolActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     tableActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     whenExpressions: {
@@ -287,7 +284,6 @@ function createContext(args: {
       registerSignatureHelpProvider: vi.fn(() => ({ dispose: vi.fn() })),
       registerDiagnosticsProvider: vi.fn(() => ({ dispose: vi.fn() }))
     },
-    payloadbuilderCatalog: { registerContribution: vi.fn() }
   };
 }
 

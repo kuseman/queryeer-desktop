@@ -162,7 +162,6 @@ function createHarness(): Harness {
     quickcommand: { registerProvider: vi.fn(), open: vi.fn() },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
-    jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },
     outline: {
       registerOutlineProvider: vi.fn(),
       registerSupplementaryOutlineProvider: vi.fn(),
@@ -197,7 +196,6 @@ function createHarness(): Harness {
       listTools: vi.fn(() => []),
       invokeTool: vi.fn(async () => ({ ok: false }))
     },
-    payloadbuilderCatalog: { registerContribution: vi.fn() }
   } as unknown as PluginContext;
 
   return {

@@ -147,7 +147,6 @@ function createContext(file?: FileEntity) {
     quickcommand: { registerProvider: vi.fn(), open: vi.fn() },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
-    jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },
     jdbcDrivers: {
       registerDriver: vi.fn(),
       listDrivers: vi.fn(() => []),
@@ -160,8 +159,6 @@ function createContext(file?: FileEntity) {
       restartBackend: vi.fn(async () => undefined),
       openDriverSettings: vi.fn()
     },
-    jdbcDialects: { registerDialect: vi.fn(() => ({ dispose: vi.fn() })) },
-    jdbcTreeActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     symbolActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     tableActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     whenExpressions: {
@@ -211,7 +208,6 @@ function createContext(file?: FileEntity) {
       listTools: vi.fn(() => []),
       invokeTool: vi.fn(async () => ({ ok: false }))
     },
-    payloadbuilderCatalog: { registerContribution: vi.fn() }
   } satisfies PluginContext;
 
   return {

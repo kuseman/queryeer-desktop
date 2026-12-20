@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@queryeer/api": "^0.27.0",
+    "@queryeer/payloadbuilder-api": "^0.27.0",
     "@types/react": "^18.3.31",
     "esbuild": "^0.28.2",
     "react": "^18.3.1",

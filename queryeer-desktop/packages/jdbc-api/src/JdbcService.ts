@@ -1,7 +1,7 @@
-import type { ServiceKey } from "../plugin/PluginServices.js";
+import type { ServiceKey } from "@queryeer/api/plugin/PluginServices.js";
 import type { JdbcDialectRegistry } from "./JdbcDialectExtension.js";
 import type { JdbcTreeContextMenuRegistry } from "./JdbcTreeContextMenuExtension.js";
-import type { JdbcTreeActionRegistry } from "../settings/TreeActionTemplateContribution.js";
+import type { JdbcTreeActionRegistry } from "./TreeActionTemplateContribution.js";
 
 /**
  * What the JDBC query engine offers the plugins that depend on it (`core.queryengine.jdbc` in the manifest's

@@ -1,4 +1,4 @@
-import type { ServiceKey } from "../plugin/PluginServices.js";
+import type { ServiceKey } from "@queryeer/api/plugin/PluginServices.js";
 import type { PayloadbuilderCatalogRegistry } from "./PayloadbuilderCatalogExtension.js";
 
 /**

@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
-import type { Disposable } from "../editor/EditorApi.js";
-import type { SecretRefValue } from "../security/Security.js";
-import type { QueryPlanCompareSupport } from "./NativeQueryEngineExtension.js";
+import type { Disposable } from "@queryeer/api/editor/EditorApi.js";
+import type { SecretRefValue } from "@queryeer/api/security/Security.js";
+import type { QueryPlanCompareSupport } from "@queryeer/api/queryengine/NativeQueryEngineExtension.js";
 
 /**
  * The type of a connection form field. A dialect defines its fields in its backend `JdbcDialect.connectionSetup()`,

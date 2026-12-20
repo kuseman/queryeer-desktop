@@ -22,9 +22,6 @@ import { TimeSeriesChart } from "../../plugins/core.timeseries/TimeSeriesChart";
 import type { ContextValues } from "../../plugins/core.commands/context-values";
 import { movedPluginIdVariants, planActivation } from "./PluginValidation";
 import { getFileStateRegistry } from "./FileStateRegistryImpl";
-import { getJdbcTreeContextMenuRegistry } from "../../plugins/core.queryengine.jdbc/jdbc-tree-context-menu-registry";
-import { createJdbcDialectRegistry } from "../../plugins/core.queryengine.jdbc/jdbc-dialect-registry";
-import { createJdbcTreeActionRegistry } from "../../plugins/core.queryengine.jdbc/tree-action-template-registry";
 import { createSymbolActionRegistry } from "../../plugins/core.queryengine/symbol-action-template-registry";
 import { createTableActionRegistry } from "../../plugins/core.queryengine.output.table/table-action-template-registry";
 import { createWhenExpressionRegistry } from "../../plugins/core.commands/when-expression-variable-registry";
@@ -37,7 +34,7 @@ import { registerChangelog } from "../../plugins/core.about/about-service.js";
 import { toDisposable } from "./disposables";
 import { attributeContext, ContributionOwnership, type ContributionOwners } from "./ContributionOwnership";
 import { getNotificationService } from "../../plugins/core.notification/notification-service";
-import { createPayloadbuilderCatalogRegistry } from "../../plugins/core.queryengine.payloadbuilder/catalog-contributions";
+import { defineDeprecatedEngineMembers } from "./deprecated-engine-members";
 import { JdbcDriverRegistryHost } from "../../renderer/plugins/jdbc-driver-registry";
 import type {
   JdbcDriverSubscriber,
@@ -220,9 +217,6 @@ export class PluginHost {
       editors: this.extensionRegistry.createEditorRegistry(),
       contextMenu: this.extensionRegistry.createContextMenuRegistry(),
       tableOutputContextMenu: this.extensionRegistry.createTableOutputContextMenuRegistry(),
-      jdbcTreeContextMenu: getJdbcTreeContextMenuRegistry(),
-      jdbcDialects: createJdbcDialectRegistry(),
-      jdbcTreeActions: createJdbcTreeActionRegistry(),
       symbolActions: createSymbolActionRegistry(),
       tableActions: createTableActionRegistry(),
       whenExpressions: createWhenExpressionRegistry(),
@@ -233,7 +227,6 @@ export class PluginHost {
       notifications: getNotificationService(),
       assistant: this.extensionRegistry.createAssistantRegistry(),
       queryEngines: createNativeQueryEngineRegistry(this.extensionRegistry.createFilesRegistry()),
-      payloadbuilderCatalog: createPayloadbuilderCatalogRegistry(),
       editorLanguages: {
         registerMimeType: registerMonacoLanguageIdForMimeType,
         registerLanguage: registerEditorLanguage,
@@ -298,7 +291,7 @@ export class PluginHost {
       // An engine's old and new ids (MOVED_PLUGIN_IDS) ask about the same plugin
       const isDependencyActive = (dependencyId: string) =>
         movedPluginIdVariants(dependencyId).some((id) => activeDependencies.has(id));
-      const context: PluginContext = attributeContext({
+      const context: PluginContext = defineDeprecatedEngineMembers(attributeContext({
         ...sharedContext,
         plugin: identity,
         isDependencyActive,
@@ -315,7 +308,7 @@ export class PluginHost {
         // One-time task ids are per plugin
         settings: { ...sharedContext.settings, runOnce: (id, run) => runCoreSettingsOnce(`${pluginId}/${id}`, run) },
         jdbcDrivers: this.jdbcDriverRegistry.createRegistry(pluginId)
-      }, pluginId, this.contributionOwnership);
+      }, pluginId, this.contributionOwnership));
       const activationStart = performance.now();
       try {
         await plugin.activate(context);

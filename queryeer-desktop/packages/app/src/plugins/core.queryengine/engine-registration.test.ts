@@ -162,7 +162,6 @@ function createContext(file: FileEntity): PluginContext {
     quickcommand: { registerProvider: vi.fn(), open: vi.fn() },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
-    jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },
     jdbcDrivers: {
       registerDriver: vi.fn(),
       listDrivers: vi.fn(() => []),
@@ -175,8 +174,6 @@ function createContext(file: FileEntity): PluginContext {
       restartBackend: vi.fn(async () => undefined),
       openDriverSettings: vi.fn()
     },
-    jdbcDialects: { registerDialect: vi.fn(() => ({ dispose: vi.fn() })) },
-    jdbcTreeActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     symbolActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     tableActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     whenExpressions: {
@@ -222,7 +219,6 @@ function createContext(file: FileEntity): PluginContext {
       registerSignatureHelpProvider: vi.fn(() => ({ dispose: vi.fn() })),
       registerDiagnosticsProvider: vi.fn(() => ({ dispose: vi.fn() }))
     },
-    payloadbuilderCatalog: { registerContribution: vi.fn() }
   };
 }
 

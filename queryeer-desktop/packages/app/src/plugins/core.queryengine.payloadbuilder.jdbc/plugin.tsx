@@ -1,5 +1,5 @@
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
-import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
+import { JDBC_SERVICE } from "@queryeer/jdbc-api";
 import { registerPayloadbuilderJdbcCatalogContribution } from "./payloadbuilder-jdbc-catalog-contribution";
 
 export const coreQueryEnginePayloadbuilderJdbcPlugin: Plugin = {

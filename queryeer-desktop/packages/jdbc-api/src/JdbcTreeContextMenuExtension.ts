@@ -1,4 +1,4 @@
-import type { Disposable } from "../editor/EditorApi.js";
+import type { Disposable } from "@queryeer/api/editor/EditorApi.js";
 export type JdbcTreeContextMenuContribution<TNode = unknown> = {
   id: string;
   label: string;

@@ -123,10 +123,12 @@ jobs:
           # Example plugins list @queryeer/api twice (peerDependencies and devDependencies), as ^<version>; the
           # plugin guide's JSON snippets use that for the dependency and >=<version> <1.0.0 for the manifest's apiVersions.
           FILES=(plugins-examples/*/package.json DEVELOPMENT-PLUGIN.md)
-          KEY='"(@queryeer/api|apiVersion)": "'
+          # And the engine packages (@queryeer/jdbc-api, @queryeer/payloadbuilder-api), versioned with @queryeer/api while
+          # they are in this repository (documentation/RELEASE_0.28_TODO.md: remove when they leave)
+          KEY='"(@queryeer/api|@queryeer/jdbc-api|@queryeer/payloadbuilder-api|apiVersion)": "'
           EXPECTED=$(cat "${FILES[@]}" | grep -cE "${KEY}([~^]?[0-9]+\.[0-9]+\.[0-9]+|>=[0-9]+\.[0-9]+\.[0-9]+ <1\.0\.0)\"")
           sed -i -E -e "s#(${KEY})\^[0-9]+\.[0-9]+\.[0-9]+\"#\1${NEW_RANGE}\"#g" -e "s#(${KEY})>=[0-9]+\.[0-9]+\.[0-9]+ <1\.0\.0\"#\1${NEW_API_RANGE}\"#g" "${FILES[@]}"
-          UPDATED=$(cat "${FILES[@]}" | grep -cF -e "\"@queryeer/api\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_API_RANGE}\"")
+          UPDATED=$(cat "${FILES[@]}" | grep -cF -e "\"@queryeer/api\": \"${NEW_RANGE}\"" -e "\"@queryeer/jdbc-api\": \"${NEW_RANGE}\"" -e "\"@queryeer/payloadbuilder-api\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_API_RANGE}\"")
           if [ "${EXPECTED}" -eq 0 ] || [ "${UPDATED}" -ne "${EXPECTED}" ]; then
             grep -nE "${KEY}" "${FILES[@]}" || true
             echo "::error::Expected ${EXPECTED} @queryeer/api ranges to become ${NEW_RANGE}, found ${UPDATED}"
