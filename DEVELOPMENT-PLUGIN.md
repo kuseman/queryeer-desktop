@@ -549,7 +549,7 @@ copy-item -Recurse .\dist\ "$env:APPDATA\queryeer-desktop\plugins\my-plugin"
 # 7. Launch Queryeer — the plugin is discovered and activated automatically
 ```
 
-A plugin that extends a query engine also installs that engine's API package (since 0.24), versioned with `@queryeer/api`: `@queryeer/jdbc-api` for JDBC dialects, drivers and tree contributions, `@queryeer/payloadbuilder-api` for payloadbuilder catalogs. For now they re-export those types from `@queryeer/api`; import them from the engine package, and the imports stay the same when the definitions move there.
+A plugin that extends a query engine also installs that engine's API package (since 0.24), versioned with `@queryeer/api`: `@queryeer/jdbc-api` for JDBC dialects, drivers and tree contributions, `@queryeer/payloadbuilder-api` for payloadbuilder catalogs. Since 0.28 the definitions live in these packages and `@queryeer/api` no longer has them; the JDBC driver types stay in `@queryeer/api` (`context.jdbcDrivers` is Queryeer's), and `@queryeer/jdbc-api` re-exports them.
 
 ZIP archives can also be placed directly in the same managed plugins directory.
 
@@ -2190,7 +2190,7 @@ Both:
 Frontend:
 
 - **Services between plugins** (§3.3.4): `context.services` with `provide`, `get` and `require`, and `serviceKey<T>(id)`. The JDBC and payloadbuilder engines offer `JDBC_SERVICE` (`@queryeer/jdbc-api`) and `PAYLOADBUILDER_SERVICE` (`@queryeer/payloadbuilder-api`).
-- **Deprecated:** `context.jdbcDialects`, `context.jdbcTreeActions`, `context.jdbcTreeContextMenu` and `context.payloadbuilderCatalog`. They still work in 0.27, on the same registries as the services. The release that moves the JDBC and payloadbuilder engines out of Queryeer removes them from the `PluginContext` type; they keep working at runtime, with a warning in the log, until a later release (1.0 at the latest). Move to the services:
+- **Deprecated:** `context.jdbcDialects`, `context.jdbcTreeActions`, `context.jdbcTreeContextMenu` and `context.payloadbuilderCatalog`. They still work in 0.27, on the same registries as the services. Since 0.28 they are no longer in the `PluginContext` type; they keep working at runtime, through the services and with a warning in the Console panel, until a later release (1.0 at the latest). Move to the services:
 
   | Before | Since 0.27 |
   |--------|------------|
@@ -2225,7 +2225,8 @@ Frontend:
 - **Accent colours** (§7.1): a tab header style returns `accentColor`, e.g. its connection's colour, and Queryeer draws it as a bar on the tab and on the file's row in the explorer. Before 0.28 a style set the host's class `tab-accent` and the inline style `--tab-accent-color`; that still works, in the explorer too. A plugin with its own class and variable (MongoDB's `qmongo-tab-accent` up to 0.5) colours only its tabs: switch to `accentColor`. `layout.listTabHeaderStyles()` lists the styles, as the explorer uses them.
 - **The query engines' plugin ids:** the JDBC and Payloadbuilder engines are leaving Queryeer for their own plugins, whose ids are `queryengine.jdbc` and `queryengine.payloadbuilder`, as their backends' already are. Declare those in the frontend `dependencies` (and `isDependencyActive`); they also find the engines while they are still built in. The old ids (`core.queryengine.jdbc`, `core.queryengine.payloadbuilder`, and `.payloadbuilder.jdbc`, `.filesystem`, `.http`) keep working through the 0.x series; once the engines are plugins (0.29) each one gives a warning in Observability. The engines' settings module ids, metadata keys and the `jdbc` engine id don't change.
 - **Developer folders:** a developer folder can use a `queryengine.*` id; only `core.*` and the built-in backend plugins' own ids are refused.
-- **Tests:** a fake `components` needs `Button`, `Select` and `TextField`. A fake `window.appShell` that must be a whole `ShellApi` needs `appendQueryHistory`, `listQueryHistory`, `getQueryHistoryPlans`, `removeQueryHistory`, `clearQueryHistory` and `configureQueryHistory`.
+- **The engines' types and context members** (the first step of the engines becoming plugins): the JDBC and payloadbuilder types are defined in `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api`, no longer in `@queryeer/api` (`@queryeer/api/queryengine/Jdbc*` except `JdbcDriverExtension`, `Payloadbuilder*`, `@queryeer/api/settings/TreeAction*`). Import them from the packages, as they recommended since 0.24. `context.jdbcDialects`, `jdbcTreeActions`, `jdbcTreeContextMenu` and `payloadbuilderCatalog` left the `PluginContext` type: use the engines' services (§18's table). At runtime they still work for plugins built against an older API, through the services, so only with a dependency on the engine; each warns once in the Console panel.
+- **Tests:** a fake `components` needs `Button`, `Select` and `TextField`; a fake `PluginContext` no longer has the four engine members. A fake `window.appShell` that must be a whole `ShellApi` needs `appendQueryHistory`, `listQueryHistory`, `getQueryHistoryPlans`, `removeQueryHistory`, `clearQueryHistory` and `configureQueryHistory`.
 
 Backend:
 

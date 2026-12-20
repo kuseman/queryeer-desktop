@@ -1,8 +1,9 @@
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
-import type {
-  PayloadbuilderCatalogContribution,
-  PayloadbuilderCatalogPanelProps
-} from "@queryeer/api/queryengine/PayloadbuilderCatalogExtension";
+import {
+  PAYLOADBUILDER_SERVICE,
+  type PayloadbuilderCatalogContribution,
+  type PayloadbuilderCatalogPanelProps
+} from "@queryeer/payloadbuilder-api";
 import { WeatherCatalogPanel, injectWeatherCatalogStyles } from "./WeatherCatalogPanel.js";
 
 const weatherCatalogContribution: PayloadbuilderCatalogContribution = {
@@ -29,12 +30,13 @@ export const weatherCatalogPlugin: Plugin = {
     version: "0.1.0",
     kind: "feature",
     description: "A Payloadbuilder catalog example contributing a fake table and table-valued function",
-    dependencies: ["core.queryengine.payloadbuilder"],
+    dependencies: ["queryengine.payloadbuilder"],
     requiredCapabilities: ["query.engine.payloadbuilder"]
   },
   activate: (context) => {
     injectWeatherCatalogStyles();
 
-    context.payloadbuilderCatalog.registerContribution(weatherCatalogContribution);
+    // The payloadbuilder engine's catalog registry, through its service (a dependency on queryengine.payloadbuilder)
+    context.services.require(PAYLOADBUILDER_SERVICE).catalogs.registerContribution(weatherCatalogContribution);
   }
 };

@@ -1,4 +1,4 @@
-import type { JdbcTreeNodeContributor } from "@queryeer/api/queryengine/JdbcTreeContributionExtension.js";
+import type { JdbcTreeNodeContributor } from "@queryeer/jdbc-api";
 
 const DEFAULT_ICONS: Record<string, string> = {
   connection: "⊙",

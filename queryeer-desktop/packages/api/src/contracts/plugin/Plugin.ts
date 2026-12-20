@@ -16,9 +16,7 @@ import type { EditorRegistry, FrameworkEditorProps } from "../editor/EditorCapab
 import type { ContextMenuRegistry, ContextMenuSurfaceProps } from "../extensions/ContextMenuExtension.js";
 import type { ComboboxProps } from "../components/Combobox.js";
 import type { ButtonComponent, SelectComponent, TextFieldComponent } from "../components/Controls.js";
-import type { PayloadbuilderCatalogRegistry } from "../queryengine/PayloadbuilderCatalogExtension.js";
 import type { TableOutputContextMenuRegistry } from "../queryengine/TableOutputContextMenuExtension.js";
-import type { JdbcTreeContextMenuRegistry } from "../queryengine/JdbcTreeContextMenuExtension.js";
 import type { GraphHandleProps, GraphNodeTypeRegistry } from "../graph/GraphNodeTypeExtension.js";
 import type { GraphDocumentService } from "../graph/GraphDocumentService.js";
 import type { AboutExtension } from "../extensions/AboutExtension.js";
@@ -30,7 +28,6 @@ import type { PluginMetadataCache } from "./MetadataCache.js";
 import type { PluginServices } from "./PluginServices.js";
 import type { TimeSeriesChartProps, TimeSeriesRegistry } from "./TimeSeries.js";
 import type { JdbcDriverRegistry } from "../queryengine/JdbcDriverExtension.js";
-import type { JdbcDialectRegistry } from "../queryengine/JdbcDialectExtension.js";
 import type { NativeQueryEngineRegistry } from "../queryengine/NativeQueryEngineExtension.js";
 import type { EditorLanguageRegistry } from "../editor/EditorLanguageExtension.js";
 import type {
@@ -42,7 +39,6 @@ import type { PluginLog } from "./PluginLog.js";
 import type { ExpressionFunctionRegistry } from "../expressions/ExpressionRuntime.js";
 import type { SymbolActionRegistry } from "../queryengine/SymbolActionTemplateContribution.js";
 import type { TableActionRegistry } from "../settings/TableActionTemplateContribution.js";
-import type { JdbcTreeActionRegistry } from "../settings/TreeActionTemplateContribution.js";
 import type {
   CollectionSettingsListEditorProps,
   PasswordFieldInputProps,
@@ -103,23 +99,11 @@ export type PluginContext = {
   editors: EditorRegistry;
   contextMenu: ContextMenuRegistry;
   tableOutputContextMenu: TableOutputContextMenuRegistry;
-  /** @deprecated Since 0.27: `context.services.require(JDBC_SERVICE).treeContextMenu` (`@queryeer/jdbc-api`). */
-  jdbcTreeContextMenu: JdbcTreeContextMenuRegistry;
   /**
    * JDBC drivers Queryeer downloads and manages for this plugin, after the user approves them. Stays in core: drivers
    * are process-wide, and approvals belong to the plugin that registers the driver.
    */
   jdbcDrivers: JdbcDriverRegistry;
-  /**
-   * Frontend additions for JDBC dialects: a custom connection form, its subtitle and validation, query plan support.
-   * @deprecated Since 0.27: `context.services.require(JDBC_SERVICE).dialects` (`@queryeer/jdbc-api`).
-   */
-  jdbcDialects: JdbcDialectRegistry;
-  /**
-   * Templates for the user's JDBC tree actions (Settings → Tree Actions).
-   * @deprecated Since 0.27: `context.services.require(JDBC_SERVICE).treeActions` (`@queryeer/jdbc-api`).
-   */
-  jdbcTreeActions: JdbcTreeActionRegistry;
   /** Templates for the user's symbol actions (Settings → Symbol Actions). */
   symbolActions: SymbolActionRegistry;
   /** Templates for the user's table actions (Settings → Table Actions), on rows of the result grid. Since 0.27. */
@@ -135,8 +119,6 @@ export type PluginContext = {
   notifications: NotificationService;
   assistant: AssistantRegistry;
   queryEngines: NativeQueryEngineRegistry;
-  /** @deprecated Since 0.27: `context.services.get(PAYLOADBUILDER_SERVICE)?.catalogs` (`@queryeer/payloadbuilder-api`). */
-  payloadbuilderCatalog: PayloadbuilderCatalogRegistry;
   editorLanguages: EditorLanguageRegistry;
   components: {
     FrameworkEditor: ComponentType<FrameworkEditorProps>;

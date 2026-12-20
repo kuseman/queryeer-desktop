@@ -1,13 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Plugin, PluginContext, PluginIdentity } from "@queryeer/api/plugin/Plugin";
 import { serviceKey } from "@queryeer/api/plugin/PluginServices";
-import { JDBC_SERVICE } from "@queryeer/api/queryengine/JdbcService";
-import { PAYLOADBUILDER_SERVICE } from "@queryeer/api/queryengine/PayloadbuilderService";
 import { PluginServiceHost } from "./plugin-services";
 import { PluginHost } from "./PluginHost";
+import { clearConsoleLogEntries, getConsoleLogEntries } from "../../plugins/core.panel.console/console-state";
 
 type Greeter = { greet(): string };
 const GREETER = serviceKey<Greeter>("test.greeter");
+// The engines' service keys, as @queryeer/jdbc-api and @queryeer/payloadbuilder-api define them; core doesn't depend on those
+const JDBC_SERVICE = serviceKey<{ dialects: unknown }>("queryengine.jdbc");
+const PAYLOADBUILDER_SERVICE = serviceKey<{ catalogs: unknown }>("queryengine.payloadbuilder");
+const engineService = { dialects: { registerDialect: () => ({ dispose: () => undefined }) } };
 
 const identity = (id: string): PluginIdentity => ({ id, name: id, version: "1.0.0" });
 
@@ -174,12 +177,7 @@ describe("PluginHost services", () => {
     host.register({
       manifest: { id: "queryengine.jdbc", name: "JDBC", version: "0.28.0", kind: "feature" },
       activate: (context) => {
-        context.services.provide(JDBC_SERVICE, () => ({
-          dialects: { registerDialect: () => ({ dispose: () => undefined }) },
-          treeActions: context.jdbcTreeActions,
-          treeContextMenu: context.jdbcTreeContextMenu,
-          connections: { list: () => [], listDatabases: async () => [] }
-        }) as never);
+        context.services.provide(JDBC_SERVICE, () => engineService);
       }
     });
 
@@ -203,12 +201,7 @@ describe("PluginHost services", () => {
     host.register({
       manifest: { id: "core.queryengine.jdbc", name: "JDBC", version: "0.28.0", kind: "core" },
       activate: (context) => {
-        context.services.provide(JDBC_SERVICE, () => ({
-          dialects: { registerDialect: () => ({ dispose: () => undefined }) },
-          treeActions: context.jdbcTreeActions,
-          treeContextMenu: context.jdbcTreeContextMenu,
-          connections: { list: () => [], listDatabases: async () => [] }
-        }) as never);
+        context.services.provide(JDBC_SERVICE, () => engineService);
       }
     });
 
@@ -218,35 +211,45 @@ describe("PluginHost services", () => {
     expect(active).toEqual([true, true]);
   });
 
-  it("hands a dialect the JDBC engine's registries and a catalog the payloadbuilder engine's, by their keys", async () => {
+  it("keeps the removed engine members for plugins built against an older API, through the engines' services", async () => {
     const host = new PluginHost({ fileWatcher });
-    let jdbc: unknown;
-    let payloadbuilder: unknown;
-    host.register({
-      manifest: { id: "engines", name: "engines", version: "1.0.0", kind: "core" },
+    const dialects = { registerDialect: () => ({ dispose: () => undefined }) };
+    const catalogs = { registerContribution: () => ({ dispose: () => undefined }) };
+    const read: Record<string, unknown[]> = {};
+    clearConsoleLogEntries();
+    const oldPlugin = (id: string, dependencies: string[]): Plugin => ({
+      manifest: { id, name: id, version: "0.1.0", kind: "feature", dependencies },
       activate: (context) => {
-        context.services.provide(JDBC_SERVICE, () => ({
-          dialects: context.jdbcDialects,
-          treeActions: context.jdbcTreeActions,
-          treeContextMenu: context.jdbcTreeContextMenu,
-          connections: { list: () => [], listDatabases: async () => [] }
-        }));
-        context.services.provide(PAYLOADBUILDER_SERVICE, () => ({ catalogs: context.payloadbuilderCatalog }));
+        const old = context as unknown as Record<string, unknown>;
+        read[id] = [old.jdbcDialects, old.jdbcDialects, old.payloadbuilderCatalog];
+        // Spreading the context doesn't read them
+        expect(Object.keys({ ...context })).not.toContain("jdbcDialects");
+      }
+    });
+    host.register(oldPlugin("old.dialect", ["core.queryengine.jdbc", "core.queryengine.payloadbuilder"]));
+    host.register(oldPlugin("old.unrelated", []));
+    host.register({
+      manifest: { id: "queryengine.jdbc", name: "JDBC", version: "0.28.0", kind: "feature" },
+      activate: (context) => {
+        context.services.provide(JDBC_SERVICE, () => ({ dialects }));
       }
     });
     host.register({
-      manifest: { id: "dialect", name: "dialect", version: "1.0.0", kind: "feature", dependencies: ["engines"] },
+      manifest: { id: "queryengine.payloadbuilder", name: "Payloadbuilder", version: "0.28.0", kind: "feature" },
       activate: (context) => {
-        jdbc = context.services.require(JDBC_SERVICE).dialects;
-        payloadbuilder = context.services.get(PAYLOADBUILDER_SERVICE)?.catalogs;
+        context.services.provide(PAYLOADBUILDER_SERVICE, () => ({ catalogs }));
       }
     });
 
     await host.start();
 
-    expect(JDBC_SERVICE).toBe("queryengine.jdbc");
-    expect(PAYLOADBUILDER_SERVICE).toBe("queryengine.payloadbuilder");
-    expect(jdbc).toHaveProperty("registerDialect");
-    expect(payloadbuilder).toHaveProperty("registerContribution");
+    expect(read["old.dialect"]).toEqual([dialects, dialects, catalogs]);
+    expect(read["old.unrelated"]).toEqual([undefined, undefined, undefined]);
+    // In the Console panel, once per member and plugin, with the replacement
+    const warnings = getConsoleLogEntries().filter((entry) => entry.level === "warn");
+    const dialectWarnings = warnings.filter((entry) => entry.source === "old.dialect" && entry.message.includes("context.jdbcDialects"));
+    expect(dialectWarnings).toHaveLength(1);
+    expect(dialectWarnings[0].message).toContain("context.services.require(JDBC_SERVICE).dialects");
+    expect(warnings.some((entry) => entry.source === "old.unrelated" && entry.message.includes("isn't a dependency"))).toBe(true);
   });
 });

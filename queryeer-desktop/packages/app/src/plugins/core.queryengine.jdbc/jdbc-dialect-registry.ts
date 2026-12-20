@@ -3,7 +3,7 @@ import type {
   JdbcDialectContribution,
   JdbcDialectConnectionFormProps,
   JdbcDialectRegistry
-} from "@queryeer/api/queryengine/JdbcDialectExtension.js";
+} from "@queryeer/jdbc-api";
 
 export type { JdbcDialectContribution, JdbcDialectConnectionFormProps };
 
@@ -47,7 +47,7 @@ export function subscribeJdbcDialects(listener: () => void): () => void {
   };
 }
 
-/** The `context.jdbcDialects` every plugin gets. */
+/** The `dialects` of the JDBC engine's service (`JDBC_SERVICE`). */
 export function createJdbcDialectRegistry(): JdbcDialectRegistry {
   return { registerDialect: registerJdbcDialect };
 }

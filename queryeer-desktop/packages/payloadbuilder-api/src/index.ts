@@ -1,11 +1,8 @@
 /**
- * The API of Queryeer's payloadbuilder query engine for plugins: catalogs and their settings panels. Since 0.27 a plugin
- * reaches the registry through `context.services.get(PAYLOADBUILDER_SERVICE)`; `context.payloadbuilderCatalog` is
- * deprecated.
- *
- * Since 0.24 the definitions are re-exported from `@queryeer/api`, where they still live. Import them from here: when
- * they move into this package, these imports stay the same.
+ * The API of Queryeer's payloadbuilder query engine for plugins: catalogs and their settings panels. A plugin reaches the
+ * registry through `context.services.get(PAYLOADBUILDER_SERVICE)`, with a dependency on `queryengine.payloadbuilder`.
+ * Since 0.28 the definitions live here, no longer in `@queryeer/api`.
  */
-export * from "@queryeer/api/queryengine/PayloadbuilderService";
-export type * from "@queryeer/api/queryengine/PayloadbuilderCatalogExtension";
+export * from "./PayloadbuilderService.js";
+export type * from "./PayloadbuilderCatalogExtension.js";
 export type { PayloadbuilderEngineState } from "@queryeer/api/backend";

@@ -15,7 +15,7 @@ import {
   PAYLOADBUILDER_ENVIRONMENTS_SETTING_ID
 } from "./environment-settings";
 import { PayloadbuilderCatalogSidebar } from "./PayloadbuilderCatalogSidebar";
-import { PAYLOADBUILDER_SERVICE } from "@queryeer/api/queryengine/PayloadbuilderService";
+import { PAYLOADBUILDER_SERVICE } from "@queryeer/payloadbuilder-api";
 import {
   createPayloadbuilderCatalogRegistry,
   listPayloadbuilderCatalogContributions,
@@ -84,7 +84,7 @@ export const coreQueryEnginePayloadbuilderPlugin: Plugin = {
       mimeTypes: ["application/plbsql"]
     });
 
-    // For catalog plugins; the same registry as the deprecated context.payloadbuilderCatalog
+    // For catalog plugins; older plugins reach it through the removed context.payloadbuilderCatalog
     context.services.provide(PAYLOADBUILDER_SERVICE, () => ({ catalogs: createPayloadbuilderCatalogRegistry() }));
 
     context.files.capabilities.registerLabel?.("application/plbsql", "Payloadbuilder");

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
-import { PAYLOADBUILDER_SERVICE } from "@queryeer/api/queryengine/PayloadbuilderService";
+import { PAYLOADBUILDER_SERVICE } from "@queryeer/payloadbuilder-api";
 import { PluginServiceHost } from "../../core/plugin-runtime/plugin-services";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import type { PayloadbuilderCatalogContribution } from "./catalog-contributions";
@@ -196,7 +196,6 @@ function createContext(): PluginContext {
     quickcommand: { registerProvider: vi.fn(), open: vi.fn() },
     contextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
     tableOutputContextMenu: { registerProvider: vi.fn(), unregisterProvider: vi.fn() },
-    jdbcTreeContextMenu: { registerContribution: vi.fn(), unregisterContribution: vi.fn(), getItemsForNode: vi.fn() },
     jdbcDrivers: {
       registerDriver: vi.fn(),
       listDrivers: vi.fn(() => []),
@@ -209,8 +208,6 @@ function createContext(): PluginContext {
       restartBackend: vi.fn(async () => undefined),
       openDriverSettings: vi.fn()
     },
-    jdbcDialects: { registerDialect: vi.fn(() => ({ dispose: vi.fn() })) },
-    jdbcTreeActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     symbolActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     tableActions: { registerTemplate: vi.fn(() => ({ dispose: vi.fn() })) },
     whenExpressions: {
@@ -256,7 +253,6 @@ function createContext(): PluginContext {
       registerSignatureHelpProvider: vi.fn(() => ({ dispose: vi.fn() })),
       registerDiagnosticsProvider: vi.fn(() => ({ dispose: vi.fn() }))
     },
-    payloadbuilderCatalog: { registerContribution: vi.fn() }
   };
 }
 

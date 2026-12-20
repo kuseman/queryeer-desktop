@@ -34,8 +34,10 @@ Issue references are written in full: `kuseman/queryeer-desktop#N` (core) and `k
 
 ## 2. Core, while the engines are still in the tree
 
-- [ ] Engine types move into `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api`; `@queryeer/api` drops them
-- [ ] `jdbcDialects`, `jdbcTreeActions`, `jdbcTreeContextMenu`, `payloadbuilderCatalog` leave the `PluginContext` type; `PluginHost` provides them through the services with a deprecation warning, and no longer imports from the engine folders
+- [x] Engine types move into `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api` (`git mv`, with history); `@queryeer/api` drops them, keeps `JdbcDriverExtension` (drivers are core's), which `@queryeer/jdbc-api` re-exports. The app depends on the two packages; root `build:api` builds all three, in order, for typecheck and tests; Vite aliases them to source
+- [x] `jdbcDialects`, `jdbcTreeActions`, `jdbcTreeContextMenu`, `payloadbuilderCatalog` leave the `PluginContext` type; `PluginHost` provides them through the services (`deprecated-engine-members.ts`: getters on the finished context, undefined without a dependency on the engine), warns once per member in the plugin's Console log, and no longer imports from the engine folders
+- [x] The payloadbuilder-catalog example uses `@queryeer/payloadbuilder-api` and the service; CI packs the engine packages from source with `@queryeer/api` for the examples
+- [x] D1 reviewed by an unanchored subagent; fixed: create-release bumps the examples' engine package ranges too (until they leave), the three packages clean `dist` before building (a stale `dist` hid removed paths), `react` as an optional peer of the engine packages, stale READMEs, comments and test fakes. Accepted: an old plugin without a dependency on the engine gets `undefined` for the removed members (warned)
 - [x] Frontend id aliases in the dependency check, `isDependencyActive` and `services` visibility (D3): `MOVED_PLUGIN_IDS` / `resolveDependencyId` in `PluginValidation.ts`; old ids warn, and the new ids already resolve to the built-ins
 - [x] Developer folders: `core.` and the built-in backend ids (`BUILTIN_BACKEND_PLUGIN_IDS`, checked against `plugins/builtin` by a test) are reserved, not the `queryengine.` prefix
 - [x] A clear message, with a way to install, when a file's engine plugin is missing (D6): `core.queryengine/missing-engine-notice.ts`, once per file type or engine in a session, "Open Plugin Manager"
@@ -71,6 +73,7 @@ The user sets up the secrets and keys.
 ## 5. Core, removing the engines (before the 0.28.0 library release)
 
 - [ ] Remove the engine, foundation and parser Maven modules, the `plugins/builtin` dev manifests, the five frontend folders and `core.queryengine.jdbc.filebased`, `packages/jdbc-api` and `packages/payloadbuilder-api`, the test dependencies in `backend-core/pom.xml`
+- [ ] With the two packages gone: the app's dependencies on them, root `build:api`, the Vite aliases and CI's packing of them go too; the payloadbuilder-catalog example takes `@queryeer/payloadbuilder-api` from npm at the plugin's version (create-release bumps only `@queryeer/api` ranges in the examples)
 - [ ] `BuiltinPluginDiscovery` accepts an empty built-in set (none are left)
 - [ ] Move or replace the core tests that run the engines (`backend-integration.test.ts` and the others in ENGINE_MOVE_SPEC D9)
 - [ ] `bundled-plugins.json` gains `queryengine.sql.parser`, `queryengine.jdbc` and `queryengine.payloadbuilder`

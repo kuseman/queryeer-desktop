@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { JdbcConnectionSetupDefinition } from "@queryeer/api/queryengine/JdbcDialectExtension.js";
+import type { JdbcConnectionSetupDefinition } from "@queryeer/jdbc-api";
 import { fieldsSubtitle, isFieldVisible, parseConnectionSetup, validateFields, withFieldDefaults } from "./jdbc-connection-fields";
 
 const server: JdbcConnectionSetupDefinition = {

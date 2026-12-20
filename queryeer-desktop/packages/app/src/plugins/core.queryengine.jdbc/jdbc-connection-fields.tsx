@@ -2,7 +2,7 @@ import type { SecretRefValue } from "@queryeer/api/security/Security";
 import type {
   JdbcConnectionFieldDefinition,
   JdbcConnectionSetupDefinition
-} from "@queryeer/api/queryengine/JdbcDialectExtension.js";
+} from "@queryeer/jdbc-api";
 import { PasswordFieldInput } from "./jdbc-components";
 import { Button, Select, TextField } from "./jdbc-components";
 import "./jdbc-settings.css";

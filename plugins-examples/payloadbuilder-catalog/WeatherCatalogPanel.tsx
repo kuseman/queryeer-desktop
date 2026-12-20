@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import type { PayloadbuilderCatalogPanelProps } from "@queryeer/api/queryengine/PayloadbuilderCatalogExtension";
+import type { PayloadbuilderCatalogPanelProps } from "@queryeer/payloadbuilder-api";
 import weatherCatalogStyles from "./weather-catalog.css";
 
 const STYLE_ID = "example-weather-catalog-styles";
