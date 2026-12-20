@@ -1,4 +1,5 @@
 import type { Disposable } from "@queryeer/api/editor/EditorApi";
+import { pathToFileUri } from "@queryeer/api/files/Resolvers";
 import { setDisposable, toDisposable } from "../../core/plugin-runtime/disposables";
 import { getJdbcDriverManagementService } from "../jdbc-drivers/jdbc-driver-management-service";
 import type {
@@ -35,6 +36,10 @@ export class JdbcDriverRegistryHost {
         void Promise.resolve()
           .then(() => getJdbcDriverManagementService().openSettings())
           .catch(() => undefined);
+      },
+      openSharedDriverFolder: async () => {
+        const appDir = await window.appShell.getAppDir();
+        await window.appShell.openPath(pathToFileUri(`${appDir}/libShared`));
       }
     };
   }

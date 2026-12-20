@@ -144,6 +144,11 @@ export type JdbcDriverRegistry = {
   restartBackend: () => Promise<void>;
   /** Opens the Database Drivers settings. Since 0.27. */
   openDriverSettings: () => void;
+  /**
+   * Opens the folder of drivers the user places by hand (`libShared/` in the app data directory) in the system's file
+   * manager. Since 0.28; optional so a plugin's fakes of this registry don't need it.
+   */
+  openSharedDriverFolder?: () => Promise<void>;
 };
 
 /**

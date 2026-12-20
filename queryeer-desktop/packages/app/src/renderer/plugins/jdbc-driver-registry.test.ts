@@ -12,6 +12,18 @@ const postgresDriver: JdbcManagedDriverContribution = {
 };
 
 describe("JdbcDriverRegistryHost", () => {
+  it("opens the folder of drivers placed by hand, in the app data directory", async () => {
+    const openPath = vi.fn(async () => ({ success: true }));
+    vi.stubGlobal("window", { appShell: { getAppDir: async () => "/home/user/.queryeer", openPath } });
+    try {
+      await new JdbcDriverRegistryHost().createRegistry("plugin").openSharedDriverFolder?.();
+
+      expect(openPath).toHaveBeenCalledWith("file:///home/user/.queryeer/libShared");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("removes a disposed driver and notifies, unless a later registration replaced it", () => {
     const host = new JdbcDriverRegistryHost();
     const subscriber = vi.fn();
