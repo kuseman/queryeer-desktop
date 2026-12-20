@@ -155,10 +155,7 @@ export const coreQueryEngineJdbcPlugin: Plugin = {
         if (!match?.color) {
           return null;
         }
-        return {
-          className: "tab-accent",
-          style: { "--tab-accent-color": match.color } as React.CSSProperties
-        };
+        return { accentColor: match.color };
       }
     });
 

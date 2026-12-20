@@ -199,6 +199,12 @@ export type TabHeaderStyle = {
   statusIconTitle?: string;
   /** Replaces the icon of the tab's MIME type (since 0.26), e.g. for a tab that stands for another type; the last contribution's wins. */
   icon?: LayoutActionIconRenderer;
+  /**
+   * The tab's accent colour, any CSS colour, e.g. the file's connection colour. Queryeer draws it as a bar on the tab
+   * and on the file's row in the explorer; the last contribution's wins. Since 0.28.0. Before, a style set the class
+   * `tab-accent` and the inline style `--tab-accent-color`, which still works.
+   */
+  accentColor?: string;
 };
 
 export type TabHeaderStyleContribution = {
@@ -259,6 +265,12 @@ export type LayoutRegistry = {
   registerWelcome: (contribution: LayoutWelcomeContribution) => Disposable;
   registerTabContextMenu: (contribution: TabContextMenuContribution) => Disposable;
   registerTabHeaderStyle: (contribution: TabHeaderStyleContribution) => Disposable;
+  /**
+   * Every registered tab header style, e.g. to give a list of files the accent colours of their tabs (Queryeer's
+   * explorer does). Combine them by `order` as the tabs do: class names add up, and for the style, the icons and the
+   * accent colour a later one wins. Since 0.28.0.
+   */
+  listTabHeaderStyles?: () => TabHeaderStyleContribution[];
   registerTabTitle: (contribution: TabTitleContribution) => Disposable;
   registerPanel: (contribution: LayoutPanelContribution) => Disposable;
   setShellDefaults: (defaults: LayoutShellDefaults) => void;

@@ -18,8 +18,5 @@ export function mimeTypeAccent(mimeType: string): TabHeaderStyle | null {
   if (typeof item?.color !== "string" || item.color.length === 0) {
     return null;
   }
-  return {
-    className: "tab-accent",
-    style: { "--tab-accent-color": item.color } as React.CSSProperties
-  };
+  return { accentColor: item.color };
 }

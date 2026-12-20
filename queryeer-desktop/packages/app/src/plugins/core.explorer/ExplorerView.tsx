@@ -8,6 +8,9 @@ import type { ExplorerFolder, ExplorerTreeNode, ExplorerFolderNode, ExplorerFile
 import { ExplorerStore } from "./store";
 import { getCoreSettingsService } from "../core.settings/service";
 import { buildTabTooltip, TabTooltip } from "../core.layout/TabTooltip";
+import { composeTabHeaderStyle, orderTabHeaderStyles, TAB_ACCENT_COLOR_VARIABLE } from "../core.layout/tab-header-style";
+import type { TabHeaderStyleContribution } from "@queryeer/api/extensions/LayoutExtension";
+import type { MimeCapability } from "@queryeer/api/files/FilesRegistry";
 import { TRACKED_FOLDERS_SETTING_ID, WORKSPACE_OPEN_FILES_ORDER_SETTING_ID } from "./plugin";
 import { orderWorkspaceFiles, type WorkspaceOpenFilesOrder } from "./workspace-ordering";
 
@@ -53,44 +56,6 @@ function resolveWorkspaceOrderSetting(): WorkspaceOpenFilesOrder {
   return "tabOrder";
 }
 
-const JDBC_CONNECTIONS_SETTING_ID = "core.queryengine.jdbc.connections";
-
-function resolveAccentColor(file: FileEntity): string | undefined {
-  const settings = getCoreSettingsService();
-  if (!settings) {
-    return undefined;
-  }
-
-  // JDBC connection color takes priority when the file is bound to a JDBC engine
-  if (file.engineBinding?.engineId === "jdbc" && file.engineBinding?.connectionId) {
-    const raw = settings.getValue(JDBC_CONNECTIONS_SETTING_ID);
-    if (Array.isArray(raw)) {
-      const jdbcColor = (raw as { connectionId: string; color?: string }[]).find(
-        (entry) => entry.connectionId === file.engineBinding!.connectionId
-      )?.color;
-      if (jdbcColor) {
-        return jdbcColor;
-      }
-    }
-  }
-
-  // Fall back to mime-type color
-  const configured = settings.getValue("core.files.mimeTypes");
-  if (!Array.isArray(configured)) {
-    return undefined;
-  }
-  const item = configured.find(
-    (entry: unknown) =>
-      entry &&
-      typeof entry === "object" &&
-      (entry as Record<string, unknown>).mimeType === file.mimeType
-  ) as { color?: string } | undefined;
-  if (item?.color && item.color.startsWith("#")) {
-    return item.color;
-  }
-  return undefined;
-}
-
 type FileContextMenu = {
   fileId: string;
   uri: string;
@@ -102,13 +67,26 @@ type FileContextMenu = {
   y: number;
 };
 
-function fileAccentStyle(file: FileEntity): React.CSSProperties | undefined {
-  const color = resolveAccentColor(file);
+/**
+ * A workspace row's accent: the colour the file's tab gets from the tab header styles (`tabStyles`, in order), e.g. its
+ * connection's colour from the query engine, or its MIME type's from Settings → Files.
+ */
+function fileAccentStyle(
+  file: FileEntity,
+  isActive: boolean,
+  tabStyles: readonly TabHeaderStyleContribution[],
+  hasCapability: (mimeType: string, capability: MimeCapability) => boolean
+): React.CSSProperties | undefined {
+  const color = composeTabHeaderStyle(tabStyles, {
+    file,
+    isActive,
+    hasCapability: (capability) => hasCapability(file.mimeType, capability)
+  }).accentColor;
   if (!color) {
     return undefined;
   }
   return {
-    "--tab-accent-color": color
+    [TAB_ACCENT_COLOR_VARIABLE]: color
   } as React.CSSProperties;
 }
 
@@ -137,6 +115,13 @@ export function ExplorerView({ context, filesRegistry, store, readDir }: Explore
     const all = context.tooltip.listTooltipSections?.() ?? [];
     return [...all].sort((a, b) => a.order - b.order);
   }, [context.tooltip]);
+
+  // Read on each render, like the tooltip sections: the rows re-render with the files they show
+  const tabStyles = orderTabHeaderStyles(context.layout?.listTabHeaderStyles?.() ?? []);
+  const hasMimeCapability = (mimeType: string, capability: MimeCapability) =>
+    filesRegistry.capabilities.hasCapability(mimeType, capability);
+  // The rows' list skips metadata changes (filesAreIdenticalForList); a style may read them, as the tooltip does
+  const latestFile = (file: FileEntity) => latestFilesRef.current.find((f) => f.fileId === file.fileId) ?? file;
 
   const orderedWorkspaceFiles = useMemo(
     () => orderWorkspaceFiles(openFiles, workspaceOrder, mruRankByFileIdRef.current),
@@ -437,7 +422,7 @@ export function ExplorerView({ context, filesRegistry, store, readDir }: Explore
                 <div
                   key={file.fileId}
                   className={`explorer-file explorer-workspace-file ${isActive ? "active" : ""} ${isSelected ? "is-selected" : ""} ${isDirty ? "dirty" : ""}`}
-                  style={fileAccentStyle(file)}
+                  style={fileAccentStyle(latestFile(file), isActive, tabStyles, hasMimeCapability)}
                   onClick={() => {
                     store.setSelectedItemId(`${WORKSPACE_SELECTED_PREFIX}${file.fileId}`);
                     context.fileMediator.setActiveFileId(file.fileId);
