@@ -1,0 +1,105 @@
+# Queryeer 0.28 and 0.29: to-do
+
+Started 2026-12-20. The main goal is moving the JDBC and payloadbuilder engines to the plugins repository: [ENGINE_MOVE_SPEC.md](ENGINE_MOVE_SPEC.md). 0.28.0 is a library-only release (Maven Central and npm, no installers); 0.29.0 is the desktop release with the engines bundled as plugins (D2). Tick items off here as they land.
+
+Issue references are written in full: `kuseman/queryeer-desktop#N` (core) and `kuseman/queryeer-desktop-plugins#N` (plugins).
+
+## Done on `feature/api-0.28`
+
+- [x] `GraphDocument.properties` and a `compare` hook on query plan support; `queryPlanCompare` for JDBC dialects (`5c17df18`)
+- [x] `context.components.Button`, `Select` and `TextField`; core's own tools use them (`8ccf9dab`, `1dac2ff5`)
+- [x] Query History, `core.queryengine.history` (`e0527881`)
+- [x] Compare Query Plans, `core.queryengine.plancompare` (`474e99cf`, `fcfb09fe`)
+
+## Decisions (all taken 2026-12-20, see ENGINE_MOVE_SPEC.md)
+
+- [x] D1 no desktop release with both or neither: move, type removal and bundling together
+- [x] D2 0.28.0 library-only (Create Release input `libraries_only`), 0.29.0 the desktop release
+- [x] D3 keep the backend ids, alias the old `core.queryengine.*` frontend ids for 0.x
+- [x] D4 the moved plugins start at 0.28.0
+- [x] D5 two engine plugins; payloadbuilder's filesystem and http frontends merge into it
+- [x] D6 users may disable or uninstall the engines; safe mode has none; a clear message when a file's engine is missing
+- [x] D7 core stops naming JDBC (ExplorerView, SQL completion/hover/symbol actions), done first
+- [x] D8 the SQL parser is its own plugin, owned by the JDBC family, released in the same run as jdbc when it changes
+- [x] D9 `backend-testkit`, published from core
+- [x] D10 the payloadbuilder JDBC catalog lives in the jdbc plugin, behind an optional dependency; no bridge plugin
+- [x] D11 the foundations, the parser library and the engine npm packages move with their engines and are published from the plugins repo, with their plugin's version, only when the API changed
+
+## 1. Core, first (D7)
+
+- [x] ExplorerView's colours from the tab header styles (`layout.listTabHeaderStyles()`, since 0.28), not from `core.queryengine.jdbc.connections`; a typed `accentColor` on `TabHeaderStyle` (the host draws it on tabs and explorer rows; the old `tab-accent` / `--tab-accent-color` still work); a failing style is skipped on its own
+- [x] `FILE_DATABASE_METADATA_KEY` (`core.queryengine.database`) for `sql-completion-language`, `sql-hover-language` and `symbol-action-invoke`; JDBC writes it next to its own key (restored files get it from JDBC's sync on load)
+- [x] Plugin guide §19 and the 0.28 release notes
+- [x] Reviewed by an unanchored subagent; fixed: MongoDB-style own accent classes weren't seen (now `accentColor`), stale metadata in explorer rows, one failing style dropping every colour; documented that the database key belongs to the bound engine
+
+## 2. Core, while the engines are still in the tree
+
+- [ ] Engine types move into `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api`; `@queryeer/api` drops them
+- [ ] `jdbcDialects`, `jdbcTreeActions`, `jdbcTreeContextMenu`, `payloadbuilderCatalog` leave the `PluginContext` type; `PluginHost` provides them through the services with a deprecation warning, and no longer imports from the engine folders
+- [ ] Frontend id aliases in the dependency check and `services` visibility (D3)
+- [ ] `RESERVED_ID_PREFIXES` without `queryengine.`
+- [ ] A clear message, with a way to install, when a file's engine plugin is missing (D6)
+- [ ] `backend-testkit` (`JacksonPayloadMapper`, `MapperUtils`, a `LargeValueStore` for tests), published with `backend-api`; the engine tests use it (D9)
+- [ ] Check persisted lists (disabled plugins, upgrade report, observability) for old frontend ids
+- [ ] `isBackendNotReadyError` instead of `instanceof` in `jdbc-navigation-store.ts`; CSS imports that work in a plugin bundle
+- [ ] Review with an unanchored subagent
+
+## 3. Plugins repository: publishing (D11)
+
+The user sets up the secrets and keys.
+
+- [ ] Maven Central token and GPG signing key as secrets
+- [ ] Maven publishing in the release workflow, from core's `release.yml`: dry run, refusing duplicate uploads, recovery; flattened POMs (`flatten-maven-plugin`, the root POM stays `0-SNAPSHOT`); next-iteration step for the API modules
+- [ ] npm: trusted publisher of `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api` moved to the plugins repo on npmjs.com; `repository.url`; staged publish with approval
+- [ ] A plugin release publishes its API modules only when they changed since the plugin's previous tag; API first, then the GitHub Release
+- [ ] `plugin-version.mjs` and the release workflows know a plugin's API modules
+- [ ] Dry run of both publishing paths
+
+## 4. Plugins repository: the engines, against the core snapshots
+
+- [ ] `jdbc-foundation`, `payloadbuilder-foundation` and the `sql-parser` library into the Maven reactor; `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api` as workspaces; dialects and catalogs build against them in the repo
+- [ ] `plugins/sql-parser`, backend-only (D8)
+- [ ] `plugins/jdbc` and `plugins/payloadbuilder`: code copied (decide whether with history), `plugin.json` with `backend.apiVersion`, `minJavaVersion`, `frontend.apiVersion`, categories, the dependency on `queryengine.sql.parser`
+- [ ] The payloadbuilder JDBC catalog inside `plugins/jdbc` (D10): optional dependency, `DependencyExtension.whenDependencyActive` in the backend, `services.get(PAYLOADBUILDER_SERVICE)` in the frontend; the `jdbc` catalog tests move from payloadbuilder's tests
+- [ ] Build, tests and `package-plugin.mjs` for all three
+- [ ] CI workflows, the release form (11 inputs: check GitHub's limit, else a text input listing the plugins), the `release-plugin.yml` choices
+- [ ] Dialects and catalogs: frontend dependencies on the new ids (`queryengine.jdbc`, `queryengine.payloadbuilder`); types from the engine API packages only
+- [ ] Load all three from `QUERYEER_DEV_PLUGINS` against a core without its engines and run: a JDBC query with a downloaded driver, the JDBC tree, a payloadbuilder query on the filesystem, http and JDBC catalogs, the plan views and Compare Plans; the jdbc plugin with payloadbuilder disabled
+- [ ] The released dialect and catalog ZIPs (0.27 round) still load on the new core (aliases, ranges)
+
+## 5. Core, removing the engines (before the 0.28.0 library release)
+
+- [ ] Remove the engine, foundation and parser Maven modules, the `plugins/builtin` dev manifests, the five frontend folders and `core.queryengine.jdbc.filebased`, `packages/jdbc-api` and `packages/payloadbuilder-api`, the test dependencies in `backend-core/pom.xml`
+- [ ] `BuiltinPluginDiscovery` accepts an empty built-in set (none are left)
+- [ ] Move or replace the core tests that run the engines (`backend-integration.test.ts` and the others in ENGINE_MOVE_SPEC D9)
+- [ ] `bundled-plugins.json` gains `queryengine.sql.parser`, `queryengine.jdbc` and `queryengine.payloadbuilder`
+- [ ] `create-release.yml` input `libraries_only` and the tag mark; `release.yml` skips `bundled-plugins`, `build` and `publish` for it (D2)
+- [ ] `create-release.yml` and `release.yml` stop versioning and publishing the moved artifacts
+- [ ] Dry runs: `release.yml` library-only; `bundle-plugins.mjs` against a catalog with the engine plugins
+- [ ] Core's full checks pass with no engine in the tree
+- [ ] Upgrade test: a 0.27 install with connections, catalogs and open files upgrades to the new core with the bundled engines; everything carries over
+
+## 6. Other work for 0.29
+
+- [ ] `kuseman/queryeer-desktop#250`: Combobox PageUp/PageDown, and the highlighted option scrolled into view
+- [ ] `kuseman/queryeer-desktop#251`: shared hook and check-constraint parser for allowed column values. After the move it lands in the jdbc plugin and `jdbc-foundation`, with no core release
+- [ ] Plugins, once 0.29 is out (or released against the 0.28.0 libraries, where that's enough):
+  - `kuseman/queryeer-desktop-plugins#35`: the shared Button, Select and TextField
+  - `kuseman/queryeer-desktop-plugins#36`: MongoDB on core's plan support and compare hook
+  - `kuseman/queryeer-desktop-plugins#37`: Postgres `queryPlanCompare`
+  - MongoDB: tab accent through `accentColor` instead of its own `qmongo-tab-accent` class, so the explorer shows it too (needs 0.28 API; an issue to file)
+  - `kuseman/queryeer-desktop-plugins#26` to `#29`: allowed column values, after `#251`
+
+## 7. Docs
+
+- [ ] `DEVELOPMENT-PLUGIN.md` "Upgrading Plugins to 0.29.0": new frontend ids, types from the engine packages (now from the plugins repo), the deprecated members
+- [ ] `CORE_BOUNDARY.md`, `PLUGIN_SERVICES_SPEC.md` (step 4 done, open decisions 2 and 3), `QUERYENGINE_PLUGIN_MIGRATION_PLAN.md` marked superseded
+- [ ] Release notes: 0.28.0 libraries only (what changed for plugin authors); 0.29.0 with 0.28's features (`release-notes/0.28.0.md` today), the move, what users see (engines as plugins, safe mode)
+- [ ] Plugins repo: `specs/v1-milestone.md` (Phases 1 and 4 done for the engines, §6 publishing done), `specs/engine-catalogs.md` (decision 2 reversed), `API-GAPS.md` F28, README (releasing with API artifacts)
+
+## 8. Release (D2), at the start of a month (five Sonatype releases)
+
+1. [ ] payloadbuilder release, if needed
+2. [ ] Core Create Release 0.28.0 with `libraries_only`: Maven Central and npm only
+3. [ ] Plugins repo: switch to 0.28.0; release sql-parser, payloadbuilder and jdbc with their APIs; then the dialects and catalogs
+4. [ ] Core Create Release 0.29.0: installers bundling the engines from the catalog, GitHub Release
