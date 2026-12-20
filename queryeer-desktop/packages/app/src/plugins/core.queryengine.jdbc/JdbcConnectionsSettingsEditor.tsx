@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SecretRefValue } from "@queryeer/api/security/Security";
-import { getJdbcPluginContext } from "./jdbc-context";
-import { pathToFileUri } from "@queryeer/api/files/Resolvers";
+import { findJdbcPluginContext, getJdbcPluginContext } from "./jdbc-context";
 import { CollectionSettingsListEditor, useCollectionSettingsPersistence } from "./jdbc-components";
 import { copySettingSecrets } from "./jdbc-components";
 import { PasswordFieldInput } from "./jdbc-components";
@@ -61,11 +60,6 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
   const [dialects, setDialects] = useState<JdbcDialectOption[]>([{ id: "jdbc", displayName: "Other Database (JDBC)" }]);
   // Until the backend's dialect list arrives, a dialect's fields are unknown
   const [dialectsState, setDialectsState] = useState<"loading" | "loaded" | "failed">("loading");
-  const [appDir, setAppDir] = useState<string | null>(null);
-
-  useEffect(() => {
-    void window.appShell.getAppDir().then(setAppDir);
-  }, []);
   const [testStatusByRowId, setTestStatusByRowId] = useState<
     Record<string, { state: "idle" | "running" | "ok" | "error"; message?: string }>
   >({});
@@ -245,7 +239,7 @@ export function JdbcConnectionsSettingsEditor({ value, readonly, setValue }: Pro
                   JDBC driver JARs must be placed in{" "}
                   <a
                     href="#"
-                    onClick={(e) => { e.preventDefault(); if (appDir) void window.appShell.openPath(pathToFileUri(appDir + "/libShared")); }}
+                    onClick={(e) => { e.preventDefault(); void findJdbcPluginContext()?.jdbcDrivers.openSharedDriverFolder?.().catch(() => undefined); }}
                   >
                     <code>libShared/</code>
                   </a>

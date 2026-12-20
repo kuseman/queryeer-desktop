@@ -3,6 +3,7 @@ import type {
   JdbcConnectionFieldDefinition,
   JdbcConnectionSetupDefinition
 } from "@queryeer/jdbc-api";
+import { getJdbcPluginContext } from "./jdbc-context";
 import { PasswordFieldInput } from "./jdbc-components";
 import { Button, Select, TextField } from "./jdbc-components";
 import "./jdbc-settings.css";
@@ -232,8 +233,8 @@ export function JdbcConnectionFieldsForm({ connectionId, setup, properties, pass
           } else if (field.type === "FOLDER_PATH" || field.type === "FILE_PATH") {
             const browse = (): Promise<string | undefined> =>
               field.type === "FOLDER_PATH"
-                ? window.appShell.showOpenFolder({ title: field.label }).then((result) => (result.canceled ? undefined : result.folderPath))
-                : window.appShell.showDialogOpen({ title: field.label }).then((result) => (result.canceled ? undefined : result.filePaths[0]));
+                ? getJdbcPluginContext().dialog.showOpenFolder({ title: field.label }).then((result) => (result.canceled ? undefined : result.folderPath))
+                : getJdbcPluginContext().dialog.showOpenDialog({ title: field.label }).then((result) => (result.canceled ? undefined : result.filePaths[0]));
             control = (
               <div className="jdbc-settings-path">
                 <TextField
