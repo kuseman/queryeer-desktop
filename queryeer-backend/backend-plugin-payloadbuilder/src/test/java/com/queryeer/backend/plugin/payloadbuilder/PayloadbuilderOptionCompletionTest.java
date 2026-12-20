@@ -14,14 +14,14 @@ import org.mockito.Mockito;
 import com.queryeer.backend.api.ConfigService;
 import com.queryeer.backend.api.parse.IncrementalParseFunction;
 import com.queryeer.backend.api.parse.IncrementalParseSessionService;
-import com.queryeer.backend.core.JacksonPayloadMapper;
+import com.queryeer.backend.testkit.TestPayloadMapper;
 
 /** Completion and hover of table source options and built-in functions through {@code sql.complete} / {@code sql.hover}. */
 class PayloadbuilderOptionCompletionTest
 {
     private static final ConfigService NOOP_CONFIG = _ -> null;
 
-    private final PayloadbuilderQueryEngineProvider provider = new PayloadbuilderQueryEngineProvider(NOOP_CONFIG, new JacksonPayloadMapper(), PayloadbuilderCatalogProviderRegistry.defaults(),
+    private final PayloadbuilderQueryEngineProvider provider = new PayloadbuilderQueryEngineProvider(NOOP_CONFIG, new TestPayloadMapper(), PayloadbuilderCatalogProviderRegistry.defaults(),
             Mockito.mock(IncrementalParseSessionService.class), Mockito.mock(IncrementalParseFunction.class));
 
     @Test
