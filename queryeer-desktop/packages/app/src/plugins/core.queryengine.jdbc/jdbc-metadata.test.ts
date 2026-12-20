@@ -51,6 +51,9 @@ describe("jdbc metadata", () => {
 
     expect(updates[0]?.["core.queryengine.jdbc.supportsQueryPlan"]).toBe(true);
     expect(updates[1]?.["core.queryengine.jdbc.supportsQueryPlan"]).toBe(false);
+    // The database under JDBC's own key and the generic one core's SQL features read
+    expect(updates[0]?.["core.queryengine.jdbc.database"]).toBe("db");
+    expect(updates[0]?.["core.queryengine.database"]).toBe("db");
   });
 
   it("clears context metadata for disabled connections", () => {
@@ -67,7 +70,8 @@ describe("jdbc metadata", () => {
         "core.queryengine.jdbc.connectionTitle": "Disabled",
         "core.queryengine.jdbc.dialectId": "jdbc",
         "core.queryengine.jdbc.supportsQueryPlan": true,
-        "core.queryengine.jdbc.database": "old-db"
+        "core.queryengine.jdbc.database": "old-db",
+        "core.queryengine.database": "old-db"
       }
     };
     const updates: Array<Record<string, unknown>> = [];
@@ -87,5 +91,6 @@ describe("jdbc metadata", () => {
     expect(updates[0]?.["core.queryengine.jdbc.dialectId"]).toBeUndefined();
     expect(updates[0]?.["core.queryengine.jdbc.supportsQueryPlan"]).toBeUndefined();
     expect(updates[0]?.["core.queryengine.jdbc.database"]).toBeUndefined();
+    expect(updates[0]?.["core.queryengine.database"]).toBeUndefined();
   });
 });

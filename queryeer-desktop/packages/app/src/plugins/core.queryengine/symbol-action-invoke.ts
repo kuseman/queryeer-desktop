@@ -3,8 +3,7 @@ import type { SymbolAtPositionInvokePayload } from "@queryeer/api/backend/Types"
 import type { SymbolAtPositionResult } from "./symbol-action-types";
 import { getQueryEngineService } from "./QueryEngineService";
 import { getRegisteredQueryExecutableEngines } from "./engine-registration";
-
-const JDBC_CTX_DATABASE = "core.queryengine.jdbc.database";
+import { fileDatabase } from "@queryeer/api/queryengine/QueryEngineTypes";
 
 function resolveEngineId(file: FileEntity): string | undefined {
   if (file.engineBinding?.engineId) {
@@ -33,10 +32,7 @@ export async function resolveSymbolAtPosition(
     text: modelContent,
     cursor: { line: position.line, column: position.column },
     connectionId: file.engineBinding?.connectionId,
-    database:
-      typeof file.metadata?.[JDBC_CTX_DATABASE] === "string"
-        ? String(file.metadata[JDBC_CTX_DATABASE])
-        : undefined
+    database: fileDatabase(file)
   };
 
   try {

@@ -2,6 +2,7 @@ import type { FilesRegistry } from "@queryeer/api/files/FilesRegistry";
 import { getConfiguredJdbcConnections } from "./jdbc-settings";
 import { JDBC_NAV_DB_KEY } from "./jdbc-navigation-types";
 import { jdbcDialectSupportsQueryPlan } from "./jdbc-dialect-registry";
+import { FILE_DATABASE_METADATA_KEY } from "@queryeer/api/queryengine/QueryEngineTypes";
 
 export const JDBC_CTX_DATABASE = "core.queryengine.jdbc.database";
 export const JDBC_CTX_CONNECTION_TITLE = "core.queryengine.jdbc.connectionTitle";
@@ -34,10 +35,14 @@ export function writeJdbcContextMetadata(
     delete metadata[JDBC_CTX_SUPPORTS_QUERY_PLAN];
   }
 
+  // Both keys: core's SQL features read the generic one; JDBC's own key stays for `when` expressions
+  // (`activeFile.metadata.core.queryengine.jdbc.database`)
   if (conn && database) {
     metadata[JDBC_CTX_DATABASE] = database;
+    metadata[FILE_DATABASE_METADATA_KEY] = database;
   } else {
     delete metadata[JDBC_CTX_DATABASE];
+    delete metadata[FILE_DATABASE_METADATA_KEY];
   }
 
   files.updateFile(fileId, { metadata });

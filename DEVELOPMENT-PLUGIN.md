@@ -928,6 +928,7 @@ Disposing removes the registration, unless a later registration with the same id
 | `layout.registerWelcome(contribution)` | `LayoutWelcomeContribution` | Add to the welcome page, shown while no file is open: an entry in a `section` (since 0.26), or a card |
 | `layout.registerTabContextMenu(contribution)` | `TabContextMenuContribution` | Tab right-click menu |
 | `layout.registerTabHeaderStyle(contribution)` | `TabHeaderStyleContribution` | Tab header styling |
+| `layout.listTabHeaderStyles()` | | Every registered tab header style, e.g. to colour a list of files like their tabs (since 0.28; optional member) |
 | `layout.registerTabTitle(contribution)` | `TabTitleContribution` | Custom tab title |
 | `layout.setShellDefaults(defaults)` | `LayoutShellDefaults` | Default shell layout |
 
@@ -2220,6 +2221,8 @@ Frontend:
 
 - **Comparing query plans** (§7.8): `compare` on `registerQueryPlanSupport`, a `QueryPlanCompareSupport` or a function of the run, with `metrics` and `matchKey`; a JDBC dialect sets `queryPlanCompare` on its contribution (§7.12). Optional: without it core still compares the plans.
 - **Buttons, dropdowns and text fields** (§7.7): `context.components.Button`, `Select` and `TextField`, the host's look in every view. A plain `<button>` or `<select>` still works, but has the browser's look. Catalog plugins that borrowed the class names `payloadbuilder-catalog-input`, `-select` and `-button` keep a look like the components' for now; switch them to the components, since host class names are no API.
+- **The file's database:** a query engine that lets the user pick a database for a file sets it under `FILE_DATABASE_METADATA_KEY` (`"core.queryengine.database"`, from `@queryeer/api`) in the file's metadata. Queryeer passes it as `database` to the engine's `sql.complete`, `sql.hover` and `sql.symbolAtPosition` actions; `fileDatabase(file)` reads it. Before 0.28 core read JDBC's own key (`core.queryengine.jdbc.database`), which JDBC still writes for `when` expressions.
+- **Accent colours** (§7.1): a tab header style returns `accentColor`, e.g. its connection's colour, and Queryeer draws it as a bar on the tab and on the file's row in the explorer. Before 0.28 a style set the host's class `tab-accent` and the inline style `--tab-accent-color`; that still works, in the explorer too. A plugin with its own class and variable (MongoDB's `qmongo-tab-accent` up to 0.5) colours only its tabs: switch to `accentColor`. `layout.listTabHeaderStyles()` lists the styles, as the explorer uses them.
 - **Tests:** a fake `components` needs `Button`, `Select` and `TextField`. A fake `window.appShell` that must be a whole `ShellApi` needs `appendQueryHistory`, `listQueryHistory`, `getQueryHistoryPlans`, `removeQueryHistory`, `clearQueryHistory` and `configureQueryHistory`.
 
 Backend:

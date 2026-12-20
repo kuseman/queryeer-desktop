@@ -786,10 +786,7 @@ describe("core.files plugin", () => {
       isActive: false,
       hasCapability: () => true
     });
-    expect(result).toEqual({
-      className: "tab-accent",
-      style: { "--tab-accent-color": "#ff0000" }
-    });
+    expect(result).toEqual({ accentColor: "#ff0000" });
   });
 
   it("returns no tab style when mime type has no color", () => {
@@ -923,9 +920,6 @@ describe("core.files plugin", () => {
       isActive: false,
       hasCapability: () => false
     });
-    expect(result).toEqual({
-      className: "tab-accent",
-      style: { "--tab-accent-color": "#00ff00" }
-    });
+    expect(result).toEqual({ accentColor: "#00ff00" });
   });
 });

@@ -919,10 +919,7 @@ describe("core.queryengine.jdbc plugin integration", () => {
       isActive: false,
       hasCapability: () => true
     });
-    expect(result).toEqual({
-      className: "tab-accent",
-      style: { "--tab-accent-color": "#ff0000" }
-    });
+    expect(result).toEqual({ accentColor: "#ff0000" });
   });
 
   it("returns no tab style when JDBC file has no connection color", () => {

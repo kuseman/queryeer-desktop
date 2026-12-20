@@ -46,3 +46,17 @@ export type CancelRequestOptions = {
   targetOutputSessionId?: string;
   targetEditorGroupId?: string;
 };
+
+/**
+ * File metadata key for the database (or catalog) a query engine runs the file against, as a string. An engine sets it
+ * on its files when the user picks one; Queryeer passes it as `database` to the engine's `sql.complete`, `sql.hover` and
+ * `sql.symbolAtPosition` actions, for whichever engine the file is bound to. So the value belongs to the bound engine:
+ * an engine clears it when it releases a file, as it clears its own metadata. Since 0.28.0.
+ */
+export const FILE_DATABASE_METADATA_KEY = "core.queryengine.database";
+
+/** The database a file's engine runs it against ({@link FILE_DATABASE_METADATA_KEY}), or undefined. Since 0.28.0. */
+export function fileDatabase(file: { metadata?: Record<string, unknown> }): string | undefined {
+  const value = file.metadata?.[FILE_DATABASE_METADATA_KEY];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}

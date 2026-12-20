@@ -2,7 +2,6 @@ import { useState, useCallback, useEffect } from "react";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import type {
   LayoutEditorContribution,
-  LayoutActionIconRenderer,
   TabContextMenuContribution,
   TabContextMenuAction,
   TabHeaderStyleContribution,
@@ -11,6 +10,7 @@ import type {
 import type { TooltipSectionContribution } from "@queryeer/api/extensions/TooltipExtension";
 import type { MimeCapability, MimeIconProps } from "@queryeer/api/files/FilesRegistry";
 import { TabTooltip, buildTabTooltip } from "./TabTooltip";
+import { composeTabHeaderStyle, orderTabHeaderStyles, tabElementStyle } from "./tab-header-style";
 import { DocumentIcon } from "../../renderer/icons/DocumentIcon";
 import { MaximizeEditorGroupIcon, RestoreEditorGroupIcon } from "../../renderer/icons/LayoutIcons";
 import { getExpressionRuntime } from "../../plugins/core.expressions/runtime";
@@ -206,9 +206,7 @@ export function EditorTabs({
     .flatMap((contrib) => contrib.actions)
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-  const orderedTabHeaderStyleContributions = [...tabHeaderStyleContributions].sort(
-    (a, b) => (a.order ?? 0) - (b.order ?? 0)
-  );
+  const orderedTabHeaderStyleContributions = orderTabHeaderStyles(tabHeaderStyleContributions);
 
   const orderedTabTitleContributions = [...tabTitleContributions].sort(
     (a, b) => (a.order ?? 0) - (b.order ?? 0)
@@ -245,27 +243,8 @@ export function EditorTabs({
               hasMimeCapability?.(file.mimeType, capability) ?? false
           };
 
-          const tabHeaderStyle = orderedTabHeaderStyleContributions
-            .map((contribution) => contribution.render(styleContext))
-            .filter((style): style is NonNullable<typeof style> => style !== null)
-            .reduce(
-              (acc, style) => ({
-                className: [acc.className, style.className].filter(Boolean).join(" "),
-                indicatorClassName: [acc.indicatorClassName, style.indicatorClassName].filter(Boolean).join(" "),
-                style: { ...acc.style, ...style.style },
-                statusIcon: style.statusIcon ?? acc.statusIcon,
-                statusIconTitle: style.statusIconTitle ?? acc.statusIconTitle,
-                icon: style.icon ?? acc.icon
-              }),
-              {
-                className: "",
-                indicatorClassName: "",
-                style: undefined as React.CSSProperties | undefined,
-                statusIcon: undefined as LayoutActionIconRenderer | undefined,
-                statusIconTitle: undefined as string | undefined,
-                icon: undefined as LayoutActionIconRenderer | undefined
-              }
-            );
+          const tabHeaderStyle = composeTabHeaderStyle(orderedTabHeaderStyleContributions, styleContext);
+          const tabElement = tabElementStyle(tabHeaderStyle);
 
           if (file.diskState === "deletedOnDisk") {
             titleClassName += " is-deleted";
@@ -277,8 +256,8 @@ export function EditorTabs({
             <div
               key={file.fileId}
               data-file-id={file.fileId}
-              className={`shell-editor-tab ${activeFileId === file.fileId ? "is-active" : ""} ${draggedFileId === file.fileId ? "is-dragging" : ""} ${dropIndicator?.fileId === file.fileId ? `is-drop-${dropIndicator.position}` : ""} ${tabHeaderStyle.className}`.trim()}
-              style={tabHeaderStyle.style}
+              className={`shell-editor-tab ${activeFileId === file.fileId ? "is-active" : ""} ${draggedFileId === file.fileId ? "is-dragging" : ""} ${dropIndicator?.fileId === file.fileId ? `is-drop-${dropIndicator.position}` : ""} ${tabElement.className}`.trim()}
+              style={tabElement.style}
               draggable={Boolean(editorGroupId && onMoveFile)}
               onDragStart={(event) => handleDragStart(event, file.fileId)}
               onDragOver={(event) => handleDragOverTab(event, file.fileId)}

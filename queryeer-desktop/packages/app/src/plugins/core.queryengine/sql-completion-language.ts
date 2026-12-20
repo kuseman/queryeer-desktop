@@ -5,10 +5,10 @@ import type { SqlCompleteInvokePayload, SqlCompleteInvokeResult, SqlCompletionIt
 import { findFileForModelUri } from "../core.commands/files-registry-accessor";
 import { getRegisteredQueryExecutableEngines } from "./engine-registration";
 import { getQueryEngineService } from "./QueryEngineService";
+import { fileDatabase } from "@queryeer/api/queryengine/QueryEngineTypes";
 
 let monacoModuleInstance: typeof monacoType | null = null;
 let sqlCompletionSetup = false;
-const JDBC_CTX_DATABASE = "core.queryengine.jdbc.database";
 
 async function getMonaco(): Promise<typeof monacoType>
 {
@@ -100,9 +100,7 @@ export async function setupSqlCompletionLanguage(): Promise<void> {
         version: file.version,
         text: model.getValue(),
         connectionId: file.engineBinding?.connectionId,
-        database: typeof file.metadata?.[JDBC_CTX_DATABASE] === "string"
-          ? String(file.metadata[JDBC_CTX_DATABASE])
-          : undefined,
+        database: fileDatabase(file),
         cursor: {
           line: position.lineNumber,
           column: position.column

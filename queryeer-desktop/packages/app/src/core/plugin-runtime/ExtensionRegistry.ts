@@ -463,6 +463,7 @@ export class ExtensionRegistry {
       registerWelcome: (contribution) => setDisposable(this.layoutWelcomes, contribution.id, contribution),
       registerTabContextMenu: (contribution) => setDisposable(this.tabContextMenus, contribution.id, contribution),
       registerTabHeaderStyle: (contribution) => setDisposable(this.tabHeaderStyles, contribution.id, contribution),
+      listTabHeaderStyles: () => [...this.tabHeaderStyles.values()],
       registerTabTitle: (contribution) => setDisposable(this.tabTitles, contribution.id, contribution),
       registerPanel: (contribution) => setDisposable(this.layoutPanels, contribution.id, contribution),
       setShellDefaults: (defaults) => {
