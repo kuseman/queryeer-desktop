@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
-import { getQueryPlanCompareSupport, getQueryPlanSupportVersion, registerQueryPlanSupport, subscribeQueryPlanSupport, supportsQueryPlan } from "./plan-support";
+import { registerQueryEngineMimeOwner } from "../../../core/plugin-runtime/QueryEngineMimeRegistry";
+import { getQueryPlanCompareSupport, getQueryPlanSupportVersion, queryPlanEngineId, registerQueryPlanSupport, subscribeQueryPlanSupport, supportsQueryPlan } from "./plan-support";
 
 function createFile(overrides: Partial<FileEntity> = {}): FileEntity {
   return {
@@ -79,6 +80,23 @@ describe("query plan support", () => {
       subscribe: () => { throw new Error("broken"); }
     })).toThrow("broken");
     expect(supportsQueryPlan(createFile({ engineBinding: { engineId: "engine-e" } }))).toBe(false);
+  });
+
+  it("takes a file without a binding as its MIME type's engine's, as running it does", () => {
+    const owner = registerQueryEngineMimeOwner("engine-mime", ["application/x-plans"]);
+    const support = registerQueryPlanSupport("engine-mime", { supportsQueryPlan: () => true });
+    try {
+      const unbound = createFile({ uri: "file:///tmp/test.plans", mimeType: "application/x-plans" });
+
+      expect(queryPlanEngineId(unbound)).toBe("engine-mime");
+      expect(supportsQueryPlan(unbound)).toBe(true);
+      expect(queryPlanEngineId(createFile({ mimeType: "application/x-plans", engineBinding: { engineId: "engine-other" } }))).toBe("engine-other");
+      expect(queryPlanEngineId(createFile({ mimeType: "text/plain" }))).toBeUndefined();
+      expect(supportsQueryPlan(createFile({ mimeType: "text/plain" }))).toBe(false);
+    } finally {
+      support.dispose();
+      owner.dispose();
+    }
   });
 
   it("requires an engine id", () => {
