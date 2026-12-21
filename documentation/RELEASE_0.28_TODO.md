@@ -56,7 +56,8 @@ The user sets up the secrets and keys.
 - [x] npm: trusted publisher of `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api` on the plugins repo's `release-plugin.yml` (set up by the user); `repository.url` points at the plugins repo; job Publish npm stages with approval, like core
 - [x] A plugin release publishes its APIs only when they changed since the plugin's previous tag (`plugin-apis.mjs --changed`, release commits ignored); APIs first, then the GitHub Release (job order)
 - [x] `plugin-version.mjs` knows a plugin's APIs (found by `plugin-apis.mjs`: `<queryeer.publish>true</queryeer.publish>` in a pom, a `package.json` that isn't private) and the frontend's pin on its own npm API. A dependent built against an API at its in-repo version is refused until that version is tagged and the API unchanged since (`plugin-apis.mjs --check-pins`, in Create Plugin Release before pushing, and in Release Plugin)
-- [ ] Dry run of both publishing paths: Release Plugin by hand for sql-parser, payloadbuilder and jdbc once pushed (the enforcer warns about the `0.28.0-SNAPSHOT` core until the switch)
+- [x] Releases are rounds (2026-12-21): Create Plugin Release starts one Release Plugin run for all its tags, which publishes every changed API in **one Maven Central deployment** (`release-plan.mjs`), then a GitHub Release per plugin. The engine round costs one Sonatype release instead of three
+- [ ] Dry run of both publishing paths: Release Plugin by hand with targets `sql-parser payloadbuilder jdbc`, after the switch to 0.28.0 (CI can't build the engines against core 0.28 before it is published)
 
 ## 4. Plugins repository: the engines, against the core snapshots
 
@@ -110,10 +111,10 @@ The user sets up the secrets and keys.
 - [ ] Release notes: 0.28.0 libraries only (what changed for plugin authors); 0.29.0 with 0.28's features (`release-notes/0.28.0.md` today), the move, what users see (engines as plugins, safe mode)
 - [ ] Plugins repo: `specs/v1-milestone.md` (Phases 1 and 4 done for the engines, §6 publishing done), `specs/engine-catalogs.md` (decision 2 reversed), `API-GAPS.md` F28, README (releasing with API artifacts)
 
-## 8. Release (D2), at the start of a month (five Sonatype releases)
+## 8. Release (D2): three Sonatype releases (core 0.28.0, the engine round, core 0.29.0)
 
 1. [ ] payloadbuilder release, if needed
 2. [ ] Core Create Release 0.28.0 with `libraries_only`: Maven Central and npm only
-3. [ ] Plugins repo: switch to 0.28.0; release sql-parser, payloadbuilder and jdbc with their APIs; then the dialects and catalogs
+3. [ ] Plugins repo: switch to 0.28.0; release sql-parser, payloadbuilder and jdbc with their APIs, one round (tick all three); then the dialects and catalogs
    - The switches, once core 0.28.0 is published: `queryeer.backend.version` 0.28.0-SNAPSHOT to 0.28.0 in the engine poms; `@queryeer/api` `^0.27.0` to `^0.28.0` in the engine frontends and API packages (peer and dev); `link-core-api.mjs` no longer needed
 4. [ ] Core Create Release 0.29.0: installers bundling the engines from the catalog, GitHub Release
