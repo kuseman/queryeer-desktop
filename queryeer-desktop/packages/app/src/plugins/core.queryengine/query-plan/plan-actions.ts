@@ -6,7 +6,7 @@ import { getQueryEngineService } from "../QueryEngineService";
 import { getQueryViewStateStore } from "../QueryViewStateStore";
 import { toQueryOutputSessionId } from "../query-session";
 import { QUERY_PLAN_ARTIFACT_REQUEST, QUERY_PLAN_OUTPUT_ID } from "./constants";
-import { supportsQueryPlan } from "./plan-support";
+import { queryPlanEngineId, supportsQueryPlan } from "./plan-support";
 
 export const SHOW_ESTIMATED_PLAN_COMMAND_ID = "core.queryengine.showEstimatedPlan";
 export const TOGGLE_ACTUAL_PLAN_COMMAND_ID = "core.queryengine.toggleActualPlan";
@@ -101,7 +101,7 @@ export function registerQueryPlanActions(context: PlanActionsContext): Disposabl
     }
     const file = context.files.getFile(params.fileId);
     // The run's engine is the one that said the file supports plans
-    if (!file || params.engineId !== file.engineBinding?.engineId || !supportsQueryPlan(file)) {
+    if (!file || params.engineId !== queryPlanEngineId(file) || !supportsQueryPlan(file)) {
       return undefined;
     }
     const viewState = getQueryViewStateStore().read(params.fileId, params.targetOutputSessionId ?? params.fileId);
