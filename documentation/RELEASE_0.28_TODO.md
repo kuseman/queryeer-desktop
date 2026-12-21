@@ -51,12 +51,12 @@ Issue references are written in full: `kuseman/queryeer-desktop#N` (core) and `k
 
 The user sets up the secrets and keys.
 
-- [ ] Maven Central token and GPG signing key as secrets
-- [ ] Maven publishing in the release workflow, from core's `release.yml`: dry run, refusing duplicate uploads, recovery; flattened POMs (`flatten-maven-plugin`, the root POM stays `0-SNAPSHOT`); next-iteration step for the API modules
-- [ ] npm: trusted publisher of `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api` moved to the plugins repo on npmjs.com; `repository.url`; staged publish with approval
-- [ ] A plugin release publishes its API modules only when they changed since the plugin's previous tag; API first, then the GitHub Release
-- [ ] `plugin-version.mjs` and the release workflows know a plugin's API modules. Today the jdbc and payloadbuilder backends use their foundation at `${project.version}`, and `plugin-version.mjs --set` bumps only `backend/pom.xml`: a release bump would ask for a foundation version that doesn't exist
-- [ ] Dry run of both publishing paths
+- [x] Maven Central token and GPG signing key as secrets (same names as core's)
+- [x] Maven publishing in the release workflow, from core's `release.yml` (2026-12-21): `release-plugin.yml` job Publish Maven Central (dry run, refusing duplicate uploads), `recover-maven-release.yml`, `maven-central-state.mjs`; root POM `release` profile with flattened POMs (`flatten-maven-plugin`, ossrh, no repositories) and `requireReleaseDeps` (a dry run only warns). **No next-iteration step** (decided 2026-12-21): an API carries its plugin's version, no `-SNAPSHOT`; the release check below replaces what `-SNAPSHOT` would have guarded
+- [x] npm: trusted publisher of `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api` on the plugins repo's `release-plugin.yml` (set up by the user); `repository.url` points at the plugins repo; job Publish npm stages with approval, like core
+- [x] A plugin release publishes its APIs only when they changed since the plugin's previous tag (`plugin-apis.mjs --changed`, release commits ignored); APIs first, then the GitHub Release (job order)
+- [x] `plugin-version.mjs` knows a plugin's APIs (found by `plugin-apis.mjs`: `<queryeer.publish>true</queryeer.publish>` in a pom, a `package.json` that isn't private) and the frontend's pin on its own npm API. A dependent built against an API at its in-repo version is refused until that version is tagged and the API unchanged since (`plugin-apis.mjs --check-pins`, in Create Plugin Release before pushing, and in Release Plugin)
+- [ ] Dry run of both publishing paths: Release Plugin by hand for sql-parser, payloadbuilder and jdbc once pushed (the enforcer warns about the `0.28.0-SNAPSHOT` core until the switch)
 
 ## 4. Plugins repository: the engines, against the core snapshots
 
@@ -68,10 +68,10 @@ The user sets up the secrets and keys.
 - [x] The payloadbuilder JDBC catalog inside `plugins/jdbc` (D10): optional dependency, `DependencyExtension.whenDependencyActive` in the backend (`PayloadbuilderJdbcCatalog`), `services.get(PAYLOADBUILDER_SERVICE)` in the frontend
 - [ ] The `jdbc` catalog tests move from payloadbuilder's `PayloadbuilderQueryEngineProviderTest` to the jdbc plugin. For now that test runs it through a test dependency on the jdbc plugin
 - [x] Build, tests and `package-plugin.mjs` for all three. Test counts as in core (backend: parser 149, jdbc foundation 51, jdbc 131, payloadbuilder 121; frontend: jdbc 165, payloadbuilder 54). `verify-package.mjs` lets an engine bundle its own library, and the jdbc plugin H2 (its schema cache)
-- [ ] CI workflows, the release form (11 inputs: check GitHub's limit, else a text input listing the plugins), the `release-plugin.yml` choices
+- [x] CI workflows (`sql-parser.yml`, `payloadbuilder.yml`, `jdbc.yml`), the release form (10 inputs; GitHub's limit is 25), the `release-plugin.yml` and recovery choices (2026-12-21)
 - [ ] Dialects and catalogs: frontend dependencies on the new ids (`queryengine.jdbc`, `queryengine.payloadbuilder`); types from the engine API packages only
-- [ ] Load all three from `QUERYEER_DEV_PLUGINS` against a core without its engines and run: a JDBC query with a downloaded driver, the JDBC tree, a payloadbuilder query on the filesystem, http and JDBC catalogs, the plan views and Compare Plans; the jdbc plugin with payloadbuilder disabled
-- [ ] The released dialect and catalog ZIPs (0.27 round) still load on the new core (aliases, ranges)
+- [x] Load all three from `QUERYEER_DEV_PLUGINS` against a core without its engines and run: a JDBC query with a downloaded driver, the JDBC tree, a payloadbuilder query on the filesystem, http and JDBC catalogs, the plan views and Compare Plans; the jdbc plugin with payloadbuilder disabled
+- [x] The released dialect and catalog ZIPs (0.27 round) still load on the new core (aliases, ranges): checked by the user 2026-12-21
 
 ## 5. Core, removing the engines (before the 0.28.0 library release)
 
