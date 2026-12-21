@@ -7,6 +7,9 @@
     "com.queryeer.jdbc.sqlite",
     "com.queryeer.jdbc.sqlserver",
     "com.queryeer.kafka",
-    "com.queryeer.mongodb"
+    "com.queryeer.mongodb",
+    "queryengine.jdbc",
+    "queryengine.payloadbuilder",
+    "queryengine.sql.parser"
   ]
 }

@@ -2,7 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { compareVersions, mergeReleases, readReleaseNotes, writeReleaseSection } from "../../scripts/generate-changelog.mjs";
+import {
+  compareVersions,
+  mergeReleases,
+  previousDesktopRelease,
+  readReleaseNotes,
+  releaseNameFromSubject,
+  writeReleaseSection
+} from "../../scripts/generate-changelog.mjs";
 
 describe("generate-changelog release notes", () => {
   let dir: string;
@@ -66,5 +73,25 @@ describe("generate-changelog releases", () => {
     expect(compareVersions("v0.10.0", "v0.9.0")).toBeGreaterThan(0);
     expect(compareVersions("v1.0.0-beta.1", "v1.0.0")).toBeLessThan(0);
     expect(compareVersions("v1.0.0", "v1.0.0")).toBe(0);
+  });
+});
+
+describe("generate-changelog libraries-only releases", () => {
+  it("reads the version from a release commit, with or without the libraries-only mark", () => {
+    expect(releaseNameFromSubject("release: v0.27.0")).toBe("v0.27.0");
+    expect(releaseNameFromSubject("release: v0.28.0 (libraries only)")).toBe("v0.28.0");
+    expect(releaseNameFromSubject("release: v0.28.0 and more")).toBeUndefined();
+    expect(releaseNameFromSubject(undefined)).toBeUndefined();
+  });
+
+  it("starts a desktop release's notes after the previous desktop release, past a libraries-only one", () => {
+    const releases = [
+      { name: "v0.29.0", ref: "head" },
+      { name: "v0.28.0", ref: "libs" },
+      { name: "v0.27.0", ref: "desktop" }
+    ];
+    expect(previousDesktopRelease(releases, "head", (ref) => ref === "libs")).toBe("desktop");
+    expect(previousDesktopRelease(releases, "head", () => false)).toBe("libs");
+    expect(previousDesktopRelease([{ name: "v0.28.0", ref: "libs" }], "head", () => true)).toBe("");
   });
 });

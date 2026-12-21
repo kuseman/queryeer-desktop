@@ -185,6 +185,61 @@ describe("MarketplaceService", () => {
     expect(state.catalog!.plugins.find((plugin) => plugin.id === "com.example.needs-other")!.available).toBeUndefined();
   });
 
+  it("needs a required plugin present, also one the catalog doesn't have: only core. ids are Queryeer's own", async () => {
+    // Since the engines left core (0.29) a dialect needs its engine installed, or from a developer folder
+    serveCatalog(
+      served,
+      catalogJson("2026-11-30T12:00:00Z", [
+        { id: "com.example.dialect", versions: [version("1.0.0", { dependencies: [{ id: "queryengine.jdbc", version: ">=0.24.0 <1.0.0" }, "queryengine.sql.parser"] })] },
+        { id: "com.example.old-id", versions: [version("1.0.0", { dependencies: ["core.queryengine.jdbc"] })] },
+        { id: "com.example.on-core", versions: [version("1.0.0", { dependencies: [{ id: "core.settings", version: ">=0.26.0" }, { id: "queryengine.payloadbuilder", optional: true }] })] }
+      ])
+    );
+    const marketplaceWith = (
+      development: { id: string; version: string; error?: string }[],
+      plugins: { id: string; version: string; enabled: boolean; status: string }[] = []
+    ) =>
+      new MarketplaceService({
+        catalogUrl: CATALOG_URL,
+        cacheDir: mkdtempSync(join(cacheDir, "dev-")),
+        appVersion: "0.26.0",
+        javaFeatureVersion: () => 25,
+        inventory: {
+          getInventory: async () =>
+            ({ pluginsDir: "", lockfilePath: "", safeMode: false, plugins: plugins.map((plugin) => ({ ...plugin, name: plugin.id })), developmentPlugins: development }) as unknown as ManagedPluginInventory,
+          installFromZip: async () => ({ accepted: true, restartRequired: true })
+        },
+        fetch: fakeFetch(served, requests),
+        trustedKeys
+      });
+    const available = async (development: { id: string; version: string; error?: string }[]) => {
+      const plugins = (await marketplaceWith(development).check()).catalog!.plugins;
+      return Object.fromEntries(plugins.map((plugin) => [plugin.id, plugin.available?.version]));
+    };
+
+    expect(await available([])).toEqual({ "com.example.dialect": undefined, "com.example.old-id": undefined, "com.example.on-core": "1.0.0" });
+    expect(await available([{ id: "queryengine.jdbc", version: "0.28.0" }, { id: "queryengine.sql.parser", version: "0.28.0", error: "not built" }])).toEqual({
+      "com.example.dialect": undefined,
+      "com.example.old-id": "1.0.0",
+      "com.example.on-core": "1.0.0"
+    });
+    expect(await available([{ id: "queryengine.jdbc", version: "0.28.0" }, { id: "queryengine.sql.parser", version: "0.28.0" }])).toEqual(
+      expect.objectContaining({ "com.example.dialect": "1.0.0" })
+    );
+
+    // Installed: counts when enabled and loadable; the install refuses with the same reason the listing gives
+    const engines = (jdbc: { enabled: boolean; status: string }) => [
+      { id: "queryengine.jdbc", version: "0.28.0", ...jdbc },
+      { id: "queryengine.sql.parser", version: "0.28.0", enabled: true, status: "available" }
+    ];
+    const dialect = async (jdbc: { enabled: boolean; status: string }) =>
+      (await marketplaceWith([], engines(jdbc)).check()).catalog!.plugins.find((plugin) => plugin.id === "com.example.dialect")!;
+    expect((await dialect({ enabled: true, status: "available" })).available?.version).toBe("1.0.0");
+    expect((await dialect({ enabled: false, status: "available" })).unavailableReason).toBe("1.0.0 needs queryengine.jdbc, which is disabled");
+    expect((await dialect({ enabled: true, status: "invalid" })).unavailableReason).toBe("1.0.0 needs queryengine.jdbc, which can't be loaded");
+    expect((await marketplaceWith([]).install("com.example.dialect")).reason).toBe("No version of com.example.dialect can be used: 1.0.0 needs queryengine.jdbc, which isn't available");
+  });
+
   it("doesn't check Java when the backend's version is unknown", async () => {
     const marketplace = new MarketplaceService({
       catalogUrl: CATALOG_URL,

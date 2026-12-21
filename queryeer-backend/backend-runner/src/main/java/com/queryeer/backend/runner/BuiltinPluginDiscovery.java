@@ -35,11 +35,8 @@ final class BuiltinPluginDiscovery
                     .get(0);
             throw new PluginDiscoveryException("Built-in plugin " + failure.pluginId() + " could not be loaded: " + failure.reason());
         }
+        // None is fine: since 0.28 the engines are plugins, bundled with the installer instead of built in, and the folder may be missing
         List<DiscoveredPlugin> plugins = result.backendPlugins();
-        if (plugins.isEmpty())
-        {
-            throw new PluginDiscoveryException("No builtin backend plugins discovered from: " + builtinsDir);
-        }
         if (backendVersion == null)
         {
             return plugins;

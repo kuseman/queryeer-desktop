@@ -226,9 +226,7 @@ describe("core.editor.text plugin", () => {
         isActiveEditorGroup?: boolean;
       }) => {
         props?: {
-          editorInstanceId?: string;
-          file?: FileEntity;
-          isActiveEditorGroup?: boolean;
+          children?: Array<{ props?: { editorInstanceId?: string; file?: FileEntity; isActiveEditorGroup?: boolean } }>;
         };
       };
     };
@@ -251,9 +249,12 @@ describe("core.editor.text plugin", () => {
       isActiveEditorGroup: false
     });
 
-    expect(rendered.props?.editorInstanceId).toBe("group-1:core.editor.text");
-    expect(rendered.props?.isActiveEditorGroup).toBe(false);
-    expect(rendered.props?.file).toBe(file);
+    // The file's notice bar (editor-notices.ts), then the editor
+    const [noticeBar, editor] = rendered.props?.children ?? [];
+    expect(noticeBar?.props?.file).toBe(file);
+    expect(editor?.props?.editorInstanceId).toBe("group-1:core.editor.text");
+    expect(editor?.props?.isActiveEditorGroup).toBe(false);
+    expect(editor?.props?.file).toBe(file);
     expect(editorRegistryHostMock.registerContentRepository).toHaveBeenCalled();
     expect(commandRegisterMock).toHaveBeenCalledTimes(1);
     expect(keybindingRegisterMock).toHaveBeenCalledTimes(1);

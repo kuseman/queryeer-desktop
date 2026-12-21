@@ -1,28 +1,4 @@
 {
-  "plugins/core.queryengine.jdbc": {
-    "allowed": [],
-    "allowedInTests": [
-      "core/plugin-runtime/plugin-services",
-      "plugins/core.security/service",
-      "plugins/core.settings/CollectionSettingsListEditor",
-      "plugins/core.settings/PasswordFieldInput",
-      "plugins/core.settings/copy-secrets",
-      "plugins/core.settings/service"
-    ]
-  },
-  "plugins/core.queryengine.payloadbuilder": {
-    "with": [
-      "plugins/core.queryengine.payloadbuilder.filesystem",
-      "plugins/core.queryengine.payloadbuilder.http",
-      "plugins/core.queryengine.payloadbuilder.jdbc"
-    ],
-    "allowed": [],
-    "allowedInTests": [
-      "core/plugin-runtime/FileRegistry",
-      "core/plugin-runtime/plugin-services",
-      "plugins/core.settings/CollectionSettingsListEditor"
-    ]
-  },
   "plugins/core.queryengine.history": {
     "allowed": [
       "plugins/core.queryengine/QueryEngineService",

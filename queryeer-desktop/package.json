@@ -7,7 +7,7 @@
     "build": "npm run -w @queryeer/app build",
     "dist:release": "npm run -w @queryeer/app dist:release --",
     "dev": "npm run -w @queryeer/app dev",
-    "build:api": "npm run -w @queryeer/api build && npm run -w @queryeer/jdbc-api build && npm run -w @queryeer/payloadbuilder-api build",
+    "build:api": "npm run -w @queryeer/api build",
     "typecheck": "npm run build:api && npm run --workspaces typecheck",
     "lint": "npm run --workspaces lint",
     "test": "npm run build:api && npm run -w @queryeer/app test",

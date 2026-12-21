@@ -1,7 +1,8 @@
 import type { Disposable } from "@queryeer/api/editor/EditorApi";
 import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
-import { getRegisteredQueryExecutableEngines } from "./engine-registration";
+import { registerEditorNoticeProvider } from "../core.editor/texteditor/editor-notices";
+import { getRegisteredQueryExecutableEngines, subscribeRegisteredQueryExecutableEngines } from "./engine-registration";
 
 /**
  * The file types the bundled query engine plugins run, by MIME type, for the message when none of them is active: the
@@ -36,72 +37,48 @@ export function findMissingEngine(
     return {
       key: `mime:${file.mimeType}`,
       title: `No query engine for ${known.fileLabel} files`,
-      message: `${known.fileLabel} files run with the ${known.pluginName} plugin, which isn't installed, is disabled or didn't start. See the Plugin Manager to run them.`
+      message: `${known.fileLabel} files run with the ${known.pluginName} plugin, which isn't installed, is disabled or didn't start. Install or enable it in the Plugin Manager to run them.`
     };
   }
   if (boundEngineId) {
     return {
       key: `engine:${boundEngineId}`,
       title: "This file's query engine isn't active",
-      message: `This file runs with the query engine '${boundEngineId}', whose plugin isn't installed, is disabled or didn't start. See the Plugin Manager to run it.`
+      message: `This file runs with the query engine '${boundEngineId}', whose plugin isn't installed, is disabled or didn't start. Install or enable it in the Plugin Manager to run it.`
     };
   }
   return undefined;
 }
 
-/** How long the active file must stay active before it is checked: restoring a workspace opens every file in turn. */
-export const MISSING_ENGINE_SETTLE_MS = 500;
-
 /**
- * Tells the user, once per engine or file type in a session, when the active file's query engine plugin is missing, with
- * a way to the Plugin Manager. Plugins activate before the workspace is restored, so an installed engine has registered
- * by the time a file becomes active. Restoring a workspace makes each file active in turn: only the file still active
- * after `MISSING_ENGINE_SETTLE_MS` is checked.
+ * A bar above the text editor of a file whose query engine plugin is missing, with a way to the Plugin Manager. Without
+ * its engine a SQL or Payloadbuilder file opens in the text editor (the query editor needs an engine), so the bar shows
+ * there, for as long as the file is open; it goes once an engine registers.
  */
 export function registerMissingEngineNotice(context: PluginContext): Disposable {
-  const notified = new Set<string>();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const check = () => {
-    timer = undefined;
-    const fileId = context.fileMediator.getActiveFileId();
-    const file = fileId ? context.files.getFile(fileId) : undefined;
-    if (!file) {
-      return;
-    }
-    const missing = findMissingEngine(
-      file,
-      (mimeType) => context.files.capabilities.hasCapability(mimeType, "queryexecutable"),
-      new Set(getRegisteredQueryExecutableEngines().map((engine) => engine.engineId))
-    );
-    if (!missing || notified.has(missing.key)) {
-      return;
-    }
-    notified.add(missing.key);
-    context.notifications.notify({
-      title: missing.title,
-      message: missing.message,
-      severity: "warning",
-      actions: [
-        {
-          id: "core.queryengine.missingEngine.openPlugins",
-          label: "Open Plugin Manager",
-          run: () => context.commands.executeCommand(OPEN_PLUGIN_MANAGER_COMMAND_ID).then(() => undefined, () => undefined)
-        }
-      ]
-    });
-  };
-  const subscription = context.fileMediator.onActiveFileChanged(() => {
-    if (timer !== undefined) {
-      clearTimeout(timer);
-    }
-    timer = setTimeout(check, MISSING_ENGINE_SETTLE_MS);
-  });
-  return {
-    dispose: () => {
-      if (timer !== undefined) {
-        clearTimeout(timer);
+  return registerEditorNoticeProvider({
+    getNotice: (file) => {
+      const missing = findMissingEngine(
+        file,
+        (mimeType) => context.files.capabilities.hasCapability(mimeType, "queryexecutable"),
+        new Set(getRegisteredQueryExecutableEngines().map((engine) => engine.engineId))
+      );
+      if (!missing) {
+        return undefined;
       }
-      subscription.dispose();
-    }
-  };
+      return {
+        title: missing.title,
+        message: missing.message,
+        severity: "warning",
+        action: {
+          label: "Open Plugin Manager",
+          run: () => {
+            context.commands.executeCommand(OPEN_PLUGIN_MANAGER_COMMAND_ID).then(() => undefined, () => undefined);
+          }
+        }
+      };
+    },
+    // After the registration finishes: an engine is listed before its file types get their capability
+    subscribe: (listener) => subscribeRegisteredQueryExecutableEngines(() => queueMicrotask(listener))
+  });
 }

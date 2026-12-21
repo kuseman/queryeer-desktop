@@ -8,12 +8,9 @@ import { injectImportMapAndCspHash } from "./src/main/plugins/production-importm
 import { DEV_PLUGINS_ENV, parseDevPluginFolders } from "./src/main/plugins/dev-plugin-folders.js";
 
 const apiDir = resolve(__dirname, "..", "api");
-// The engines' APIs, while the engines are still in this repository (documentation/ENGINE_MOVE_SPEC.md)
 const apiAlias = [
   { find: /^@queryeer\/api$/, replacement: resolve(apiDir, "src/index.ts") },
-  { find: /^@queryeer\/api\/(.+)/, replacement: resolve(apiDir, "src/contracts/$1") },
-  { find: /^@queryeer\/jdbc-api$/, replacement: resolve(__dirname, "..", "jdbc-api", "src/index.ts") },
-  { find: /^@queryeer\/payloadbuilder-api$/, replacement: resolve(__dirname, "..", "payloadbuilder-api", "src/index.ts") }
+  { find: /^@queryeer\/api\/(.+)/, replacement: resolve(apiDir, "src/contracts/$1") }
 ];
 
 const fsAllow = [

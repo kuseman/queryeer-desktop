@@ -195,9 +195,9 @@ function listReleases() {
   const releaseCommits = gitArgs(["log", "--format=%H%x09%s", "--grep=^release: v"])
     .split(/\r?\n/)
     .map((line) => line.split("\t"))
-    .map(([ref, subject]) => ({ ref, match: /^release: (v\d+\.\d+\.\d+\S*)$/.exec(subject ?? "") }))
-    .filter((entry) => entry.match)
-    .map((entry) => ({ name: entry.match[1], ref: entry.ref }));
+    .map(([ref, subject]) => ({ ref, name: releaseNameFromSubject(subject) }))
+    .filter((entry) => entry.name)
+    .map((entry) => ({ name: entry.name, ref: entry.ref }));
   return mergeReleases(tags, releaseCommits);
 }
 
@@ -209,10 +209,27 @@ function readPackageVersion() {
   return raw.trim();
 }
 
-/** The newest release before HEAD: its tag's or release commit's ref, or "" when there is none */
+/** The version a release commit's subject names (`release: v0.28.0`, or `release: v0.28.0 (libraries only)`), or undefined */
+export function releaseNameFromSubject(subject) {
+  return /^release: (v\d+\.\d+\.\d+\S*)(?: \(libraries only\))?$/.exec(subject ?? "")?.[1];
+}
+
+/** Whether a release commit carries the `Queryeer-Release: libraries-only` trailer (Create Release's libraries_only) */
+function isLibrariesOnlyRelease(ref) {
+  return gitArgs(["log", "-1", "--format=%(trailers:key=Queryeer-Release,valueonly)", ref]).trim() === "libraries-only";
+}
+
+/**
+ * The newest release before HEAD that had a GitHub Release, from `releases` newest first: a libraries-only release had
+ * none, so its commits belong to the next desktop release's notes.
+ */
+export function previousDesktopRelease(releases, headCommit, isLibrariesOnly) {
+  return releases.find((release) => release.ref !== headCommit && !isLibrariesOnly(release.ref))?.ref ?? "";
+}
+
+/** The newest desktop release before HEAD: its tag's or release commit's ref, or "" when there is none */
 function latestTagBeforeHead() {
-  const headCommit = git("rev-parse HEAD");
-  return listReleases().find((release) => release.ref !== headCommit)?.ref ?? "";
+  return previousDesktopRelease(listReleases(), git("rev-parse HEAD"), isLibrariesOnlyRelease);
 }
 
 function writeChangelog(lines) {

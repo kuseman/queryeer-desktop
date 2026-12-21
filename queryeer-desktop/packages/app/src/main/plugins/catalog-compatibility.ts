@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compareVersions, parseVersion, satisfies } from "./semver.ts";
+import { MOVED_PLUGIN_IDS, isCorePluginId } from "../../core/plugin-runtime/moved-plugin-ids.ts";
 
 /** One version of a plugin in the catalog; `manifest` is its plugin.json. */
 export type CatalogVersion = {
@@ -52,10 +53,12 @@ export type PluginCatalog = {
 export type CatalogTarget = { appVersion?: string; javaFeatureVersion?: number };
 
 /**
- * A required dependency's version: a string; `null` when it can't be had (not installed, or not bundled); `undefined`
- * when it is one of core's plugins, which carry Queryeer's version.
+ * A required dependency's version: a string; `null`/`undefined` when it can't be had (not installed, or not bundled); or
+ * why it can't be used though it is there (`{ unavailable: "is disabled" }`). Not asked for Queryeer's own plugins
+ * (`core.` ids), which carry Queryeer's version. Since 0.28 the query engines are plugins too, so a dialect or catalog
+ * needs its engine installed (or bundled).
  */
-export type DependencyVersionOf = (dependencyId: string) => string | null | undefined;
+export type DependencyVersionOf = (dependencyId: string) => string | null | undefined | { unavailable: string };
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -112,18 +115,31 @@ export function versionProblem(entry: CatalogVersion, target: CatalogTarget, dep
         return `needs Java ${minJavaVersion.trim()}, not ${target.javaFeatureVersion}`;
       }
     }
-    for (const dependency of Array.isArray(manifest.dependencies) ? manifest.dependencies : []) {
-      // An optional dependency out of range is left out at runtime; the plugin still loads
-      if (typeof dependency !== "object" || dependency === null || dependency.optional === true || typeof dependency.version !== "string") {
+    for (const declared of Array.isArray(manifest.dependencies) ? manifest.dependencies : []) {
+      // A plain id or { id, version?, optional? }
+      const dependency = typeof declared === "string" ? { id: declared } : declared;
+      // An optional dependency that is missing or out of range is left out at runtime; the plugin still loads
+      if (typeof dependency !== "object" || dependency === null || typeof dependency.id !== "string" || dependency.optional === true) {
         continue;
       }
-      const dependencyVersion = dependencyVersionOf(dependency.id);
-      if (dependencyVersion === null) {
-        return `needs ${dependency.id}, which isn't available`;
+      // An engine's old built-in id means the plugin that took it over
+      const id = MOVED_PLUGIN_IDS[dependency.id] ?? dependency.id;
+      const range = typeof dependency.version === "string" ? dependency.version : undefined;
+      let version: string | undefined;
+      if (isCorePluginId(id)) {
+        version = target.appVersion;
+      } else {
+        const dependencyVersion = dependencyVersionOf(id);
+        if (dependencyVersion === null || dependencyVersion === undefined) {
+          return `needs ${id}, which isn't available`;
+        }
+        if (typeof dependencyVersion === "object") {
+          return `needs ${id}, which ${dependencyVersion.unavailable}`;
+        }
+        version = dependencyVersion;
       }
-      const version = dependencyVersion ?? target.appVersion;
-      if (version && !inRange(version, dependency.version)) {
-        return `needs ${dependency.id} ${dependency.version}, not ${version}`;
+      if (range && version && !inRange(version, range)) {
+        return `needs ${id} ${range}, not ${version}`;
       }
     }
   } catch (error) {

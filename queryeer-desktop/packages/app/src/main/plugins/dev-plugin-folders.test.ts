@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  BUILTIN_BACKEND_PLUGIN_IDS,
   DevPluginShadowCopier,
   describeDevPluginFolders,
   loadableDevPlugins,
@@ -74,7 +73,7 @@ describe("dev-plugin-folders", () => {
 
   it("refuses built-in ids, a second folder with the same id, and a frontend that isn't built", () => {
     const root = createTempRoot();
-    const builtin = writePlugin(root, "builtin", { ...manifest, id: "queryengine.jdbc" });
+    const builtin = writePlugin(root, "builtin", { ...manifest, id: "core.queryengine.jdbc" });
     const core = writePlugin(root, "core", { ...manifest, id: "core.menu" });
     const first = writePlugin(root, "first", manifest);
     const second = writePlugin(root, "second", manifest);
@@ -89,21 +88,12 @@ describe("dev-plugin-folders", () => {
     expect(loadableDevPlugins([builtin, core, first, second, unbuilt]).map((entry) => entry.sourcePath)).toEqual([first]);
   });
 
-  it("allows other queryengine.* ids: only the built-ins themselves are reserved", () => {
+  it("allows the engine ids: core has no built-in backend plugins since 0.28", () => {
     const root = createTempRoot();
-    const moved = writePlugin(root, "moved", { ...manifest, id: "queryengine.example" });
+    const jdbc = writePlugin(root, "jdbc", { ...manifest, id: "queryengine.jdbc" });
+    const parser = writePlugin(root, "parser", { ...manifest, id: "queryengine.sql.parser" });
 
-    expect(describeDevPluginFolders([moved])[0].error).toBeUndefined();
-  });
-
-  it("reserves exactly the backend built-ins in plugins/builtin", () => {
-    // The repository's dev manifests of the built-ins, which the backend runner loads in dev
-    const builtinDir = resolve(__dirname, "../../../../../../plugins/builtin");
-    expect(existsSync(builtinDir)).toBe(true);
-    const ids = readdirSync(builtinDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(join(builtinDir, entry.name, "plugin.json")))
-      .map((entry) => (JSON.parse(readFileSync(join(builtinDir, entry.name, "plugin.json"), "utf8")) as { id: string }).id);
-    expect([...ids].sort()).toEqual([...BUILTIN_BACKEND_PLUGIN_IDS].sort());
+    expect(describeDevPluginFolders([jdbc, parser]).map((entry) => entry.error)).toEqual([undefined, undefined]);
   });
 
   it("finds the frontend of each folder in place", () => {
