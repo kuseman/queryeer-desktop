@@ -89,6 +89,114 @@ describe("Combobox", () => {
     expect(document.querySelector(".q-combobox-popup")).toBeNull();
   });
 
+  const manyOptions = Array.from({ length: 30 }, (_, index) => `item-${String(index).padStart(2, "0")}`);
+  const activeIndex = (): string | undefined => input().getAttribute("aria-activedescendant")?.split("-").pop();
+  /** A list 100px high with 20px options: five to a page */
+  const listFiveOptionsHigh = (): void => {
+    const clientHeight = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("q-combobox-list") ? 100 : 0;
+    });
+    const offsetHeight = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("q-combobox-option") ? 20 : 0;
+    });
+    onTestFinished(() => {
+      clientHeight.mockRestore();
+      offsetHeight.mockRestore();
+    });
+  };
+
+  it("moves the highlight a page at a time with Page Down and Page Up, stopping at the first and last option", () => {
+    listFiveOptionsHigh();
+    render({ options: manyOptions });
+    type("item");
+
+    key("PageDown");
+    expect(activeIndex()).toBe("4");
+    key("PageDown");
+    expect(activeIndex()).toBe("9");
+    key("PageUp");
+    expect(activeIndex()).toBe("4");
+    key("PageUp");
+    key("PageUp");
+    expect(activeIndex()).toBe("0");
+    for (let i = 0; i < 10; i++) {
+      key("PageDown");
+    }
+    expect(activeIndex()).toBe("29");
+  });
+
+  it("opens the list with Page Down, as with the down arrow", () => {
+    render({ options: manyOptions });
+    act(() => input().focus());
+
+    const event = key("PageDown");
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.querySelector(".q-combobox-popup")).not.toBeNull();
+    expect(input().getAttribute("aria-activedescendant")).toBeNull();
+  });
+
+  it("scrolls the option a key highlights into view, but not one the mouse hovers", () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    render({ options: manyOptions });
+    type("item");
+
+    key("ArrowDown");
+    key("ArrowDown");
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(document.getElementById(input().getAttribute("aria-activedescendant")!));
+
+    const option = document.querySelectorAll(".q-combobox-option")[5];
+    act(() => {
+      option.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    });
+    expect(activeIndex()).toBe("5");
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the keys' highlight when the list scrolls under a resting pointer", () => {
+    render({ options: manyOptions });
+    type("item");
+    key("PageDown");
+    expect(activeIndex()).toBe("9");
+
+    // What Chromium sends for the option that a scroll moved under the pointer: no mousemove
+    act(() => {
+      document.querySelectorAll(".q-combobox-option")[3].dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+
+    expect(activeIndex()).toBe("9");
+  });
+
+  it("doesn't scroll for a key that can't move the highlight, nor on the next hover", () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    render({ options: ["orders", "logs"] });
+    type("");
+    key("ArrowDown");
+    key("ArrowDown");
+    key("ArrowDown");
+    expect(activeIndex()).toBe("1");
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+
+    act(() => {
+      document.querySelectorAll(".q-combobox-option")[0].dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    });
+
+    expect(activeIndex()).toBe("0");
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
   it("chooses an option with a click", () => {
     render({ options: [{ value: "logs-2026", label: "Logs", detail: "12 GB" }] });
     act(() => {
