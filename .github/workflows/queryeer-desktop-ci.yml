@@ -68,15 +68,14 @@ jobs:
       # The examples are built against the @queryeer/api in this commit, not the npm registry.
       # Their range points at the version being released, which isn't published yet while the
       # release workflow runs (e.g. on the "prepare for next development iteration" commit).
-      # The engine packages (@queryeer/jdbc-api, @queryeer/payloadbuilder-api) too: they build on this @queryeer/api.
-      - name: Pack @queryeer/api and the engine packages from source
+      - name: Pack @queryeer/api from source
         id: api-pack
         shell: bash
         working-directory: queryeer-desktop
         run: |
           npm run build:api
           mkdir -p "$RUNNER_TEMP/queryeer-api"
-          npm pack -w @queryeer/api -w @queryeer/jdbc-api -w @queryeer/payloadbuilder-api --pack-destination "$RUNNER_TEMP/queryeer-api"
+          npm pack -w @queryeer/api --pack-destination "$RUNNER_TEMP/queryeer-api"
           echo "dir=$RUNNER_TEMP/queryeer-api" >> "$GITHUB_OUTPUT"
 
       - name: Build frontend example plugins
@@ -84,8 +83,7 @@ jobs:
           for dir in hello-world-panel custom-editor csv-exporter; do
             echo "::group::Building $dir"
             cd "${{ github.workspace }}/plugins-examples/$dir"
-            TARBALLS=(); for PKG in api jdbc-api payloadbuilder-api; do grep -q "\"@queryeer/$PKG\"" package.json && TARBALLS+=("$(ls "${{ steps.api-pack.outputs.dir }}"/queryeer-$PKG-*.tgz)"); done
-            npm install --no-audit --no-fund --ignore-scripts --no-save "${TARBALLS[@]}"
+            npm install --no-audit --no-fund --ignore-scripts --no-save "$(ls "${{ steps.api-pack.outputs.dir }}"/queryeer-api-*.tgz)"
             npm run package
             echo "::endgroup::"
           done
@@ -121,15 +119,14 @@ jobs:
       # The examples are built against the @queryeer/api in this commit, not the npm registry.
       # Their range points at the version being released, which isn't published yet while the
       # release workflow runs (e.g. on the "prepare for next development iteration" commit).
-      # The engine packages (@queryeer/jdbc-api, @queryeer/payloadbuilder-api) too: they build on this @queryeer/api.
-      - name: Pack @queryeer/api and the engine packages from source
+      - name: Pack @queryeer/api from source
         id: api-pack
         shell: bash
         working-directory: queryeer-desktop
         run: |
           npm run build:api
           mkdir -p "$RUNNER_TEMP/queryeer-api"
-          npm pack -w @queryeer/api -w @queryeer/jdbc-api -w @queryeer/payloadbuilder-api --pack-destination "$RUNNER_TEMP/queryeer-api"
+          npm pack -w @queryeer/api --pack-destination "$RUNNER_TEMP/queryeer-api"
           echo "dir=$RUNNER_TEMP/queryeer-api" >> "$GITHUB_OUTPUT"
 
       - name: Run backend clean install
@@ -137,13 +134,12 @@ jobs:
 
       - name: Build backend example plugins
         run: |
-          for dir in jdbc-dialect payloadbuilder-catalog metadata-cache; do
+          for dir in metadata-cache; do
             echo "::group::Building $dir"
             cd "${{ github.workspace }}/plugins-examples/$dir"
             chmod +x backend/mvnw
             if grep -q '"@queryeer/api"' package.json 2>/dev/null; then
-              TARBALLS=(); for PKG in api jdbc-api payloadbuilder-api; do grep -q "\"@queryeer/$PKG\"" package.json && TARBALLS+=("$(ls "${{ steps.api-pack.outputs.dir }}"/queryeer-$PKG-*.tgz)"); done
-              npm install --no-audit --no-fund --ignore-scripts --no-save "${TARBALLS[@]}"
+              npm install --no-audit --no-fund --ignore-scripts --no-save "$(ls "${{ steps.api-pack.outputs.dir }}"/queryeer-api-*.tgz)"
             elif [ -f package.json ]; then
               npm install --no-audit --no-fund --ignore-scripts
             fi

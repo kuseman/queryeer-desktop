@@ -15,6 +15,11 @@ on:
         description: Optional version to rehearse, e.g. the next release before Create Release has bumped to it (the version checks are skipped). Defaults to the package/project version.
         required: false
         type: string
+      libraries_only:
+        description: Rehearse a libraries-only release (Maven Central and npm; no bundled plugins, installers or GitHub Release)
+        required: false
+        default: false
+        type: boolean
 
 env:
   CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -28,6 +33,34 @@ permissions:
   contents: read
 
 jobs:
+  # A libraries-only release (Create Release's libraries_only, a "Queryeer-Release: libraries-only" trailer on the
+  # tagged commit) publishes Maven Central and npm only: no bundled plugins, installers or GitHub Release
+  release-kind:
+    name: Release Kind
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      libraries_only: ${{ steps.kind.outputs.libraries_only }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the release kind
+        id: kind
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            KIND=$(git log -1 --format='%(trailers:key=Queryeer-Release,valueonly)' | tr -d '[:space:]')
+            if [ "$KIND" = "libraries-only" ]; then LIBRARIES_ONLY=true; else LIBRARIES_ONLY=false; fi
+          else
+            LIBRARIES_ONLY="${{ inputs.libraries_only == true }}"
+          fi
+          echo "libraries_only=${LIBRARIES_ONLY}" >> "$GITHUB_OUTPUT"
+          if [ "$LIBRARIES_ONLY" = "true" ]; then
+            echo "### Libraries only: Maven Central and npm; no bundled plugins, installers or GitHub Release" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   backend-verify:
     name: Backend Verify
     runs-on: ubuntu-24.04
@@ -70,6 +103,9 @@ jobs:
   bundled-plugins:
     name: Pick Bundled Plugins
     runs-on: ubuntu-24.04
+    needs:
+      - release-kind
+    if: needs.release-kind.outputs.libraries_only != 'true'
     permissions:
       contents: read
     steps:
@@ -97,7 +133,14 @@ jobs:
         shell: bash
         run: |
           if [ "${{ github.event_name }}" = "push" ]; then BASE="${GITHUB_REF_NAME}^"; else BASE=HEAD; fi
-          if PREVIOUS_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$BASE" 2>/dev/null); then
+          # The previous desktop release: a libraries-only one (Queryeer-Release trailer) has no GitHub Release or lock
+          PREVIOUS_TAG=""
+          for TAG in $(git tag --merged "$BASE" --list 'v[0-9]*' --sort=-version:refname); do
+            if [ "$(git log -1 --format='%(trailers:key=Queryeer-Release,valueonly)' "$TAG" | tr -d '[:space:]')" != "libraries-only" ]; then
+              PREVIOUS_TAG="$TAG"; break
+            fi
+          done
+          if [ -n "$PREVIOUS_TAG" ]; then
             echo "QUERYEER_PREVIOUS_BUNDLED_PLUGINS_LOCK=https://github.com/${GITHUB_REPOSITORY}/releases/download/${PREVIOUS_TAG}/bundled-plugins.lock.json" >> "$GITHUB_ENV"
           fi
 
@@ -266,10 +309,15 @@ jobs:
   publish-maven-central:
     name: Publish Maven Central
     runs-on: ubuntu-24.04
-    # Not before the bundled plugins are picked: a release that can't bundle them must not publish anything
+    # Not before the bundled plugins are picked: a release that can't bundle them must not publish anything. A
+    # libraries-only release picks none, so it runs when that job is skipped
     needs:
+      - release-kind
       - backend-verify
       - bundled-plugins
+    if: >-
+      !cancelled() && needs.backend-verify.result == 'success' && (needs.bundled-plugins.result == 'success'
+      || (needs.release-kind.outputs.libraries_only == 'true' && needs.bundled-plugins.result == 'skipped'))
     permissions:
       actions: read
       contents: read
@@ -398,8 +446,12 @@ jobs:
     name: Publish npm Package
     runs-on: ubuntu-24.04
     needs:
+      - release-kind
       - backend-verify
       - bundled-plugins
+    if: >-
+      !cancelled() && needs.backend-verify.result == 'success' && (needs.bundled-plugins.result == 'success'
+      || (needs.release-kind.outputs.libraries_only == 'true' && needs.bundled-plugins.result == 'skipped'))
     permissions:
       contents: read
       id-token: write
@@ -438,34 +490,21 @@ jobs:
         working-directory: queryeer-desktop
         shell: bash
         run: |
-          for PACKAGE in api jdbc-api payloadbuilder-api; do
-            VERSION=$(node -p "require('./packages/${PACKAGE}/package.json').version")
-            if [ "$VERSION" != "$QUERYEER_RELEASE_VERSION" ]; then
-              echo "@queryeer/${PACKAGE} package version $VERSION does not match release version $QUERYEER_RELEASE_VERSION."
-              echo "Run the Create Release workflow so the version bump is committed before tagging."
-              exit 1
-            fi
-          done
-          for PACKAGE in jdbc-api payloadbuilder-api; do
-            PEER=$(node -p "require('./packages/${PACKAGE}/package.json').peerDependencies['@queryeer/api']")
-            if [ "$PEER" != "^${QUERYEER_RELEASE_VERSION}" ]; then
-              echo "@queryeer/${PACKAGE} needs @queryeer/api $PEER, expected ^${QUERYEER_RELEASE_VERSION}."
-              exit 1
-            fi
-          done
+          VERSION=$(node -p "require('./packages/api/package.json').version")
+          if [ "$VERSION" != "$QUERYEER_RELEASE_VERSION" ]; then
+            echo "@queryeer/api package version $VERSION does not match release version $QUERYEER_RELEASE_VERSION."
+            echo "Run the Create Release workflow so the version bump is committed before tagging."
+            exit 1
+          fi
 
-      # @queryeer/jdbc-api and @queryeer/payloadbuilder-api build on @queryeer/api, so it is built first
-      - name: Build npm packages
+      - name: Build npm package
         working-directory: queryeer-desktop
-        run: |
-          npm run -w @queryeer/api build
-          npm run -w @queryeer/jdbc-api build
-          npm run -w @queryeer/payloadbuilder-api build
+        run: npm run -w @queryeer/api build
 
       - name: Dry-run npm package publish
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run == true
         working-directory: queryeer-desktop
-        run: npm pack -w @queryeer/api -w @queryeer/jdbc-api -w @queryeer/payloadbuilder-api --dry-run
+        run: npm pack -w @queryeer/api --dry-run
 
       # Trusted publishing (OIDC) is configured as stage-only on npmjs.com.
       # The version lands in the stage queue and must be approved by a
@@ -476,9 +515,9 @@ jobs:
         if: github.event_name == 'push'
         run: npm install -g npm@11.21.3
 
-      # Each package has its own trusted publisher on npmjs.com (release.yml, stage-only).
-      # @queryeer/api goes first: the other two need it, so approve it first too.
-      - name: Stage npm packages
+      # The trusted publisher on npmjs.com is release.yml, stage-only. @queryeer/jdbc-api and
+      # @queryeer/payloadbuilder-api are published from the plugins repository since 0.28.
+      - name: Stage npm package
         if: github.event_name == 'push'
         working-directory: queryeer-desktop
         shell: bash
@@ -487,7 +526,7 @@ jobs:
           # Tries every package and writes the summary (with the stage ids) even when one fails; a package whose
           # version is already live is skipped, so a re-run after approving finishes the others
           FAILED=()
-          for PACKAGE in @queryeer/api @queryeer/jdbc-api @queryeer/payloadbuilder-api; do
+          for PACKAGE in @queryeer/api; do
             if npm view "${PACKAGE}@${QUERYEER_RELEASE_VERSION}" version >/dev/null 2>&1; then
               echo "${PACKAGE}@${QUERYEER_RELEASE_VERSION} is already published; skipped." | tee -a "$RUNNER_TEMP/npm-stage.log"
               continue
@@ -501,11 +540,11 @@ jobs:
               echo "Stage them by hand from the release tag (DEVELOPMENT.md, npm Publishing → Manual recovery publish)."
               echo
             fi
-            echo "### npm packages staged — approval required"
+            echo "### npm package staged — approval required"
             echo
-            echo "\`@queryeer/api\`, \`@queryeer/jdbc-api\` and \`@queryeer/payloadbuilder-api\` ${QUERYEER_RELEASE_VERSION} are in the npm stage queue and are **not live** until a maintainer approves them, \`@queryeer/api\` first."
+            echo "\`@queryeer/api\` ${QUERYEER_RELEASE_VERSION} is in the npm stage queue and is **not live** until a maintainer approves it."
             echo
-            echo "- Approve each on npmjs.com (the package's staged versions), or"
+            echo "- Approve it on npmjs.com (the package's staged versions), or"
             echo "- run \`npm stage approve <stage-id>\` (2FA required). Stage ids are in the output below."
             echo
             echo '```'

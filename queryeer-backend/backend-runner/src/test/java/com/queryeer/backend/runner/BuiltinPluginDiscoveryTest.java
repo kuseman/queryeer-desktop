@@ -55,6 +55,18 @@ class BuiltinPluginDiscoveryTest
     }
 
     @Test
+    void noBuiltinPluginsIsAnEmptyList() throws IOException
+    {
+        // Core has no built-in backend plugins since the engines moved to the plugins repository; an empty or missing folder isn't an error
+        PluginClassLoaderFactory classLoaderFactory = new PluginClassLoaderFactory(new SharedClassLoader(List.of(), getClass().getClassLoader()));
+        PluginDiscoveryService discoveryService = new PluginDiscoveryService(BackendPlatformServices.fileBased(Map.of(), new SecuritySession()), classLoaderFactory);
+        Path emptyDir = Files.createDirectories(tempDir.resolve("empty"));
+
+        Assertions.assertEquals(List.of(), new BuiltinPluginDiscovery(discoveryService, emptyDir).discover());
+        Assertions.assertEquals(List.of(), new BuiltinPluginDiscovery(discoveryService, tempDir.resolve("missing")).discover());
+    }
+
+    @Test
     void aBuiltinPluginThatCantBeLoadedStopsDiscovery() throws IOException
     {
         // Unlike an installed plugin, a broken built-in is a broken installation

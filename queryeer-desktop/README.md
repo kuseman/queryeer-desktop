@@ -14,9 +14,9 @@ Electron + React + TypeScript desktop shell for Queryeer. In development it star
 npm run dev
 ```
 
-The app starts Electron and launches the Java backend when needed. On first backend startup per Electron session, Maven prepares the Java backend and builtin plugin classpaths. The backend process itself is then launched directly with `java`.
+The app starts Electron and launches the Java backend when needed. On first backend startup per Electron session, Maven prepares the Java backend's classpath. The backend process itself is then launched directly with `java`.
 
-Builtin backend plugins are real manifest plugins during development. Their manifests live under repository `plugins/builtin`, point at Java module `target/classes`, and use generated `target/queryeer-plugin-deps.txt` files for dependency jars.
+Core has no built-in backend plugins since 0.28. The query engines are plugins from `kuseman/queryeer-desktop-plugins`: in development, build them there and load them with `QUERYEER_DEV_PLUGINS` (see `DEVELOPMENT-PLUGIN.md`), or install them from the plugin catalog.
 
 ## User Data
 

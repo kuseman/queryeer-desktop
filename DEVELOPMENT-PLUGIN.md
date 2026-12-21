@@ -235,7 +235,7 @@ Rules:
 
   So a dialect that depends on `backend-lib-queryengine-sql-parser` with `provided` scope gets only the parser's own classes on its compile classpath; `queryengine.sql.parser` bundles tree-sitter. A dialect whose tests run the parser adds tree-sitter with `test` scope.
 
-The built-in JDBC engine (`queryengine.jdbc`) exports the JDBC foundation (`com.queryeer.backend.queryengine.jdbc.`). The built-in `queryengine.sql.parser` exports the SQL parser (`com.queryeer.backend.queryengine.sql.parser.`); its API takes SQL text, not parse trees, and tree-sitter, which it uses inside, is not exported. A JDBC dialect depends on `queryengine.jdbc`, and also on `queryengine.sql.parser` if it uses the parser:
+The JDBC engine plugin (`queryengine.jdbc`) exports the JDBC foundation (`com.queryeer.backend.queryengine.jdbc.`). The SQL parser plugin `queryengine.sql.parser` exports the SQL parser (`com.queryeer.backend.queryengine.sql.parser.`); its API takes SQL text, not parse trees, and tree-sitter, which it uses inside, is not exported. A JDBC dialect depends on `queryengine.jdbc`, and also on `queryengine.sql.parser` if it uses the parser:
 
 ```json
 "dependencies": [{ "id": "queryengine.jdbc", "version": ">=0.21.0 <1.0.0" }, { "id": "queryengine.sql.parser", "version": ">=0.21.0 <1.0.0" }]
@@ -345,8 +345,8 @@ A frontend plugin offers an API to the plugins that depend on it through `contex
 
 | Key | Package | Service | Provided by |
 |-----|---------|---------|-------------|
-| `JDBC_SERVICE` | `@queryeer/jdbc-api` | `JdbcService`: `dialects`, `treeActions`, `treeContextMenu`, `connections` | `core.queryengine.jdbc` |
-| `PAYLOADBUILDER_SERVICE` | `@queryeer/payloadbuilder-api` | `PayloadbuilderService`: `catalogs` | `core.queryengine.payloadbuilder` |
+| `JDBC_SERVICE` | `@queryeer/jdbc-api` | `JdbcService`: `dialects`, `treeActions`, `treeContextMenu`, `connections` | `queryengine.jdbc` (before 0.29 the built-in `core.queryengine.jdbc`) |
+| `PAYLOADBUILDER_SERVICE` | `@queryeer/payloadbuilder-api` | `PayloadbuilderService`: `catalogs` | `queryengine.payloadbuilder` (before 0.29 the built-in `core.queryengine.payloadbuilder`) |
 
 ```ts
 import { JDBC_SERVICE } from "@queryeer/jdbc-api";
@@ -549,7 +549,7 @@ copy-item -Recurse .\dist\ "$env:APPDATA\queryeer-desktop\plugins\my-plugin"
 # 7. Launch Queryeer — the plugin is discovered and activated automatically
 ```
 
-A plugin that extends a query engine also installs that engine's API package (since 0.24), versioned with `@queryeer/api`: `@queryeer/jdbc-api` for JDBC dialects, drivers and tree contributions, `@queryeer/payloadbuilder-api` for payloadbuilder catalogs. Since 0.28 the definitions live in these packages and `@queryeer/api` no longer has them; the JDBC driver types stay in `@queryeer/api` (`context.jdbcDrivers` is Queryeer's), and `@queryeer/jdbc-api` re-exports them.
+A plugin that extends a query engine also installs that engine's API package (since 0.24; up to 0.27 versioned with `@queryeer/api`, since 0.28 with its engine plugin, published from the plugins repository): `@queryeer/jdbc-api` for JDBC dialects, drivers and tree contributions, `@queryeer/payloadbuilder-api` for payloadbuilder catalogs. Since 0.28 the definitions live in these packages and `@queryeer/api` no longer has them; the JDBC driver types stay in `@queryeer/api` (`context.jdbcDrivers` is Queryeer's), and `@queryeer/jdbc-api` re-exports them.
 
 ZIP archives can also be placed directly in the same managed plugins directory.
 
@@ -1959,9 +1959,9 @@ On the backend, a catalog plugin implements `PayloadbuilderCatalogProviderContri
 
 - **Replace both halves.** The built-in frontend panel stores properties for the built-in backend (its `connectionId`s) and calls its actions. A plugin that replaces only the backend half, or whose frontend half is skipped or fails, leaves that panel talking to the plugin's backend: a removed action fails with "No payloadbuilder catalog provides the action …".
 - Use the built-in's id exactly (ids are matched ignoring case, and a different spelling is refused on the frontend). Files keep working as long as the plugin keeps the catalog id and the properties it stores, such as `connectionId`.
-- Two plugins can't register the same catalog id: the second registration throws. `jdbc` can't be taken over on the backend: it comes from the built-in plugin `queryengine.payloadbuilder.jdbc`, not from payloadbuilder itself.
+- Two plugins can't register the same catalog id: the second registration throws. `jdbc` can't be taken over on the backend: it comes from the JDBC plugin (`queryengine.jdbc`, since 0.28), not from payloadbuilder itself.
 
-See the `payloadbuilder-catalog` example in [`plugins-examples/payloadbuilder-catalog/`](./plugins-examples/payloadbuilder-catalog/) for a complete working example.
+For complete, released catalogs see the Kafka, Elasticsearch and MongoDB plugins in [`kuseman/queryeer-desktop-plugins`](https://github.com/kuseman/queryeer-desktop-plugins).
 
 ### 10.2 Frontend Plugin SDK
 
@@ -2256,10 +2256,10 @@ The [`plugins-examples/`](./plugins-examples/) directory in this repository cont
 | `hello-world-panel` | Frontend-only | `npm install && npm run package` → `dist/` | View registration, command, tooltip |
 | `custom-editor` | Frontend-only | `npm install && npm run package` → `dist/` | MIME type, custom editor, context menu, outline, icons |
 | `csv-exporter` | Frontend-only | `npm install && npm run package` → `dist/` | Table output context menu |
-| `payloadbuilder-catalog` | Full-stack | `npm install && npm run package` (builds frontend + backend) → `dist/` | Payloadbuilder catalog, `BackendPlugin`, catalog panel |
-| `jdbc-dialect` | Backend-only | `npm run package` (runs `mvn clean package`) → `dist/` | `BackendPlugin`, `JdbcDialect`, dialect registration, connection setup |
 | `metadata-cache` | Full-stack | `npm install && npm run package` (builds frontend + backend) → `dist/` | `MetadataCrawler` with failing, slow, vault-locked, truncated and vanishing connections; a view using `metadata.snapshot`, `metadata.find` and `onChanged` |
 
 Each example's `npm run package` produces `dist/<plugin-folder>/` — copy that subfolder to Queryeer's managed plugins directory and restart Queryeer.
 
 Refer to each example's source code and inline comments for detailed implementation guidance.
+
+For JDBC dialects and payloadbuilder catalogs, the released plugins in [`kuseman/queryeer-desktop-plugins`](https://github.com/kuseman/queryeer-desktop-plugins) are the examples: `plugins/sqlite` is the smallest dialect; `plugins/kafka`, `plugins/elasticsearch` and `plugins/mongodb` are catalogs. The engines themselves are there too (`plugins/jdbc`, `plugins/payloadbuilder`).

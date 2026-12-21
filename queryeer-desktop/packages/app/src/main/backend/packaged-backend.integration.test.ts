@@ -37,7 +37,9 @@ describe("Packaged backend", () => {
     }
   });
 
-  it("starts with every bundled plugin activated", () => {
+  // Core stages no built-in plugins since 0.28 (the engines are bundled plugins, installed on first start), so this
+  // checks that the backend starts healthy without them, and would check any built-in staged again
+  it("starts healthy, with every staged built-in plugin activated", () => {
     const expectedPluginIds = readdirSync(builtinPluginsDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => {

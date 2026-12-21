@@ -33,6 +33,7 @@ import {
   type CatalogPlugin,
   type CatalogTarget,
   type CatalogVersion,
+  type DependencyVersionOf,
   type PluginCatalog
 } from "./catalog-compatibility.js";
 import { TRUSTED_CATALOG_KEYS, verifyCatalogSignature, type TrustedCatalogKey } from "./catalog-signature.js";
@@ -269,7 +270,7 @@ export class MarketplaceService {
       return refused(`${pluginId} isn't in the plugin catalog`);
     }
     const inventory = await this.options.inventory.getInventory();
-    const { newest, passedOver } = newestCompatibleVersion(plugin, this.target(), this.dependencyVersionOf(this.verified.catalog, inventory));
+    const { newest, passedOver } = newestCompatibleVersion(plugin, this.target(), this.dependencyVersionOf(inventory));
     if (!newest) {
       return refused(`No version of ${pluginId} can be used${passedOver[0] ? `: ${passedOver[0].version} ${passedOver[0].reason}` : ""}`);
     }
@@ -322,19 +323,32 @@ export class MarketplaceService {
   }
 
   /**
-   * A required dependency is checked against the installed version, so an update never needs another update first: that
-   * one is offered, and this one after it. Not installed but in the catalog: unavailable. Otherwise one of core's plugins.
+   * A required dependency is checked against the installed version (a developer folder's replaces it), so an update never
+   * needs another update first: that one is offered, and this one after it. Not installed: unavailable, install it first
+   * (core's own plugins aren't asked, see versionProblem).
    */
-  private dependencyVersionOf(catalog: PluginCatalog, inventory: ManagedPluginInventory) {
-    const installed = installedVersions(inventory);
-    const inCatalog = new Set(catalog.plugins.map((plugin) => plugin.id));
-    return (dependencyId: string) => installed.get(dependencyId) ?? (inCatalog.has(dependencyId) ? null : undefined);
+  private dependencyVersionOf(inventory: ManagedPluginInventory): DependencyVersionOf {
+    const available = new Map<string, string | { unavailable: string }>(installedVersions(inventory));
+    // Installed but not loaded: a disabled or invalid plugin doesn't meet a dependency
+    for (const plugin of inventory.plugins) {
+      if (available.has(plugin.id) && plugin.status === "invalid") {
+        available.set(plugin.id, { unavailable: "can't be loaded" });
+      } else if (available.has(plugin.id) && plugin.enabled === false) {
+        available.set(plugin.id, { unavailable: "is disabled" });
+      }
+    }
+    for (const development of inventory.developmentPlugins ?? []) {
+      if (!development.error) {
+        available.set(development.id, development.version);
+      }
+    }
+    return (dependencyId: string) => available.get(dependencyId) ?? null;
   }
 
   private describe(catalog: PluginCatalog, inventory: ManagedPluginInventory): MarketplacePlugin[] {
     const installed = installedVersions(inventory);
     const target = this.target();
-    const dependencyVersionOf = this.dependencyVersionOf(catalog, inventory);
+    const dependencyVersionOf = this.dependencyVersionOf(inventory);
     return catalog.plugins
       .filter((plugin): plugin is CatalogPlugin => typeof plugin?.id === "string" && Array.isArray(plugin.versions))
       .map((plugin) => {

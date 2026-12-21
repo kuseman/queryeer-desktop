@@ -1,5 +1,8 @@
 import type { Plugin } from "@queryeer/api/plugin/Plugin";
 import type { PluginManifest } from "@queryeer/api/plugin/PluginManifest";
+import { MOVED_PLUGIN_IDS } from "./moved-plugin-ids";
+
+export { MOVED_PLUGIN_IDS };
 
 export type NormalizedDependency = { id: string; optional: boolean };
 
@@ -27,19 +30,6 @@ export function dependencyEntries(manifest: Pick<PluginManifest, "id" | "depende
   }
   return entries;
 }
-
-/**
- * The frontend ids the query engines had while they were built into Queryeer, and the plugins that took them over when
- * they moved out (documentation/ENGINE_MOVE_SPEC.md, D3). A plugin released before the move depends on an old id; it
- * resolves to the successor when no plugin has the old id. For the 0.x series.
- */
-export const MOVED_PLUGIN_IDS: Readonly<Record<string, string>> = Object.freeze({
-  "core.queryengine.jdbc": "queryengine.jdbc",
-  "core.queryengine.payloadbuilder.jdbc": "queryengine.jdbc",
-  "core.queryengine.payloadbuilder": "queryengine.payloadbuilder",
-  "core.queryengine.payloadbuilder.filesystem": "queryengine.payloadbuilder",
-  "core.queryengine.payloadbuilder.http": "queryengine.payloadbuilder"
-});
 
 /**
  * The id a dependency on `dependencyId` means among the plugins `ids`: itself, the plugin that took over its id, or,

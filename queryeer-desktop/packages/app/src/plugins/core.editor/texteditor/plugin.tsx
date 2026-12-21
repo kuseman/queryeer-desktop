@@ -5,6 +5,7 @@ import { getOutlineRegistry, registerSupplementaryOutlineProviderWhere } from ".
 import { registerTextEditorCommands } from "./commands";
 import { registerTextEditorKeybindings } from "./keybindings";
 import { TextEditorComponent } from "./TextEditorComponent";
+import { EditorNoticeBar } from "./EditorNoticeBar";
 import { preloadMonaco } from "./MonacoTextEditorApi";
 import { registerTextEditorMimeTypes } from "./mime-types";
 import { TextIcon } from "./TextIcon";
@@ -75,14 +76,19 @@ export const coreEditorTextPlugin: Plugin = {
       priority: 200,
       canSplit: true,
       render: ({ activeFile, editorInstanceId, isActiveEditorGroup } = {}) => {
-        return <TextEditorComponent
-          file={activeFile}
-          registry={textRegistry}
-          editorRegistryHost={editorRegistryHost}
-          outlineRegistry={getOutlineRegistry()}
-          editorInstanceId={editorInstanceId}
-          isActiveEditorGroup={isActiveEditorGroup}
-        />;
+        return (
+          <div className="text-editor-with-notice">
+            <EditorNoticeBar file={activeFile} />
+            <TextEditorComponent
+              file={activeFile}
+              registry={textRegistry}
+              editorRegistryHost={editorRegistryHost}
+              outlineRegistry={getOutlineRegistry()}
+              editorInstanceId={editorInstanceId}
+              isActiveEditorGroup={isActiveEditorGroup}
+            />
+          </div>
+        );
       }
     });
   }

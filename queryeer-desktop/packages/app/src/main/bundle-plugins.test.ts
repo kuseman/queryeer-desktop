@@ -47,22 +47,30 @@ describe("versionProblem", () => {
     expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "25", apiVersion: ">=0.25.0" } }), target)).toBe("needs Queryeer >=0.25.0, not 0.24.0");
     expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "26" } }), target)).toBe("needs Java 26, not 25");
     expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "java25" } }), target)).toContain("must be a Java version");
-    expect(versionProblem(version("1.0.0", { dependencies: [{ id: "queryengine.jdbc", version: ">=0.25.0" }] }), target)).toBe(
-      "needs queryengine.jdbc >=0.25.0, not 0.24.0"
+    expect(versionProblem(version("1.0.0", { dependencies: [{ id: "core.settings", version: ">=0.25.0" }] }), target)).toBe(
+      "needs core.settings >=0.25.0, not 0.24.0"
     );
     expect(versionProblem(version("1.0.0", { frontend: { apiVersion: "not a range" } }), target)).toContain("can't check the range 'not a range'");
   });
 
-  it("leaves optional dependencies and plain ids alone, and uses a bundled dependency's version", () => {
+  it("leaves optional dependencies alone, needs required ones bundled (core. ids are Queryeer's), and uses a bundled dependency's version", () => {
     const manifest = { dependencies: ["queryengine.sql.parser", { id: "queryengine.payloadbuilder", version: ">=0.30.0", optional: true }, { id: "com.example.base", version: "^2.0.0" }] };
-    expect(versionProblem(version("1.0.0", manifest), target, (id) => (id === "com.example.base" ? "2.1.0" : undefined))).toBeUndefined();
-    expect(versionProblem(version("1.0.0", manifest), target, (id) => (id === "com.example.base" ? "1.0.0" : undefined))).toBe("needs com.example.base ^2.0.0, not 1.0.0");
-    expect(versionProblem(version("1.0.0", manifest), target, (id) => (id === "com.example.base" ? null : undefined))).toBe("needs com.example.base, which isn't available");
+    const bundled = (base: string | null) => (id: string) => (id === "com.example.base" ? base : id === "queryengine.sql.parser" ? "0.28.0" : undefined);
+    expect(versionProblem(version("1.0.0", manifest), target, bundled("2.1.0"))).toBeUndefined();
+    expect(versionProblem(version("1.0.0", manifest), target, bundled("1.0.0"))).toBe("needs com.example.base ^2.0.0, not 1.0.0");
+    expect(versionProblem(version("1.0.0", manifest), target, bundled(null))).toBe("needs com.example.base, which isn't available");
+    // A plain id is required too: since the engines left core (0.29) they aren't Queryeer's own
+    expect(versionProblem(version("1.0.0", manifest), target, (id) => (id === "com.example.base" ? "2.1.0" : undefined))).toBe(
+      "needs queryengine.sql.parser, which isn't available"
+    );
+    // An engine's old built-in id means the plugin that took it over
+    expect(versionProblem(version("1.0.0", { dependencies: ["core.queryengine.jdbc"] }), target, (id) => (id === "queryengine.jdbc" ? "0.28.0" : undefined))).toBeUndefined();
+    expect(versionProblem(version("1.0.0", { dependencies: ["core.queryengine.jdbc", "core.settings"] }), target)).toBe("needs queryengine.jdbc, which isn't available");
   });
 
   it("checks only the Java version when no release version is given", () => {
     const local = { javaFeatureVersion: 25 };
-    expect(versionProblem(version("1.0.0", { frontend: { apiVersion: ">=9.0.0" }, dependencies: [{ id: "queryengine.jdbc", version: ">=9.0.0" }] }), local)).toBeUndefined();
+    expect(versionProblem(version("1.0.0", { frontend: { apiVersion: ">=9.0.0" }, dependencies: [{ id: "core.settings", version: ">=9.0.0" }] }), local)).toBeUndefined();
     expect(versionProblem(version("1.0.0", { backend: { minJavaVersion: "26" } }), local)).toBe("needs Java 26, not 25");
   });
 });
@@ -98,6 +106,28 @@ describe("selectBundledVersions", () => {
     );
 
     expect(selected.map((choice) => `${choice.id}@${choice.version}`)).toEqual(["com.example.app@1.0.0", "com.example.base@1.5.0"]);
+  });
+
+  it("bundles a dialect only with its engine: plain ids and old engine ids count, and a release fails without the engine", () => {
+    const plugins = {
+      "com.example.dialect": [version("1.0.0", { dependencies: [{ id: "queryengine.jdbc", version: ">=0.24.0 <1.0.0" }, "queryengine.sql.parser"] })],
+      "com.example.old-id": [version("1.0.0", { dependencies: ["core.queryengine.jdbc"] })],
+      "queryengine.jdbc": [version("0.28.0")],
+      "queryengine.sql.parser": [version("0.28.0")]
+    };
+    const all = Object.keys(plugins);
+    expect(selectBundledVersions(catalog(plugins), all, target).map((choice) => `${choice.id}@${choice.version}`)).toEqual([
+      "com.example.dialect@1.0.0",
+      "com.example.old-id@1.0.0",
+      "queryengine.jdbc@0.28.0",
+      "queryengine.sql.parser@0.28.0"
+    ]);
+
+    const withoutEngines = ["com.example.dialect", "com.example.old-id"];
+    expect(() => selectBundledVersions(catalog(plugins), withoutEngines, target)).toThrow("needs queryengine.jdbc, which isn't available");
+    const leftOut: string[] = [];
+    expect(selectBundledVersions(catalog(plugins), withoutEngines, { javaFeatureVersion: 25 }, (problem) => leftOut.push(problem))).toEqual([]);
+    expect(leftOut).toHaveLength(2);
   });
 
   it("fails with every plugin that has no compatible version, a missing plugin, and an unknown catalog format", () => {

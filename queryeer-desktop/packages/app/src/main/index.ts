@@ -561,7 +561,11 @@ app.whenReady().then(async () => {
       };
       return backendJava.version;
     },
-    inventory: pluginInventoryService,
+    // With the developer folders: a plugin from one meets a catalog plugin's dependency, as it replaces the installed one
+    inventory: {
+      getInventory: async () => ({ ...(await pluginInventoryService!.getInventory()), developmentPlugins: describeDevPluginFolders(devPluginFolders) }),
+      installFromZip: (zipFilePath, options) => pluginInventoryService!.installFromZip(zipFilePath, options)
+    },
     fetch: (url, init) => net.fetch(url, init)
   });
   ipcMain.handle("plugins:install-from-zip", async (_event, params: { zipFilePath: string; confirmedSha256?: string }) => {

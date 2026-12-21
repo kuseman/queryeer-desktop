@@ -1,18 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import type { FileEntity } from "@queryeer/api/files/FileEntity";
 import type { PluginContext } from "@queryeer/api/plugin/Plugin";
 
 const engines = vi.hoisted(() => ({ ids: [] as string[] }));
 vi.mock("./engine-registration", () => ({
-  getRegisteredQueryExecutableEngines: () => engines.ids.map((engineId) => ({ engineId, mimeTypes: [] }))
+  getRegisteredQueryExecutableEngines: () => engines.ids.map((engineId) => ({ engineId, mimeTypes: [] })),
+  subscribeRegisteredQueryExecutableEngines: () => () => undefined
 }));
 
-import {
-  findMissingEngine,
-  MISSING_ENGINE_SETTLE_MS,
-  OPEN_PLUGIN_MANAGER_COMMAND_ID,
-  registerMissingEngineNotice
-} from "./missing-engine-notice";
+import { getEditorNotice } from "../core.editor/texteditor/editor-notices";
+import { findMissingEngine, OPEN_PLUGIN_MANAGER_COMMAND_ID, registerMissingEngineNotice } from "./missing-engine-notice";
 
 const none = () => false;
 
@@ -47,71 +43,35 @@ describe("findMissingEngine", () => {
 });
 
 describe("registerMissingEngineNotice", () => {
-  const setup = (files: Record<string, Partial<FileEntity>>) => {
-    let activeFileId: string | null = null;
-    let onActive: (fileId: string | null) => void = () => undefined;
-    const notify = vi.fn();
+  const setup = (hasEngine: { value: boolean }) => {
     const executeCommand = vi.fn(async () => ({ handled: true }));
     const context = {
-      files: { getFile: (fileId: string) => files[fileId], capabilities: { hasCapability: () => false } },
-      fileMediator: {
-        getActiveFileId: () => activeFileId,
-        onActiveFileChanged: (listener: (fileId: string | null) => void) => {
-          onActive = listener;
-          return { dispose: () => undefined };
-        }
-      },
-      notifications: { notify },
+      files: { capabilities: { hasCapability: () => hasEngine.value } },
       commands: { executeCommand }
     } as unknown as PluginContext;
-    const activate = (fileId: string | null) => {
-      activeFileId = fileId;
-      onActive(fileId);
-    };
-    return { context, notify, executeCommand, activate };
+    return { context, executeCommand };
   };
 
-  it("checks only the file still active once a workspace is restored", () => {
-    vi.useFakeTimers();
+  it("shows a bar above the text editor of a file without its engine, with a way to the Plugin Manager", async () => {
     engines.ids = [];
-    const { context, notify, activate } = setup({
-      a: { fileId: "a", mimeType: "application/sql", engineBinding: { engineId: "jdbc" } },
-      md: { fileId: "md", mimeType: "text/markdown" }
-    });
+    const { context, executeCommand } = setup({ value: false });
+    const registration = registerMissingEngineNotice(context);
 
-    registerMissingEngineNotice(context);
-    // Restoring opens each file in turn; the markdown file ends up active
-    activate("a");
-    activate("md");
-    vi.advanceTimersByTime(MISSING_ENGINE_SETTLE_MS);
-    expect(notify).not.toHaveBeenCalled();
+    const notice = getEditorNotice({ fileId: "a", mimeType: "application/sql" });
+    expect(notice).toMatchObject({ title: "No query engine for SQL files", severity: "warning", action: { label: "Open Plugin Manager" } });
+    notice!.action!.run();
+    expect(executeCommand).toHaveBeenCalledWith(OPEN_PLUGIN_MANAGER_COMMAND_ID);
+    expect(getEditorNotice({ fileId: "md", mimeType: "text/markdown" })).toBeUndefined();
 
-    activate("a");
-    vi.advanceTimersByTime(MISSING_ENGINE_SETTLE_MS);
-    expect(notify).toHaveBeenCalledTimes(1);
-    vi.useRealTimers();
+    registration.dispose();
+    expect(getEditorNotice({ fileId: "a", mimeType: "application/sql" })).toBeUndefined();
   });
 
-  it("notifies once per file type when a file without its engine becomes active, with a way to the Plugin Manager", async () => {
-    vi.useFakeTimers();
-    engines.ids = [];
-    const files: Record<string, Partial<FileEntity>> = {
-      a: { fileId: "a", mimeType: "application/sql", engineBinding: { engineId: "jdbc" } },
-      b: { fileId: "b", mimeType: "application/sql" },
-      md: { fileId: "md", mimeType: "text/markdown" }
-    };
-    const { context, notify, executeCommand, activate } = setup(files);
+  it("shows nothing once an engine runs the file type", () => {
+    engines.ids = ["jdbc"];
+    const registration = registerMissingEngineNotice(setup({ value: true }).context);
 
-    registerMissingEngineNotice(context);
-    for (const fileId of ["md", null, "a", "b"]) {
-      activate(fileId);
-      vi.advanceTimersByTime(MISSING_ENGINE_SETTLE_MS);
-    }
-    vi.useRealTimers();
-
-    expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify.mock.calls[0][0]).toMatchObject({ title: "No query engine for SQL files", severity: "warning" });
-    await notify.mock.calls[0][0].actions[0].run();
-    expect(executeCommand).toHaveBeenCalledWith(OPEN_PLUGIN_MANAGER_COMMAND_ID);
+    expect(getEditorNotice({ fileId: "a", mimeType: "application/sql", engineBinding: { engineId: "jdbc" } })).toBeUndefined();
+    registration.dispose();
   });
 });

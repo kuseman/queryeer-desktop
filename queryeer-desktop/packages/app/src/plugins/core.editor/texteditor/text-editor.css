@@ -94,3 +94,42 @@
   opacity: 0.5;
   font-size: 0.85em;
 }
+
+/* A file's notice above the text editor (editor-notices.ts), e.g. that no query engine runs it */
+.text-editor-with-notice {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.text-editor-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-1);
+  font-size: 12px;
+}
+
+.text-editor-notice-warning {
+  background: color-mix(in srgb, var(--warning) 12%, var(--bg-1));
+}
+
+.text-editor-notice-warning > .codicon {
+  color: var(--warning);
+}
+
+.text-editor-notice-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.text-editor-notice-text > span {
+  color: var(--text-1);
+}

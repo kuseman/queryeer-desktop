@@ -13,7 +13,9 @@ describe("built-in plugin discovery", () => {
     const { manifests } = await discoverPluginModules();
     const ids = new Set(manifests.map((manifest) => manifest.id));
     expect(ids.has("core.flow")).toBe(false);
-    expect(ids.has("core.queryengine.jdbc")).toBe(true);
+    // The engines are plugins since 0.28, bundled with the installer, not built in
+    expect(ids.has("core.queryengine")).toBe(true);
+    expect([...ids].filter((id) => id.startsWith("core.queryengine.jdbc") || id.startsWith("core.queryengine.payloadbuilder"))).toEqual([]);
     for (const manifest of manifests) {
       for (const dependency of manifest.dependencies ?? []) {
         const id = typeof dependency === "string" ? dependency : (dependency as { id: string }).id;

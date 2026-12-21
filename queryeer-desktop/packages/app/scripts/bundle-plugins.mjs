@@ -9,9 +9,10 @@
  * The release picks the versions once and every platform build copies that bundle (QUERYEER_BUNDLED_PLUGINS_FROM), so
  * all platforms ship the same versions even when a plugin is released during the run.
  *
- * Compatibility is read from each version's manifest in the catalog, with the app's rules: frontend.apiVersion,
- * backend.apiVersion and the version ranges of required dependencies (a bundled plugin's version, otherwise the release
- * version, as core's plugins carry it), checked only when QUERYEER_RELEASE_VERSION is set; backend.minJavaVersion
+ * Compatibility is read from each version's manifest in the catalog, with the app's rules. Required dependencies are
+ * always checked: one that is neither bundled nor one of core's own (`core.` ids; the engines are plugins since 0.28)
+ * leaves the plugin out, and a bundled one's version must be in the range. frontend.apiVersion, backend.apiVersion and
+ * the ranges on core's plugins (the release version) are checked only when QUERYEER_RELEASE_VERSION is set; backend.minJavaVersion
  * against the Java the release ships. requiredCapabilities are not checked.
  *
  * The catalog is trusted only when its signature (list.json.sig) verifies with a key in catalog-signature.ts.
@@ -421,7 +422,7 @@ async function main(args, env) {
     const target = { appVersion: releaseVersion, javaFeatureVersion: javaFeatureVersion(resolve(javaHome)) };
     const catalogSource = env.QUERYEER_PLUGIN_CATALOG_URL?.trim() || config.catalogUrl;
     if (!releaseVersion) {
-      console.log("Not a release (QUERYEER_RELEASE_VERSION isn't set): frontend.apiVersion and dependency ranges aren't checked, and a plugin that can't be bundled is left out");
+      console.log("Not a release (QUERYEER_RELEASE_VERSION isn't set): Queryeer's version ranges aren't checked, and a plugin that can't be bundled is left out");
     }
     console.log(`Bundling plugins from ${catalogSource} for Java ${target.javaFeatureVersion}${releaseVersion ? ` and Queryeer ${releaseVersion}` : ""}:`);
     let catalog;

@@ -12,6 +12,11 @@ on:
           - minor
           - major
           - patch
+      libraries_only:
+        description: Libraries only (Maven Central and npm, no installers or GitHub Release), e.g. 0.28.0 before the engine plugins it bundles exist
+        required: true
+        default: false
+        type: boolean
 
 # Read-only by default; a job that needs more asks for it
 permissions:
@@ -86,13 +91,22 @@ jobs:
 
       # Before anything is committed or tagged: the release fails on a bundled plugin that isn't in the plugin catalog
       # or has no version this release can run, after the tag exists. The release run picks the versions again.
-      # It also needs a signed catalog, and compares with the previous release's lock (a replaced ZIP fails it)
+      # It also needs a signed catalog, and compares with the previous release's lock (a replaced ZIP fails it).
+      # A libraries-only release bundles nothing.
       - name: Check that the bundled plugins can be bundled
+        if: github.event.inputs.libraries_only != 'true'
         shell: bash
         env:
           QUERYEER_RELEASE_VERSION: ${{ steps.versions.outputs.NEW_VERSION }}
         run: |
-          if PREVIOUS_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null); then
+          # The previous desktop release: a libraries-only one (Queryeer-Release trailer) has no GitHub Release or lock
+          PREVIOUS_TAG=""
+          for TAG in $(git tag --merged "HEAD" --list 'v[0-9]*' --sort=-version:refname); do
+            if [ "$(git log -1 --format='%(trailers:key=Queryeer-Release,valueonly)' "$TAG" | tr -d '[:space:]')" != "libraries-only" ]; then
+              PREVIOUS_TAG="$TAG"; break
+            fi
+          done
+          if [ -n "$PREVIOUS_TAG" ]; then
             export QUERYEER_PREVIOUS_BUNDLED_PLUGINS_LOCK="https://github.com/${GITHUB_REPOSITORY}/releases/download/${PREVIOUS_TAG}/bundled-plugins.lock.json"
           fi
           node queryeer-desktop/packages/app/scripts/bundle-plugins.mjs --java-home "$JAVA_HOME" --out "$RUNNER_TEMP/bundled-plugins-check"
@@ -104,14 +118,9 @@ jobs:
       - name: Set desktop release version
         working-directory: queryeer-desktop
         run: |
-          # The engine API packages are versioned with @queryeer/api and need it at that version. npm version reifies
-          # the workspace, so the order matters: their peer range moves first (the old ^0.23.0 excludes 0.24.0 and
-          # fails with ERESOLVE), then @queryeer/api (until it is at the new version npm looks for it on the registry,
-          # ETARGET), then the rest. npm pkg set doesn't touch the lock; the npm version calls after it update it.
-          for PACKAGE in @queryeer/jdbc-api @queryeer/payloadbuilder-api; do
-            npm pkg set -w "$PACKAGE" "peerDependencies.@queryeer/api=^${{ steps.versions.outputs.NEW_VERSION }}"
-          done
-          for PACKAGE in @queryeer/api @queryeer/jdbc-api @queryeer/payloadbuilder-api @queryeer/app; do
+          # @queryeer/api first: npm version reifies the workspace, and until it is at the new version npm looks for it on
+          # the registry (ETARGET)
+          for PACKAGE in @queryeer/api @queryeer/app; do
             npm version -w "$PACKAGE" ${{ steps.versions.outputs.NEW_VERSION }} --no-git-tag-version --allow-same-version
           done
 
@@ -123,12 +132,10 @@ jobs:
           # Example plugins list @queryeer/api twice (peerDependencies and devDependencies), as ^<version>; the
           # plugin guide's JSON snippets use that for the dependency and >=<version> <1.0.0 for the manifest's apiVersions.
           FILES=(plugins-examples/*/package.json DEVELOPMENT-PLUGIN.md)
-          # And the engine packages (@queryeer/jdbc-api, @queryeer/payloadbuilder-api), versioned with @queryeer/api while
-          # they are in this repository (documentation/RELEASE_0.28_TODO.md: remove when they leave)
-          KEY='"(@queryeer/api|@queryeer/jdbc-api|@queryeer/payloadbuilder-api|apiVersion)": "'
+          KEY='"(@queryeer/api|apiVersion)": "'
           EXPECTED=$(cat "${FILES[@]}" | grep -cE "${KEY}([~^]?[0-9]+\.[0-9]+\.[0-9]+|>=[0-9]+\.[0-9]+\.[0-9]+ <1\.0\.0)\"")
           sed -i -E -e "s#(${KEY})\^[0-9]+\.[0-9]+\.[0-9]+\"#\1${NEW_RANGE}\"#g" -e "s#(${KEY})>=[0-9]+\.[0-9]+\.[0-9]+ <1\.0\.0\"#\1${NEW_API_RANGE}\"#g" "${FILES[@]}"
-          UPDATED=$(cat "${FILES[@]}" | grep -cF -e "\"@queryeer/api\": \"${NEW_RANGE}\"" -e "\"@queryeer/jdbc-api\": \"${NEW_RANGE}\"" -e "\"@queryeer/payloadbuilder-api\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_API_RANGE}\"")
+          UPDATED=$(cat "${FILES[@]}" | grep -cF -e "\"@queryeer/api\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_RANGE}\"" -e "\"apiVersion\": \"${NEW_API_RANGE}\"")
           if [ "${EXPECTED}" -eq 0 ] || [ "${UPDATED}" -ne "${EXPECTED}" ]; then
             grep -nE "${KEY}" "${FILES[@]}" || true
             echo "::error::Expected ${EXPECTED} @queryeer/api ranges to become ${NEW_RANGE}, found ${UPDATED}"
@@ -146,10 +153,16 @@ jobs:
         run: |
           sed -i "s|<tag>HEAD</tag>|<tag>v${{ steps.versions.outputs.NEW_VERSION }}</tag>|" queryeer-backend/pom.xml
 
+      # A libraries-only release is marked by a trailer on the release commit, which release.yml reads (a tag's own
+      # message isn't reliable there: actions/checkout fetches the tag without it)
       - name: Commit and tag release
         run: |
-          git add queryeer-desktop/package.json queryeer-desktop/package-lock.json queryeer-desktop/packages/app/package.json queryeer-desktop/packages/api/package.json queryeer-desktop/packages/jdbc-api/package.json queryeer-desktop/packages/payloadbuilder-api/package.json queryeer-backend plugins-examples DEVELOPMENT-PLUGIN.md
-          git commit -m "release: v${{ steps.versions.outputs.NEW_VERSION }}"
+          git add queryeer-desktop/package.json queryeer-desktop/package-lock.json queryeer-desktop/packages/app/package.json queryeer-desktop/packages/api/package.json queryeer-backend plugins-examples DEVELOPMENT-PLUGIN.md
+          if [ "${{ github.event.inputs.libraries_only }}" = "true" ]; then
+            git commit -m "release: v${{ steps.versions.outputs.NEW_VERSION }} (libraries only)" -m "Queryeer-Release: libraries-only"
+          else
+            git commit -m "release: v${{ steps.versions.outputs.NEW_VERSION }}"
+          fi
           git tag v${{ steps.versions.outputs.NEW_VERSION }}
 
       - name: Set backend next snapshot version
@@ -159,8 +172,6 @@ jobs:
         shell: bash
         run: |
           sed -i "s|<queryeer.version>[0-9.]\\+-SNAPSHOT</queryeer.version>|<queryeer.version>${{ steps.versions.outputs.NEXT_SNAPSHOT }}</queryeer.version>|g" \
-            plugins-examples/jdbc-dialect/backend/pom.xml \
-            plugins-examples/payloadbuilder-catalog/backend/pom.xml \
             plugins-examples/metadata-cache/backend/pom.xml
 
       - name: Reset SCM tag back to HEAD

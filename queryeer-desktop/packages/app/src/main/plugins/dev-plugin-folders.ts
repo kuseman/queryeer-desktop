@@ -11,22 +11,14 @@ import { type DevelopmentPluginEntry, parsePluginCategories } from "@queryeer/ap
 export const DEV_PLUGINS_ENV = "QUERYEER_DEV_PLUGINS";
 
 /**
- * A developer folder can't use a built-in plugin's id, since a built-in plugin can't be replaced, and refusing it here
- * keeps a plugin's frontend and backend together (the backend runner refuses the backend half by id).
- * - `core.` is the prefix of the built-in frontend plugins.
- * - `BUILTIN_BACKEND_PLUGIN_IDS` are the backend built-ins, the folders in `plugins/builtin` (a test checks they match).
- *   Not a prefix: plugins outside core use `queryengine.*` ids too, e.g. the engines moved to the plugins repository.
+ * A developer folder can't use a built-in plugin's id, since a built-in plugin can't be replaced. `core.` is the prefix
+ * of the built-in frontend plugins. Core has no built-in backend plugins since 0.28: the engines (`queryengine.jdbc`,
+ * `queryengine.payloadbuilder`, `queryengine.sql.parser`) are plugins, so a developer folder may hold one of them.
  */
 const RESERVED_ID_PREFIX = "core.";
-export const BUILTIN_BACKEND_PLUGIN_IDS: readonly string[] = Object.freeze([
-  "queryengine.jdbc",
-  "queryengine.payloadbuilder",
-  "queryengine.payloadbuilder.jdbc",
-  "queryengine.sql.parser"
-]);
 
 function isReservedId(id: string): boolean {
-  return id.startsWith(RESERVED_ID_PREFIX) || BUILTIN_BACKEND_PLUGIN_IDS.includes(id);
+  return id.startsWith(RESERVED_ID_PREFIX);
 }
 
 /** The folders listed in `QUERYEER_DEV_PLUGINS`, separated like `PATH` (`;` on Windows, `:` elsewhere): absolute, without duplicates. */
@@ -60,7 +52,7 @@ export function describeDevPluginFolders(folders: string[]): DevelopmentPluginEn
       return entry;
     }
     if (isReservedId(entry.id)) {
-      return { ...entry, error: `${entry.id} is a built-in plugin's id (built-in ids start with ${RESERVED_ID_PREFIX}, or are one of ${BUILTIN_BACKEND_PLUGIN_IDS.join(", ")}); a built-in plugin can't be replaced` };
+      return { ...entry, error: `${entry.id} is a built-in plugin's id (built-in ids start with ${RESERVED_ID_PREFIX}); a built-in plugin can't be replaced` };
     }
     if (seenIds.has(entry.id)) {
       return { ...entry, error: `An earlier folder in ${DEV_PLUGINS_ENV} has the same id` };
