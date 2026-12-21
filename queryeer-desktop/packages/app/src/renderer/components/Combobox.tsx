@@ -8,6 +8,8 @@ export type { ComboboxOption, ComboboxProps };
 
 const DEFAULT_MAX_OPTIONS = 200;
 const POPUP_MAX_HEIGHT = 260;
+/** Options a Page Down or Page Up moves when the list's height isn't known (it isn't drawn yet, or in tests) */
+const DEFAULT_PAGE_SIZE = 10;
 const POPUP_GAP = 2;
 
 type Placement = { left: number; width: number; top?: number; bottom?: number; maxHeight: number };
@@ -73,6 +75,9 @@ export function Combobox({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  // Set by the keys that move the highlight: only then is it scrolled into view, so hovering never moves the list
+  const scrollToActive = useRef(false);
   const [open, setOpenState] = useState(false);
   const [active, setActive] = useState(-1);
   const [placement, setPlacement] = useState<Placement | undefined>(undefined);
@@ -139,6 +144,36 @@ export function Combobox({
     };
   }, [listed, place]);
 
+  // The highlight moved by a key: keep it in the visible part of the list, which scrolls once there are many options
+  useEffect(() => {
+    if (!scrollToActive.current) {
+      return;
+    }
+    scrollToActive.current = false;
+    if (active >= 0) {
+      document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [active, listId]);
+
+  /** The options that fit in the list's visible height: what Page Down and Page Up move */
+  const pageSize = (): number => {
+    const list = listRef.current;
+    const option = list?.querySelector<HTMLElement>(".q-combobox-option");
+    if (!list || !option || list.clientHeight <= 0 || option.offsetHeight <= 0) {
+      return DEFAULT_PAGE_SIZE;
+    }
+    return Math.max(1, Math.floor(list.clientHeight / option.offsetHeight));
+  };
+
+  // Only a key that really moves the highlight scrolls: an unchanged one renders nothing, which would leave the flag set
+  const moveActive = (next: (current: number) => number): void => {
+    const target = next(active);
+    if (target !== active) {
+      scrollToActive.current = true;
+      setActive(target);
+    }
+  };
+
   const choose = (option: ComboboxOption): void => {
     onChange(option.value);
     setOpen(false);
@@ -151,10 +186,22 @@ export function Combobox({
         setOpen(true);
         return;
       }
-      setActive((current) => Math.min(current + 1, shown.length - 1));
+      moveActive((current) => Math.min(current + 1, shown.length - 1));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      setActive((current) => Math.max(current - 1, -1));
+      moveActive((current) => Math.max(current - 1, -1));
+    } else if (event.key === "PageDown") {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+        return;
+      }
+      const page = pageSize();
+      moveActive((current) => Math.min(current < 0 ? page - 1 : current + page, shown.length - 1));
+    } else if (event.key === "PageUp" && listed) {
+      event.preventDefault();
+      const page = pageSize();
+      moveActive((current) => (current < 0 ? current : Math.max(current - page, 0)));
     } else if (event.key === "Enter" && listed && active >= 0 && active < shown.length) {
       event.preventDefault();
       choose(shown[active]);
@@ -190,7 +237,7 @@ export function Combobox({
           >
             {summary && <div className="q-combobox-summary">{summary}</div>}
             {hasList && (
-              <ul id={listId} role="listbox" className="q-combobox-list">
+              <ul ref={listRef} id={listId} role="listbox" className="q-combobox-list">
                 {shown.map((option, position) => (
                   <li
                     key={`${position}-${option.value}`}
@@ -198,7 +245,13 @@ export function Combobox({
                     role="option"
                     aria-selected={position === active}
                     className={position === active ? "q-combobox-option q-combobox-option-active" : "q-combobox-option"}
-                    onMouseEnter={() => setActive(position)}
+                    // A moving mouse, not mouseenter: scrolling the list under a resting pointer fires mouseenter on
+                    // the option that lands under it, which would take the highlight from the keys
+                    onMouseMove={() => {
+                      if (position !== active) {
+                        setActive(position);
+                      }
+                    }}
                     onClick={() => choose(option)}
                   >
                     <span className="q-combobox-option-label">{option.label ?? option.value}</span>

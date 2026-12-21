@@ -12,7 +12,9 @@ export type ComboboxOption = {
  * Props of `context.components.Combobox`: a text field with a list of suggestions, for a value the user may also type
  * freely, such as an index pattern or a topic. The list opens on typing, the Down arrow or the ▾ button, and is
  * drawn above the rest of Queryeer, so a panel or a scroll container around the field doesn't cut it off. Enter or a
- * click chooses an option; Escape, Tab, a click elsewhere or scrolling outside the list closes it. Since 0.27.
+ * click chooses an option; Escape, Tab, a click elsewhere or scrolling outside the list closes it. The arrow keys move
+ * the highlight, and Page Down and Page Up move it a list's height at a time (since 0.29); the list scrolls to keep it
+ * in view. Since 0.27.
  */
 export type ComboboxProps = {
   value: string;
