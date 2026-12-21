@@ -89,13 +89,13 @@ The user sets up the secrets and keys.
 - [x] The previous release for 0.29 is v0.27.0, not the libraries-only v0.28.0 (no GitHub Release, no lock): `generate-changelog.mjs` (`previousDesktopRelease`, so 0.29's notes cover 0.28's commits) and the bundled-plugins lock lookups in `create-release.yml` and `release.yml` skip tags whose commit has the trailer
 - [x] Reviewed by an unanchored subagent; fixed: the changelog and lock lookups above, wrong docs (DEVELOPMENT.md npm publishing and recovery, the plugin guide's engine providers and package versioning, the backend README's packaging notes), test descriptions. Accepted: a libraries-only release runs no desktop typecheck/lint/tests in `release.yml` (CI on the tagged commit, and a dry run first)
 - [x] Dry run of `release.yml` library-only on `feature/api-0.28` (2026-12-21): all green
-- [ ] Dry run of `bundle-plugins.mjs` against a catalog with the engine plugins
+- [x] Dry run of `bundle-plugins.mjs` against the live catalog as release.yml runs it (2026-12-21: `QUERYEER_RELEASE_VERSION=0.29.0`, Java 25, the v0.27.0 lock): signed catalog, all ten bundled (the three engines 0.28.0 new; elasticsearch, mysql, postgres, sqlserver, kafka 0.3.0 and mongodb 0.6.0 updated; sqlite 0.2.0 unchanged); `--from` re-checks the staged bundle
 - [ ] Core's full checks pass with no engine in the tree
 - [ ] Upgrade test: a 0.27 install with connections, catalogs and open files upgrades to the new core with the bundled engines; everything carries over
 
 ## 6. Other work for 0.29
 
-- [ ] `kuseman/queryeer-desktop#250`: Combobox PageUp/PageDown, and the highlighted option scrolled into view
+- [x] `kuseman/queryeer-desktop#250`: Combobox PageUp/PageDown, and the highlighted option scrolled into view (2026-12-21, uncommitted: `Combobox.tsx`, 3 tests, the `ComboboxProps` comment, §7.7, 0.29.0 notes)
 - [ ] `kuseman/queryeer-desktop#251`: shared hook and check-constraint parser for allowed column values. After the move it lands in the jdbc plugin and `jdbc-foundation`, with no core release
 - [ ] Plugins, once 0.29 is out (or released against the 0.28.0 libraries, where that's enough):
   - `kuseman/queryeer-desktop-plugins#35`: the shared Button, Select and TextField
@@ -109,7 +109,7 @@ The user sets up the secrets and keys.
 - [ ] `DEVELOPMENT-PLUGIN.md` "Upgrading Plugins to 0.29.0": new frontend ids, types from the engine packages (now from the plugins repo), the deprecated members
 - [ ] `CORE_BOUNDARY.md`, `PLUGIN_SERVICES_SPEC.md` (step 4 done, open decisions 2 and 3), `QUERYENGINE_PLUGIN_MIGRATION_PLAN.md` marked superseded
 - [ ] No built-in backend plugins any more: `DEVELOPMENT.md` (the `plugins/builtin` layout and dev manifests), `BACKEND_PROTOCOL.md`, `queryeer-backend/ROADMAP.md`, `SHARED_RUNTIME_PLUGINS.md` (done in section 5: the READMEs, the plugin guide's examples and engine sections, DEVELOPMENT.md's npm publishing)
-- [ ] Release notes: 0.28.0 libraries only (what changed for plugin authors); 0.29.0 with 0.28's features (`release-notes/0.28.0.md` today), the move, what users see (engines as plugins, safe mode)
+- [ ] Release notes: 0.28.0 libraries only (what changed for plugin authors); 0.29.0 with 0.28's features, the move, what users see (engines as plugins, safe mode). Drafted 2026-12-21 (`release-notes/0.28.0.md`, `0.29.0.md`); re-check the bundled versions in 0.29.0's Changed against the release's summary
 - [ ] Plugins repo: `specs/v1-milestone.md` (Phases 1 and 4 done for the engines, §6 publishing done), `specs/engine-catalogs.md` (decision 2 reversed), `API-GAPS.md` F28, README (releasing with API artifacts)
 
 ## 8. Release (D2): three Sonatype releases (core 0.28.0, the engine round, core 0.29.0)
