@@ -150,11 +150,11 @@ They're published from the plugins repo, with their plugin (the 1.0 plan's §6):
 - **Same version and tag as the plugin.** `jdbc/v0.28.0` publishes the jdbc ZIP, `jdbc-foundation` 0.28.0 and `@queryeer/jdbc-api` 0.28.0. The versions continue above core's 0.27.0, and the artifact ids and Java packages stay, so dependents change only their version.
 - **Only when the API changed.** A plugin release whose API module has no commits since the plugin's previous tag publishes no artifacts, and dependents stay on the last published version. This keeps Sonatype releases to API changes. (Gaps in the API's versions are fine.)
 - **Order inside a release:** the API to Central and npm first, then the GitHub Release with the ZIP. Dependents are released afterwards, against the published API.
-- **Inside the repo, between releases,** the dialects and catalogs build against the API modules in the reactor and workspaces (`-SNAPSHOT` in Maven). A dependent is released only once the API version it uses is published, like the rule for core today.
+- **Inside the repo, between releases,** the dialects and catalogs build against the API modules in the reactor and workspaces. A dependent is released only once the API version it uses is published, like the rule for core today. **Revised 2026-12-21:** no `-SNAPSHOT` between releases, as for every plugin there: an API keeps its plugin's version, and a dependent pinned at an API's in-repo version is refused until that version is tagged and the API unchanged since (`plugin-apis.mjs --check-pins`).
 - A dependent that uses something new in its engine's API also raises its `plugin.json` lower bound (`queryengine.jdbc >=0.29.0`).
 
 What the plugins repo needs (the user sets up the secrets and keys):
-- Maven Central: the Central token and a GPG signing key as secrets; `release.yml`'s Maven steps from core (dry run, refusing duplicate uploads, recovery); flattened published POMs, since the root POM is `0-SNAPSHOT` (`flatten-maven-plugin`); a "prepare for next development iteration" step for the API modules' `pom.xml`.
+- Maven Central: the Central token and a GPG signing key as secrets; `release.yml`'s Maven steps from core (dry run, refusing duplicate uploads, recovery); flattened published POMs, since the root POM is `0-SNAPSHOT` (`flatten-maven-plugin`); no "prepare for next development iteration" step (revised 2026-12-21, above).
 - npm: the trusted publisher of `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api` moved to the plugins repo's workflow on npmjs.com, `repository.url` changed (provenance), and the staged publish with approval as core has it.
 - `plugin-version.mjs` and the release workflows learn the API modules of a plugin.
 
