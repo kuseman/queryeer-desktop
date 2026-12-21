@@ -57,7 +57,7 @@ The user sets up the secrets and keys.
 - [x] A plugin release publishes its APIs only when they changed since the plugin's previous tag (`plugin-apis.mjs --changed`, release commits ignored); APIs first, then the GitHub Release (job order)
 - [x] `plugin-version.mjs` knows a plugin's APIs (found by `plugin-apis.mjs`: `<queryeer.publish>true</queryeer.publish>` in a pom, a `package.json` that isn't private) and the frontend's pin on its own npm API. A dependent built against an API at its in-repo version is refused until that version is tagged and the API unchanged since (`plugin-apis.mjs --check-pins`, in Create Plugin Release before pushing, and in Release Plugin)
 - [x] Releases are rounds (2026-12-21): Create Plugin Release starts one Release Plugin run for all its tags, which publishes every changed API in **one Maven Central deployment** (`release-plan.mjs`), then a GitHub Release per plugin. The engine round costs one Sonatype release instead of three
-- [ ] Dry run of both publishing paths: Release Plugin by hand with targets `sql-parser payloadbuilder jdbc`, after the switch to 0.28.0 (CI can't build the engines against core 0.28 before it is published)
+- [x] Dry run of both publishing paths: Release Plugin by hand with targets `sql-parser payloadbuilder jdbc`, after the switch to 0.28.0: green (2026-12-21)
 
 ## 4. Plugins repository: the engines, against the core snapshots
 
@@ -115,7 +115,8 @@ The user sets up the secrets and keys.
 ## 8. Release (D2): three Sonatype releases (core 0.28.0, the engine round, core 0.29.0)
 
 1. [x] payloadbuilder release, if needed: not needed (1.19.0 is released)
-2. [ ] Core Create Release 0.28.0 with `libraries_only`: Maven Central and npm only
-3. [ ] Plugins repo: switch to 0.28.0; release sql-parser, payloadbuilder and jdbc with their APIs, one round (tick all three); then the dialects and catalogs
-   - The switches, once core 0.28.0 is published: `queryeer.backend.version` 0.28.0-SNAPSHOT to 0.28.0 in the engine poms; `@queryeer/api` `^0.27.0` to `^0.28.0` in the engine frontends and API packages (peer and dev); `link-core-api.mjs` no longer needed
+2. [x] Core Create Release 0.28.0 with `libraries_only`: Maven Central and npm only (2026-12-21)
+3. [x] Plugins repo: switch to 0.28.0; release sql-parser, payloadbuilder and jdbc with their APIs, one round (tick all three): released 2026-12-21, one Central deployment (the three libraries, flattened POMs without a parent), `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api` 0.28.0 on npm, the catalog lists the three at 0.28.0
+   - [ ] Then the dialects and catalogs, against the 0.28.0 APIs (not needed for 0.29.0: their 0.27 ZIPs load on the new core)
+   - [x] The switches (2026-12-21): `queryeer.backend.version` 0.28.0-SNAPSHOT to 0.28.0 in the engine poms; `@queryeer/api` `^0.27.0` to `^0.28.0` in the engine frontends and API packages (peer and dev); `link-core-api.mjs` no longer needed
 4. [ ] Core Create Release 0.29.0: installers bundling the engines from the catalog, GitHub Release
