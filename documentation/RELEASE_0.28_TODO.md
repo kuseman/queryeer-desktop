@@ -88,7 +88,8 @@ The user sets up the secrets and keys.
 - [x] Plugin Manager and bundling need a required dependency present (installed, a developer folder, or bundled): only `core.` ids are Queryeer's own, an engine's old id means its plugin, and plain-id dependencies count too. Before, an id neither installed nor in the catalog counted as core's, so with no engine every dialect showed as installable (found 2026-12-21). A disabled or invalid installed dependency doesn't count ("is disabled"). Reviewed by an unanchored subagent; accepted: malformed catalog dependency entries are skipped here but rejected at runtime, and an old engine id always means its successor here (no plugin can have a `core.` id)
 - [x] The previous release for 0.29 is v0.27.0, not the libraries-only v0.28.0 (no GitHub Release, no lock): `generate-changelog.mjs` (`previousDesktopRelease`, so 0.29's notes cover 0.28's commits) and the bundled-plugins lock lookups in `create-release.yml` and `release.yml` skip tags whose commit has the trailer
 - [x] Reviewed by an unanchored subagent; fixed: the changelog and lock lookups above, wrong docs (DEVELOPMENT.md npm publishing and recovery, the plugin guide's engine providers and package versioning, the backend README's packaging notes), test descriptions. Accepted: a libraries-only release runs no desktop typecheck/lint/tests in `release.yml` (CI on the tagged commit, and a dry run first)
-- [ ] Dry runs: `release.yml` library-only; `bundle-plugins.mjs` against a catalog with the engine plugins
+- [x] Dry run of `release.yml` library-only on `feature/api-0.28` (2026-12-21): all green
+- [ ] Dry run of `bundle-plugins.mjs` against a catalog with the engine plugins
 - [ ] Core's full checks pass with no engine in the tree
 - [ ] Upgrade test: a 0.27 install with connections, catalogs and open files upgrades to the new core with the bundled engines; everything carries over
 
@@ -113,7 +114,7 @@ The user sets up the secrets and keys.
 
 ## 8. Release (D2): three Sonatype releases (core 0.28.0, the engine round, core 0.29.0)
 
-1. [ ] payloadbuilder release, if needed
+1. [x] payloadbuilder release, if needed: not needed (1.19.0 is released)
 2. [ ] Core Create Release 0.28.0 with `libraries_only`: Maven Central and npm only
 3. [ ] Plugins repo: switch to 0.28.0; release sql-parser, payloadbuilder and jdbc with their APIs, one round (tick all three); then the dialects and catalogs
    - The switches, once core 0.28.0 is published: `queryeer.backend.version` 0.28.0-SNAPSHOT to 0.28.0 in the engine poms; `@queryeer/api` `^0.27.0` to `^0.28.0` in the engine frontends and API packages (peer and dev); `link-core-api.mjs` no longer needed
