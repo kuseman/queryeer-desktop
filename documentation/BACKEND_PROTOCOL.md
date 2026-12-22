@@ -287,7 +287,7 @@ Behavior:
 - Payloadbuilder engine state may include `payloadbuilder.defaultCatalogAlias` to request session default catalog alias.
 - Payloadbuilder engine state may include `payloadbuilder.selectedEnvironmentId`. Backend reads environment variables from settings module `core.queryengine.payloadbuilder.environments` (`core.queryengine.payloadbuilder.environments.json`) and injects them into the query session as runtime variables before execution.
 - Payloadbuilder engine state may include `payloadbuilder.sessionId`; it is nested under `payloadbuilder` and is not a root engine-state field.
-- Payloadbuilder's built-in catalogs are `filesystem` and `http`, plus `jdbc` from `queryengine.payloadbuilder.jdbc`. Since 0.24 the `elasticsearch`, `kafka` and `mongodb` catalogs come from their plugins (`com.queryeer.elasticsearch`, `com.queryeer.kafka`, `com.queryeer.mongodb`), with the same catalog ids. Their catalog instances carry only a `{ "connectionId": "..." }` (Elasticsearch also an `index`), resolved from the plugin's own connections; connection strings and credentials are not persisted in file engine state.
+- Payloadbuilder's own catalogs are `filesystem` and `http`. `jdbc` comes from the JDBC plugin (`queryengine.jdbc`), which registers it when payloadbuilder is active (an optional dependency); until 0.28 it came from the bridge plugin `queryengine.payloadbuilder.jdbc`. Since 0.24 the `elasticsearch`, `kafka` and `mongodb` catalogs come from their plugins (`com.queryeer.elasticsearch`, `com.queryeer.kafka`, `com.queryeer.mongodb`), with the same catalog ids. Their catalog instances carry only a `{ "connectionId": "..." }` (Elasticsearch also an `index`), resolved from the plugin's own connections; connection strings and credentials are not persisted in file engine state.
 - Payloadbuilder maintains a persistent `QuerySession` per file. Executions for one file are serialized because this session is mutable; executions for different files may run concurrently. Sessions persist across queries within the same file, allowing variables and temp tables to be maintained. Before each execution, the complete submitted catalog state and resolved environment variables are applied to the session. Catalog providers may translate frontend properties into different native session properties. After the completion patch has been extracted, each provider clears both its submitted and translated properties, and environment variables are restored to their pre-execution values, so request state cannot leak into the next execution or overwrite persistent session variables. The session is recreated only when catalog registry topology changes, meaning an alias or its `catalogId` is added, removed, or changed. Catalog-specific property names such as `connectionId` are not interpreted as session identity by the backend. The session is cleaned up when the file is closed. After execution, the backend reflects the current session counter in `queryengine.completed.engineState.payloadbuilder.sessionId` so the UI can display the session identifier in the tab title (e.g., `(1) filename.plbsql`). Completion engine state is a patch; the desktop applies it only while the complete environment and catalog configuration submitted by that execution is still current.
 - A Payloadbuilder run that fails with a catalog's `CatalogException` may run once more, with input properties the catalog provider asks for (`retryAfterFailure`), e.g. the `connectionId` whose endpoint the query set itself. That retry happens only when the failed run sent no `queryengine.chunkStart` or `queryengine.chunkRows` yet and created or replaced no temp table in the file's session. A successful retry reports the change in `queryengine.completed.engineState` like any other completion patch. When the run can't run again, or the rerun fails too, `queryengine.failed.error.details.engineState` carries the change as an engine state patch, and the desktop applies it on the same terms as a completion patch, so the next run uses it.
 - JDBC engine state carries `connectionId`, optional `database`, and optional `sessionId`. When `database` is present, the backend switches the JDBC connection to that catalog (via dialect-specific `setCatalog`/`setSchema`) before executing statements. After execution, the backend reflects the current database back in `queryengine.completed.engineState.database` and the active RDBMS session in `queryengine.completed.engineState.sessionId` so the UI stays synchronized.
@@ -1102,11 +1102,11 @@ JDBC file-session cleanup configuration:
 Backend bootstrap configuration (desktop -> backend process env -> backend config service):
 
 - `QUERYEER_APP_DIR` maps to `queryeer.app.dir`.
-- `QUERYEER_BUILTINS_DIR` maps to `queryeer.builtins.dir` and explicitly selects the builtin plugin directory for standalone runner launches.
+- `QUERYEER_BUILTINS_DIR` maps to `queryeer.builtins.dir` and explicitly selects the builtin plugin directory for standalone runner launches. Core ships no built-in backend plugins since 0.28, so the directory is empty or missing, which the runner accepts.
 - `QUERYEER_SETTINGS_DIR` maps to `queryeer.settings.dir`.
 - `QUERYEER_SETTINGS_PATH` maps to `queryeer.settings.path`.
 - Desktop passes `queryeer.plugins.dir` as `${queryeer.app.dir}/plugins` for per-user external plugins.
-- Desktop passes `queryeer.plugins.safeMode=true` when launched with `--safe-mode`; backend then skips external plugin activation and still loads builtins.
+- Desktop passes `queryeer.plugins.safeMode=true` when launched with `--safe-mode`; backend then skips external plugins (installed and developer folders) and loads only builtins, which since 0.28 means no backend plugins at all, so no query engines.
 - Desktop passes `queryeer.plugins.disabledIds=<comma-separated plugin ids>` when the managed plugin lockfile has disabled external plugins; backend filters only external plugins by this list after builtin discovery.
 
 JDBC startup preload behavior:
@@ -1127,8 +1127,8 @@ JDBC startup preload behavior:
 Current integration notes:
 
 - Desktop default mode remains `mock-stdio`; `QUERYEER_BACKEND_STDIO=1` enables stdio-process mode.
-- Backend builtin query engines are discovered from real `plugin.json` manifests under `plugins/builtin` in dev mode. Dev manifests point at backend module `target/classes` plus Maven-generated `target/queryeer-plugin-deps.txt` files.
-- External plugin discovery uses Queryeer's per-user managed plugins directory (`${queryeer.app.dir}/plugins`) for both backend (runner side) and frontend (desktop side). Builtin plugins are discovered from packaged `plugins/builtin` manifests and are not user-managed plugins. External enablement is persisted in `${queryeer.settings.dir}/plugins-lock.json` and currently applies on restart.
+- The query engines (`queryengine.jdbc`, `queryengine.payloadbuilder`, `queryengine.sql.parser`) are external plugins from `kuseman/queryeer-desktop-plugins`, bundled with the installer since 0.29. Until 0.28 they were built in, discovered from `plugins/builtin` manifests (in dev mode pointing at module `target/classes` plus Maven-generated `target/queryeer-plugin-deps.txt` files). In dev mode they load like any plugin, e.g. from developer folders (`queryeer.plugins.devDirs`, from `QUERYEER_DEV_PLUGINS`).
+- External plugin discovery uses Queryeer's per-user managed plugins directory (`${queryeer.app.dir}/plugins`) for both backend (runner side) and frontend (desktop side). The runner still discovers built-in plugins from a `plugins/builtin` directory (see `QUERYEER_BUILTINS_DIR`) before the external ones, but core ships none. External enablement is persisted in `${queryeer.settings.dir}/plugins-lock.json` and currently applies on restart.
 
 See Java transport implementation:
 
@@ -1149,13 +1149,13 @@ Tree Actions are a rule-based context menu system for the JDBC navigation tree. 
 
 ### 14.1 Architecture
 
-Tree Actions follow the same pattern as Symbol Actions and Table Actions:
+Tree Actions follow the same pattern as Symbol Actions and Table Actions. They live in the JDBC plugin, in `kuseman/queryeer-desktop-plugins` (`plugins/jdbc/frontend/src/`; until 0.28 in core's `core.queryengine.jdbc/`):
 
-- **Type definition**: `core.queryengine.jdbc/tree-action-types.ts`
-- **Registry**: `core.queryengine.jdbc/tree-action-registry.ts` (singleton with change events)
-- **Provider**: `core.queryengine.jdbc/tree-action-provider.ts` (registers contributions to `JdbcTreeContextMenuRegistry`)
-- **Templates**: `core.queryengine.jdbc/tree-action-template-registry.ts` (dialect plugins contribute pre-built actions)
-- **Settings**: `core.queryengine.jdbc/tree-action-settings.tsx` (settings UI editor)
+- **Type definition**: `tree-action-types.ts`
+- **Registry**: `tree-action-registry.ts` (singleton with change events)
+- **Provider**: `tree-action-provider.ts` (registers contributions to `JdbcTreeContextMenuRegistry`)
+- **Templates**: `tree-action-template-registry.ts` (dialect plugins contribute pre-built actions)
+- **Settings**: `tree-action-settings.tsx` (settings UI editor)
 - **Persistence**: `core.queryengine.jdbc.treeActions` setting (JSON array stored in settings)
 
 ### 14.2 TreeAction type

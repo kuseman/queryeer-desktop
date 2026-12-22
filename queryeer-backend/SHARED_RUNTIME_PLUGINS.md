@@ -45,7 +45,7 @@ Plugins that contribute to the shared runtime:
 
 - `com.queryeer.jdbc.sqlserver`, the SQL Server plugin (its driver's packages, parent-first, and its auth DLL). Until 0.24 it was the built-in `queryengine.jdbc.dialect.sqlserver`.
 
-**Class sharing between plugins is not a shared-runtime concern any more** (since 0.20). The JDBC foundation and the SQL parser used to be shared-runtime plugins (`queryengine.runtime.jdbc-foundation`, `queryengine.runtime.sql-parser`) whose packages every plugin saw. They are now exported (`backend.exports`) by plugins that bundle them, and only plugins that declare a dependency see them: the JDBC foundation by `queryengine.jdbc`, the parser by `queryengine.sql.parser` (by `queryengine.jdbc` in 0.20). The payloadbuilder foundation (`queryengine.runtime.payloadbuilder-foundation`, with `se.kuseman.payloadbuilder.api.` parent-first) followed in 0.21: `queryengine.payloadbuilder` bundles and exports it. See `DEVELOPMENT-PLUGIN.md` §3.3.1. The shared layer is kept for what is process-wide by nature: JDBC drivers (`libShared`, installed by the desktop's driver service) and native libraries.
+**Class sharing between plugins is not a shared-runtime concern any more** (since 0.20). The JDBC foundation and the SQL parser used to be shared-runtime plugins (`queryengine.runtime.jdbc-foundation`, `queryengine.runtime.sql-parser`) whose packages every plugin saw. They are now exported (`backend.exports`) by plugins that bundle them, and only plugins that declare a dependency see them: the JDBC foundation by `queryengine.jdbc`, the parser by `queryengine.sql.parser` (by `queryengine.jdbc` in 0.20). The payloadbuilder foundation (`queryengine.runtime.payloadbuilder-foundation`, with `se.kuseman.payloadbuilder.api.` parent-first) followed in 0.21: `queryengine.payloadbuilder` bundles and exports it. Since 0.28 `queryengine.jdbc`, `queryengine.payloadbuilder` and `queryengine.sql.parser` are plugins in `kuseman/queryeer-desktop-plugins`, not built-ins, and export the same packages. See `DEVELOPMENT-PLUGIN.md` §3.3.1. The shared layer is kept for what is process-wide by nature: JDBC drivers (`libShared`, installed by the desktop's driver service) and native libraries.
 
 ### 1) New runtime contribution model
 
@@ -83,7 +83,7 @@ runtime:
         required: false
 ```
 
-Only trusted builtin plugin manifests are currently collected for parent-first/native rules.
+The runner collects these rules from the plugins that discovery loads: built-in plugins (none since 0.28), installed plugins and developer folders, not in safe mode (see Implemented Design). Until 0.24 only built-in plugin manifests were collected.
 
 Native preload fails closed on ambiguity. If exactly one Queryeer-managed file matches, only that file is attempted; multiple managed matches produce no selection. Without a managed match, exactly one manual file is accepted and multiple manual matches produce no selection. The desktop artifact service preserves conflicting files in provider-specific disabled storage and normally leaves one matching SQL Server auth DLL active before the runner starts.
 
@@ -128,7 +128,7 @@ And URL generation for native auth should remain explicit:
 
 ## JDBC Dialect Driver Profiles
 
-The builtin JDBC dialect plugin delegates its driver packages to `libShared`:
+The SQL Server plugin (`com.queryeer.jdbc.sqlserver`; until 0.24 a built-in dialect) delegates its driver packages to `libShared`:
 
 - SQL Server: `com.microsoft.sqlserver.jdbc.` / `mssql-jdbc-*.jar`
 
@@ -137,7 +137,7 @@ The dialect plugins do not package these drivers. Electron owns managed download
 ## Security and Governance
 
 - Installed plugins may contribute since 0.24. An installed backend plugin already runs its own code in the backend process, so the user's trust is in installing it; the verified plugins come from the catalog. What it adds: its parent-first prefixes apply to every plugin's class loader, so a broad one (e.g. `com.fasterxml.jackson.`) changes class loading for other plugins too. Keep them to a driver's packages.
-- An installed plugin's native library never stops startup: `required` counts only for built-in plugins, and a loader class that can't load is a warning.
+- An installed plugin's native library never stops startup: `required` counts only for built-in plugins (core has none since 0.28), and a loader class that can't load is a warning.
 - Reject wildcard parent-first prefixes like `com.` or empty values.
 - Restrict native search paths to app-owned directories.
 

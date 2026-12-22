@@ -1,6 +1,6 @@
 # Query Engine Plugin Migration Plan
 
-Status: in progress (break-friendly reset allowed)
+Status: superseded by [ENGINE_MOVE_SPEC.md](ENGINE_MOVE_SPEC.md) (2026-12-20). Since 0.29 the query engines are plugins in `kuseman/queryeer-desktop-plugins`, and core has no built-in backend plugins. The plan below is kept as history.
 
 ## Goal
 
