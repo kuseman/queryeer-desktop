@@ -24,6 +24,8 @@ Queryeer is an extensible desktop application for data querying and exploration.
 16. [Upgrading Plugins to 0.25.0](#16-upgrading-plugins-to-0250)
 17. [Upgrading Plugins to 0.26.0](#17-upgrading-plugins-to-0260)
 18. [Upgrading Plugins to 0.27.0](#18-upgrading-plugins-to-0270)
+19. [Upgrading Plugins to 0.28.0](#19-upgrading-plugins-to-0280)
+20. [Upgrading Plugins to 0.29.0](#20-upgrading-plugins-to-0290)
 
 ---
 
@@ -305,7 +307,7 @@ Checking `isDependencyActive` and calling a class of your own that alone uses th
 
 **A broken plugin affects only itself.** A plugin whose classes fail to load, or whose `activate` throws (also a `NoClassDefFoundError`), is marked failed with the reason in Observability, and the other plugins activate as usual. An error thrown later, from a query, fails that query.
 
-**One plugin, or a plugin and a bridge.** A feature that joins two plugins can live in either of them, behind an optional dependency as above, or in a third plugin that requires both (a bridge). For users, an optional dependency means one plugin to install: installing it brings the feature whenever the other plugin is there. A bridge is a second plugin to install, but leaves both plugins free of the other's code. Queryeer's built-in plugins use bridges (`queryengine.payloadbuilder.jdbc` joins `queryengine.jdbc` and `queryengine.payloadbuilder`), which costs users nothing since they ship together. A plugin you distribute should prefer an optional dependency.
+**One plugin, or a plugin and a bridge.** A feature that joins two plugins can live in either of them, behind an optional dependency as above, or in a third plugin that requires both (a bridge). For users, an optional dependency means one plugin to install: installing it brings the feature whenever the other plugin is there. A bridge is a second plugin to install, but leaves both plugins free of the other's code. Until 0.28 Queryeer's built-in engines used a bridge (`queryengine.payloadbuilder.jdbc` joined `queryengine.jdbc` and `queryengine.payloadbuilder`), which cost users nothing since they shipped together; since 0.29 the JDBC engine plugin holds its payloadbuilder catalog itself, behind an optional dependency on `queryengine.payloadbuilder`, as the MongoDB plugin does. A plugin you distribute should prefer an optional dependency.
 
 ### 3.3.3 Frontend Dependencies
 
@@ -314,7 +316,7 @@ The frontend half of a plugin declares its dependencies on other frontend plugin
 ```ts
 manifest: {
   kind: "feature",
-  dependencies: ["core.settings", { id: "core.queryengine.payloadbuilder", optional: true }]
+  dependencies: ["core.settings", { id: "queryengine.payloadbuilder", optional: true }]
 }
 ```
 
@@ -326,7 +328,7 @@ manifest: {
 ```ts
 activate(context) {
   // ... the plugin's own features ...
-  if (context.isDependencyActive("core.queryengine.payloadbuilder")) {
+  if (context.isDependencyActive("queryengine.payloadbuilder")) {
     registerMongoCatalogPanel(context);
   }
 }
@@ -353,7 +355,7 @@ import { JDBC_SERVICE } from "@queryeer/jdbc-api";
 import { PAYLOADBUILDER_SERVICE } from "@queryeer/payloadbuilder-api";
 
 activate(context) {
-  // A required dependency: core.queryengine.jdbc in the manifest's dependencies
+  // A required dependency: queryengine.jdbc in the manifest's dependencies
   const jdbc = context.services.require(JDBC_SERVICE);
   disposables.push(jdbc.dialects.registerDialect({ dialectId: "example", supportsQueryPlan: true }));
 
@@ -1523,7 +1525,7 @@ public Optional<JdbcConnectionSetupDefinition> connectionSetup()
 
 The SQL Server, PostgreSQL and SQLite plugins, which moved out of core in 0.24, use the fields only: SQL Server's (`SqlServerConnectionSetup`) with `visibleWhen` and a Windows-only option, SQLite's file as a `FILE_PATH` field.
 
-**JDBC connections.** The connections are the setting `core.queryengine.jdbc.connections`, which a plugin reads and writes with `context.settings.getValue` and `setValue`. Until `@queryeer/jdbc-api` has a connections API (since 0.24 it has the JDBC types only), this setting is the contract for a plugin that creates a connection, e.g. the SQLite plugin's screen for an opened database file. Its value is an array of:
+**JDBC connections.** The connections are the setting `core.queryengine.jdbc.connections`, which a plugin reads and writes with `context.settings.getValue` and `setValue`. `JDBC_SERVICE.connections` lists them (since 0.27, read only, §3.3.4); this setting is the contract for a plugin that creates a connection, e.g. the SQLite plugin's screen for an opened database file. Its value is an array of:
 
 | Field | Description |
 |-------|-------------|
@@ -1955,7 +1957,7 @@ On the backend, a catalog plugin implements `PayloadbuilderCatalogProviderContri
 - **The session still holds what the query set** when `retryAfterFailure` is called, so it can read the query's endpoint.
 - **`CredentialsException` is in `payloadbuilder-catalog-common`,** which each plugin bundles. Check for it with the plugin's own copy, the one its catalog throws.
 
-**Taking over a built-in catalog** (since 0.21). A plugin can register a catalog with the id of one of Queryeer's built-in catalogs (`filesystem`, `http`; until 0.24 also `elasticsearch`, `kafka` and `mongodb`, which the verified plugins took over this way), for example to serve it from its own connections. Its contribution replaces the built-in one: on the backend for the rest of the run, with the built-in's actions; on the frontend until the plugin's registration is disposed, which brings the built-in back.
+**Taking over a built-in catalog** (since 0.21). A plugin can register a catalog with the id of one of the payloadbuilder engine's own catalogs, here called built-in (`filesystem`, `http`, built into Queryeer until 0.28 and part of the `queryengine.payloadbuilder` plugin since 0.29; until 0.24 also `elasticsearch`, `kafka` and `mongodb`, which the verified plugins took over this way), for example to serve it from its own connections. Its contribution replaces the built-in one: on the backend for the rest of the run, with the built-in's actions; on the frontend until the plugin's registration is disposed, which brings the built-in back.
 
 - **Replace both halves.** The built-in frontend panel stores properties for the built-in backend (its `connectionId`s) and calls its actions. A plugin that replaces only the backend half, or whose frontend half is skipped or fails, leaves that panel talking to the plugin's backend: a removed action fails with "No payloadbuilder catalog provides the action …".
 - Use the built-in's id exactly (ids are matched ignoring case, and a different spelling is refused on the frontend). Files keep working as long as the plugin keeps the catalog id and the properties it stores, such as `connectionId`.
@@ -2246,6 +2248,17 @@ Backend:
 
 - **Test kit** (§8.5): `backend-testkit`, in test scope, has `TestPayloadMapper` and `InMemoryLargeValueStore`, so a plugin's tests no longer need Queryeer's unpublished classes.
 - **Statement totals of a plan** (since 0.28): `GraphDocument.properties`, e.g. a group with id `statement` and `cpuMs`, `elapsedMs`, `logicalReads`, `memoryGrantKb`. Compare Query Plans shows them above the two plans. Optional; the six-argument constructor stays.
+
+## 20. Upgrading Plugins to 0.29.0
+
+0.29 changes no API: it is the first app built on the 0.28.0 libraries, and the JDBC, Payloadbuilder and SQL parser engines are plugins in it, released from [`kuseman/queryeer-desktop-plugins`](https://github.com/kuseman/queryeer-desktop-plugins). What that means for a plugin that builds on them:
+
+- **Declare the engines' plugin ids**, frontend and backend: `queryengine.jdbc`, `queryengine.payloadbuilder` and `queryengine.sql.parser`, in `plugin.json`'s `dependencies` with a range such as `>=0.28.0 <1.0.0`, and in the frontend manifest's `dependencies` and `isDependencyActive`. The old frontend ids (`core.queryengine.jdbc`, `core.queryengine.payloadbuilder`, and `.payloadbuilder.jdbc`, `.filesystem`, `.http`) still work through the 0.x series, each with a warning in Observability that names the id to declare instead.
+- **An engine can be missing.** Users can disable or uninstall an engine like any plugin, and an engine they uninstall stays uninstalled when Queryeer updates. A plugin that requires one is then skipped with the reason in Observability, so make it a required dependency when the plugin is nothing without it (a JDBC dialect), and an optional one when the plugin has features of its own (§3.3.2, §3.3.3). Safe mode loads no engines either, since it loads only Queryeer's own plugins.
+- **The catalog checks dependencies.** A plugin from the catalog installs or updates only when the plugins it requires are installed and enabled, in a version its range accepts.
+- **The engines' libraries follow the engines.** `@queryeer/jdbc-api` and `@queryeer/payloadbuilder-api` on npm, and `backend-lib-queryengine-jdbc-foundation`, `-payloadbuilder-foundation` and `-sql-parser` on Maven Central, are released with their engine plugin, under its version, and only when they changed, so their versions have gaps: with the engines at 0.28.1, the SQL parser library is at 0.28.1 too, while the JDBC and Payloadbuilder libraries and npm packages stayed at 0.28.0. Depend on a range, e.g. `^0.28.0` on npm, or the version you need on Maven, in `provided` scope: the engine plugin supplies the classes at runtime. Core's own libraries (`@queryeer/api`, `backend-api`, `backend-contract`, `backend-testkit`) keep Queryeer's version.
+- **Query plans for a file without a connection** (§7.8): Estimated Plan, Actual Plan and Compare Plans ask the engine that owns the file's MIME type when the file isn't bound to an engine yet, as running it does, so `registerQueryPlanSupport`'s `supportsQueryPlan` is called for such files too.
+- **Combobox keys** (§7.7): Page Down and Page Up move the highlight a page; no change to its props.
 
 ## Reference: Example Plugins
 
