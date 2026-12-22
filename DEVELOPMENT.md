@@ -19,7 +19,6 @@ Monorepo containing the Queryeer Desktop Electron shell and the Java backend run
 |--------|-------------|
 | `queryeer-desktop/` | Electron + React + TypeScript desktop shell |
 | `queryeer-backend/` | Java backend reactor |
-| `plugins/builtin/` | Development manifests for builtin backend plugins |
 
 ## Development
 
@@ -44,14 +43,15 @@ From `queryeer-desktop/`:
 npm run dev
 ```
 
-In development, the Electron main process starts the Java backend on demand. The first backend startup in an Electron session runs a Maven prepare step that compiles the backend runner and builtin backend plugins, generates classpath files, and installs required reactor artifacts into the local Maven repository. After that preparation, the backend is launched directly with `java`, not through `mvn exec:java`.
+In development, the Electron main process starts the Java backend on demand. The first backend startup in an Electron session runs a Maven prepare step that compiles the backend runner, generates its classpath file, and installs required reactor artifacts into the local Maven repository. After that preparation, the backend is launched directly with `java`, not through `mvn exec:java`.
 
-The development backend uses the same manifest-based plugin discovery model as production:
+The development backend discovers plugins as production does. Core has no built-in backend plugins: the query engines (`queryengine.jdbc`, `queryengine.payloadbuilder`, `queryengine.sql.parser`) left core in 0.28 and are plugins in [`kuseman/queryeer-desktop-plugins`](https://github.com/kuseman/queryeer-desktop-plugins), bundled since 0.29. Until 0.28 they were built in, with development manifests under `plugins/builtin`. A development run gets them like any plugin:
 
-- Builtin backend plugin manifests live in `plugins/builtin/<pluginId>/plugin.json`.
-- Dev manifests point at backend module `target/classes` for fast iteration.
-- Dev manifests read Maven-generated `target/queryeer-plugin-deps.txt` files for dependency jars.
-- The runner discovers builtin plugins from those manifests instead of hardcoded plugin lists.
+- installed in the managed `plugins/` directory (a development run shares the installed app's data);
+- from a bundle in `QUERYEER_BUNDLED_PLUGINS_DIR` (see Bundled plugins below);
+- from developer folders in `QUERYEER_DEV_PLUGINS`, e.g. the plugins repository's build output (`DEVELOPMENT-PLUGIN.md` §8.4).
+
+Without them, SQL and Payloadbuilder files open as text, with a bar naming the plugin to install.
 
 This means that a normal `npm run dev` is usually enough. If Java compilation fails during startup, fix the backend error and restart `npm run dev`.
 
@@ -64,8 +64,6 @@ The backend receives Electron's user-data directory as `QUERYEER_APP_DIR` / `que
 - `libShared/` for shared runtime jars such as JDBC drivers when supplied outside development dependencies
 
 Dialect plugins such as SQL Server, PostgreSQL, SQLite and MySQL do not package their JDBC drivers. The desktop driver manager downloads verified Maven Central artifacts into `libShared/`, stages replacements while Java is running, and applies them before startup or during a controlled backend-only restart. See `documentation/JDBC_DRIVER_MANAGEMENT.md`.
-
-During repository development, builtin plugin manifests are still loaded from repo `plugins/builtin` as a fallback. This keeps plugin loading production-like while keeping user data out of the repository.
 
 ### Backend Commands
 
@@ -124,23 +122,15 @@ npm run test:integration
 
 ### Adding a New Backend Plugin
 
-When scaffolding a new backend plugin, the following files/registrations are required beyond the Maven module itself:
-
-1. **Backend module `src/dist/plugin.json`** — Production manifest template (Maven-filtered)
-2. **Dev manifest** `plugins/builtin/<pluginId>/plugin.json` — Points at `target/classes` + deps
-3. **Desktop plugin files** under `src/plugins/<pluginId>/` — `module.ts`, `plugin.tsx`, `ConnectionForm.tsx`
-4. **Parent `queryeer-backend/pom.xml`** — Add `<module>` to the modules list
-5. **`pom.xml` plugin id + central publish skip** — In the new module's pom, set `<queryeer.plugin.id>` so it ships as a builtin plugin, and `<skipPublishing>true</skipPublishing>` so the `central-publishing-maven-plugin` does not publish it to Maven Central (only foundation libraries intended for external plugin authors should omit the skip and be eligible for Central). The skip is per-module and is checked since 0.9.0 of the central plugin. A module can be both: `backend-lib-queryengine-sql-parser` is a published library and the built-in plugin `queryengine.sql.parser`, so it sets `queryeer.plugin.id` but not `skipPublishing`.
-
-The jlink, dev-mode, and stage-release scripts plus the GitHub Actions publish job all derive their module sets from the parent pom, so no separate list updates are needed there.
+Core has no built-in backend plugins, and a new one doesn't go into core: a backend plugin is an ordinary plugin, built and released outside core, e.g. in [`kuseman/queryeer-desktop-plugins`](https://github.com/kuseman/queryeer-desktop-plugins), against the published `backend-api` (`DEVELOPMENT-PLUGIN.md` §5). Until 0.28 the query engines were built in: Maven modules with a `<queryeer.plugin.id>`, staged by the release scripts, plus a development manifest under `plugins/builtin/<pluginId>/`. The runner still loads a built-in plugin folder when one exists, but the release stages none.
 
 ### Plugin Discovery
 
-Queryeer always loads builtin plugins first and then per-user external plugins from the managed app-data `plugins/` directory. Builtins are platform components and are never user-disableable.
+Queryeer always loads its own plugins first (the `core.*` frontend plugins in `src/plugins/`) and then per-user external plugins from the managed app-data `plugins/` directory. Its own plugins are platform components and are never user-disableable. The query engines are external plugins since 0.29 (bundled, see below), so users can disable or uninstall them; until 0.28 they were built in.
 
-**Unfinished built-in plugins** (`UNFINISHED_BUILTIN_PLUGINS` in `src/plugins/discovery.ts`, today `core.flow`, the `.qflow` flow documents) aren't loaded, so none of their types, editors, views, commands or settings show. To work on one, run `localStorage.setItem("queryeer.unfinishedPlugins", "core.flow")` in the window's DevTools and reload; `localStorage.removeItem("queryeer.unfinishedPlugins")` turns it off again. Plugins that only contribute to one (the JDBC and Payloadbuilder flow nodes) don't depend on it.
+**Unfinished built-in plugins** (`UNFINISHED_BUILTIN_PLUGINS` in `src/plugins/discovery.ts`, today `core.flow`, the `.qflow` flow documents) aren't loaded, so none of their types, editors, views, commands or settings show. To work on one, run `localStorage.setItem("queryeer.unfinishedPlugins", "core.flow")` in the window's DevTools and reload; `localStorage.removeItem("queryeer.unfinishedPlugins")` turns it off again. Plugins that only contribute to one don't depend on it.
 
-Use `--safe-mode` to start with external plugin activation disabled. Safe mode still starts builtin plugins so the application can recover from a broken external plugin without losing core functionality.
+Use `--safe-mode` to start with external plugin activation disabled. Safe mode still starts Queryeer's own plugins so the application can recover from a broken external plugin. Since 0.29 that means no query engines either: they are external plugins.
 
 **Installing a plugin ZIP** (`src/main/plugins/safe-zip.ts`) checks all of it before anything is written, then extracts it into `plugins/.staging/` and swaps it in. A ZIP is refused when:
 
@@ -200,16 +190,13 @@ The release build performs these steps:
 
 - Generates `dist/generated/CHANGELOG.md` from git history. `queryeer-desktop/CHANGELOG.md` is not committed. A release's hand-written notes, `queryeer-desktop/release-notes/<version>.md` (e.g. `0.25.0.md`), go above its commits: what a user should know that commit subjects don't say, such as plugins that moved out of core. Commit the file before tagging the release.
 - Builds the Java backend modules and creates a jlink runtime image.
-- Builds backend-owned plugin distributions with Maven Assembly under each plugin module's `target/<pluginId>/` directory.
-- Stages production backend resources under `queryeer-desktop/dist/release-resources/` from those assembled plugin distributions.
+- Stages production backend resources (the runner, its libraries and the runtime) under `queryeer-desktop/dist/release-resources/`. Until 0.28 this also staged the built-in plugins, from Maven Assembly distributions under each plugin module's `target/<pluginId>/`; core has none now.
 - Stages the bundled plugins under `dist/release-resources/plugins/bundled/` (`scripts/bundle-plugins.mjs`). The plugins are listed in `packages/app/bundled-plugins.json`; for each one it takes the newest version in the [plugin catalog](https://github.com/kuseman/queryeer-desktop-plugins/blob/master/specs/plugin-catalog.md) that is not a prerelease and is compatible by its manifest: `frontend.apiVersion`, `backend.apiVersion` and the ranges of required dependencies against the release version (or a bundled dependency's chosen version), `backend.minJavaVersion` against the jlink runtime. `requiredCapabilities` aren't checked. It downloads each ZIP, checks it against the catalog's sha256 and writes `bundled-plugins.lock.json`. A plugin that isn't in the catalog or has no compatible version fails the release, so release a plugin the release bundles before the release itself. `QUERYEER_PLUGIN_CATALOG_URL` reads another catalog (a URL or a file).
   - **The catalog must be signed** ([catalog signing](https://github.com/kuseman/queryeer-desktop-plugins/blob/master/specs/catalog-signing.md)), for local packages too: `list.json.sig` next to it must verify the exact bytes of `list.json` with a key in `src/main/plugins/catalog-signature.ts`. A missing, invalid or unknown signature fails the build; a signature that doesn't verify is read again twice, 30 seconds apart, in case a cache served the catalog and its signature from different publishes. The lock records the key (`"catalog": { "keyId" }`), and a release copies a bundle (`QUERYEER_BUNDLED_PLUGINS_FROM`) only when its lock has one.
     - Rotating a key: add the new public key to `catalog-signature.ts` before the catalog is signed with it. A release bundles with the keys in the commit it is built from; the app's own catalog reader (since 0.26) trusts the keys of the version installed.
   - **Downloads:** remote sources are https only, also after redirects. The catalog is capped at 16 MiB, its signature at 4 KiB, and each ZIP at the catalog's `size` (512 MiB when the entry has none).
   - **Review:** with `QUERYEER_PREVIOUS_BUNDLED_PLUGINS_LOCK` (a URL or a file), each plugin is marked new, unchanged, updated or **downgraded** since that lock, in the log and the job summary. A different ZIP under a version that lock bundled fails a release, since plugin ZIPs are immutable; a downgrade, or a previous lock that can't be read, is a warning (an annotation in GitHub Actions). `release.yml` and `create-release.yml` pass the lock of the release tag before this one in history, which each release publishes next to its installers.
 - Runs Electron Builder, bundling the generated changelog into the app root so the About dialog can read `CHANGELOG.md`.
-
-The repository `plugins/builtin` directory is development scaffolding only. Release packaging must not rewrite those manifests.
 
 GitHub release automation is split into two workflows:
 

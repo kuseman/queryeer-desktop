@@ -107,10 +107,10 @@ The user sets up the secrets and keys.
 ## 7. Docs
 
 - [x] `DEVELOPMENT-PLUGIN.md` "Upgrading Plugins to 0.29.0" (§20): the engines' ids, an engine can be missing, the catalog's dependency check, the libraries' versions from the plugins repo, plan support for unbound files; stale engine wording in §3.3.2–3.3.4, §7.12.1 and the catalog takeover fixed; §19 and §20 in the contents (2026-12-22)
-- [ ] `CORE_BOUNDARY.md`, `PLUGIN_SERVICES_SPEC.md` (step 4 done, open decisions 2 and 3), `QUERYENGINE_PLUGIN_MIGRATION_PLAN.md` marked superseded
-- [ ] No built-in backend plugins any more: `DEVELOPMENT.md` (the `plugins/builtin` layout and dev manifests), `BACKEND_PROTOCOL.md`, `queryeer-backend/ROADMAP.md`, `SHARED_RUNTIME_PLUGINS.md` (done in section 5: the READMEs, the plugin guide's examples and engine sections, DEVELOPMENT.md's npm publishing)
+- [x] `CORE_BOUNDARY.md` (the engines as plugins, what core still knows of them), `PLUGIN_SERVICES_SPEC.md` (step 4 done, open decisions 2 and 3 settled by D3 and D7), `QUERYENGINE_PLUGIN_MIGRATION_PLAN.md` marked superseded (2026-12-22)
+- [x] No built-in backend plugins any more: `DEVELOPMENT.md` (the `plugins/builtin` layout and dev manifests, how a development run gets the engines, adding a backend plugin, release staging, safe mode), `BACKEND_PROTOCOL.md` (the `jdbc` catalog, builtins directory and safe mode, discovery, tree action paths), `queryeer-backend/ROADMAP.md`, `SHARED_RUNTIME_PLUGINS.md` (done in section 5: the READMEs, the plugin guide's examples and engine sections, DEVELOPMENT.md's npm publishing) (2026-12-22)
 - [ ] Release notes: 0.28.0 libraries only (what changed for plugin authors); 0.29.0 with 0.28's features, the move, what users see (engines as plugins, safe mode). Drafted 2026-12-21 (`release-notes/0.28.0.md`, `0.29.0.md`); re-check the bundled versions in 0.29.0's Changed against the release's summary
-- [ ] Plugins repo: `specs/v1-milestone.md` (Phases 1 and 4 done for the engines, §6 publishing done), `specs/engine-catalogs.md` (decision 2 reversed), `API-GAPS.md` F28, README (releasing with API artifacts)
+- [x] Plugins repo: `specs/v1-milestone.md` (Phases 1 and 4 done for the engines, §6 publishing done, open decisions 3–6 taken), `specs/engine-catalogs.md` (decision 2 reversed, already recorded), `API-GAPS.md` F28 (only the runtime removal left), README (bundling since 0.29; dependents pin the engine libraries with their own properties, not `queryeer.backend.version`) (2026-12-22)
 
 ## 8. Release (D2): three Sonatype releases (core 0.28.0, the engine round, core 0.29.0)
 

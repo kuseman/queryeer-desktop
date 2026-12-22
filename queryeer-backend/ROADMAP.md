@@ -63,18 +63,9 @@
 - [x] Validate plugin manifest v1 structure for optional backend/frontend targets
 - [x] Reject duplicate plugin ids during manifest discovery across folder/zip sources
 
-## backend-plugin-payloadbuilder
+## backend-plugin-payloadbuilder and backend-plugin-jdbc
 
-- [x] Initial plugin scaffold and engine registration placeholder
-- [ ] Implement real engine adapter integration
-- [ ] Implement `FileSessionHandler` (engineId = `payloadbuilder`) caching parse trees per `fileId`
-- [ ] Wire `queryengine.execute.fileId` to reuse cached parse tree
-
-## backend-plugin-jdbc
-
-- [x] Initial plugin scaffold and engine registration placeholder
-- [ ] Implement real JDBC adapter integration
-- [ ] Implement `FileSessionHandler` (engineId = `jdbc`) for cached prepared statements (or skip if not applicable)
+Moved out of this reactor in 0.28: the engines are the plugins `queryengine.payloadbuilder` and `queryengine.jdbc` in `kuseman/queryeer-desktop-plugins` (`plugins/payloadbuilder`, `plugins/jdbc`), with their foundations and the SQL parser (`plugins/sql-parser`). See `documentation/ENGINE_MOVE_SPEC.md`. Their work is tracked there. The items this roadmap had for them are done: both are real engine adapters, and both implement `FileSessionHandler`.
 
 ## Cross-cutting
 
@@ -129,12 +120,12 @@ The Java backend's `file.*` protocol surface and `FileRegistry`/`FileSessionHand
 - `core.workspace` plugin persists session to `<userData>/workspace.json` (atomic, debounced); autosaves dirty buffers to `<userData>/backups/`; detects surviving backups on restart (crash recovery API).
 - See `documentation/{FILE_ENTITY_MODEL,CORE_FILE_WATCHER_MODEL,CORE_WORKSPACE_MODEL,PROCESS_BOUNDARIES}.md`.
 
-No engine plugin implements `FileSessionHandler` yet — the SPI is ready, but parse-tree reuse is deferred until an editor + output plugin land to drive real query flow.
+The JDBC and Payloadbuilder engines (plugins since 0.28, in `kuseman/queryeer-desktop-plugins`) implement `FileSessionHandler`.
 
 ## Current blockers / decisions
 
 - Discovery direction selected: manifest-first folder/zip discovery with per-plugin classloaders.
 - Core boundary decision recorded: querying/engine/output behavior is external-plugin owned; core remains host/platform boundary.
-- Decision pending: whether to keep built-in fallback registration after external discovery is productionized.
+- Built-in plugins: since 0.28 core has none; the query engines are external plugins, bundled with the installer. The runner still reads a built-in folder when one exists.
 - Decision pending: JSON serialization stack and strict schema validation approach.
 - Decision pending: final Java style baseline (currently Google Java Format + lightweight Checkstyle rules).

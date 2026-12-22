@@ -41,7 +41,7 @@ Primary direction: querying capabilities are external. Core is a secure host + w
 
 ## External plugin categories (must stay out of core)
 
-- Query engine plugins (for example: `queryengine.payloadbuilder`, `queryengine.jdbc`).
+- Query engine plugins (for example: `queryengine.payloadbuilder`, `queryengine.jdbc`). Since 0.29 they are plugins from `kuseman/queryeer-desktop-plugins`, bundled from the catalog; until 0.28 they were built in.
 - Query/editor UX plugins (query tabs/notebooks/engine-specific editing helpers).
 - Connection management plugins and provider-specific auth UX.
 - Output/rendering plugins (`output.table`, `output.text`, charting, custom visualizations).
@@ -60,16 +60,18 @@ Primary direction: querying capabilities are external. Core is a secure host + w
 
 ## Current deviations and migration actions
 
-- Developer probe is now externalized (`plugins/dev-query-probe`) and no longer part of shell core.
-  - Action: keep it external-only and avoid reintroducing query actions in core diagnostics UI.
+- The query engines left core in 0.28/0.29 ([ENGINE_MOVE_SPEC.md](ENGINE_MOVE_SPEC.md)): `queryengine.jdbc`, `queryengine.payloadbuilder` and `queryengine.sql.parser` are plugins, and core has no built-in backend plugins. What core still knows of them:
+  - the engines' old frontend ids (`core.queryengine.jdbc`, `core.queryengine.payloadbuilder`, ...) resolve to the plugins, with a warning (`MOVED_PLUGIN_IDS`). Action: drop the aliases at 1.0.
+  - the bar above a `.sql` or `.plbsql` file whose engine is missing names the plugin to install (`core.queryengine/missing-engine-notice.ts`).
+  - JDBC driver management (`core.jdbcdrivers`) stays in core: drivers are process-wide (PLUGIN_SERVICES_SPEC.md, decision 1).
+- The developer probe (`plugins/dev-query-probe`) is gone.
+  - Action: avoid reintroducing query actions in core diagnostics UI.
 - Capability constants include query methods for protocol validation.
   - Action: keep protocol contracts in core boundary, keep query UX/business logic in external plugins.
-- Some built-in manifests may still represent capabilities that should be optional.
-  - Action: convert those capabilities into external plugin packages and load through manifest discovery.
 
 ## Enforcement checklist for future PRs/sessions
 
 - Any new query or engine behavior belongs in external plugin packages.
 - New core changes must map to host/platform responsibilities only.
 - If a change introduces engine-specific logic in core, reject or refactor before merge.
-- Update this boundary doc and migration plan when capability ownership changes.
+- Update this boundary doc when capability ownership changes.
