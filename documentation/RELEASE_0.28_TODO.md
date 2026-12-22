@@ -106,7 +106,7 @@ The user sets up the secrets and keys.
 
 ## 7. Docs
 
-- [ ] `DEVELOPMENT-PLUGIN.md` "Upgrading Plugins to 0.29.0": new frontend ids, types from the engine packages (now from the plugins repo), the deprecated members
+- [x] `DEVELOPMENT-PLUGIN.md` "Upgrading Plugins to 0.29.0" (§20): the engines' ids, an engine can be missing, the catalog's dependency check, the libraries' versions from the plugins repo, plan support for unbound files; stale engine wording in §3.3.2–3.3.4, §7.12.1 and the catalog takeover fixed; §19 and §20 in the contents (2026-12-22)
 - [ ] `CORE_BOUNDARY.md`, `PLUGIN_SERVICES_SPEC.md` (step 4 done, open decisions 2 and 3), `QUERYENGINE_PLUGIN_MIGRATION_PLAN.md` marked superseded
 - [ ] No built-in backend plugins any more: `DEVELOPMENT.md` (the `plugins/builtin` layout and dev manifests), `BACKEND_PROTOCOL.md`, `queryeer-backend/ROADMAP.md`, `SHARED_RUNTIME_PLUGINS.md` (done in section 5: the READMEs, the plugin guide's examples and engine sections, DEVELOPMENT.md's npm publishing)
 - [ ] Release notes: 0.28.0 libraries only (what changed for plugin authors); 0.29.0 with 0.28's features, the move, what users see (engines as plugins, safe mode). Drafted 2026-12-21 (`release-notes/0.28.0.md`, `0.29.0.md`); re-check the bundled versions in 0.29.0's Changed against the release's summary
